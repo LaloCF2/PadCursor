@@ -238,7 +238,9 @@ class PadExtras(private val s: PadService) {
         angle = if (up) angle * 0.92f + real * 0.08f else real; up = true
         steer()
     }
+    private var told = 0L
     private fun steer() {
+        if (told < 8 && SystemClock.uptimeMillis() % 5 == 0L) { told++; Report.note("Volante a ${Math.toDegrees(angle.toDouble()).toInt()} grados") }
         val full = Math.toRadians(Prefs.wheelRange.toDouble()).toFloat()
         var t = (angle / full).coerceIn(-1f, 1f) * (if (Prefs.wheelFlip) -1 else 1)
         t = if (abs(t) < 0.04f) 0f else (abs(t) - 0.04f) / 0.96f * Math.signum(t)

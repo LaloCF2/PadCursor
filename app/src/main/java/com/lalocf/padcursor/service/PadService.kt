@@ -228,9 +228,10 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
 
     // ---------------------------------------------------------------- Pantallas
     private var chosen: Int? = null
+    private var retries = 0
     private val repick = Runnable { pickDisplay() }
     private val displayListener = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(id: Int) { h.removeCallbacks(repick); h.postDelayed(repick, 700) }
+        override fun onDisplayAdded(id: Int) { retries = 0; h.removeCallbacks(repick); h.postDelayed(repick, 700) }
         override fun onDisplayRemoved(id: Int) { if (chosen == id) chosen = null; if (stage?.display?.displayId == id) { closeKeyboard(); stage?.detach(); stage = null }; h.removeCallbacks(repick); h.postDelayed(repick, 200) }
         override fun onDisplayChanged(id: Int) { h.removeCallbacks(repick); h.postDelayed(repick, 700); if (stage?.display?.displayId == id) stage?.measure() }
     }
@@ -241,7 +242,10 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             ?: (if (Prefs.preferExternal) all.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY } else null)
             ?: all.first()
         if (stage?.display?.displayId == target.displayId) { changed(); return }
-        if (!switchTo(target) && target.displayId != Display.DEFAULT_DISPLAY) switchTo(all.first { it.displayId == Display.DEFAULT_DISPLAY })
+        if (switchTo(target)) { retries = 0; return }
+        // Recién conectada, Android tarda en permitir dibujar en ella: mientras, se sigue donde se estaba y se vuelve a intentar.
+        if (retries++ < 6) { h.removeCallbacks(repick); h.postDelayed(repick, 1200) }
+        if (stage == null && target.displayId != Display.DEFAULT_DISPLAY) switchTo(all.first { it.displayId == Display.DEFAULT_DISPLAY })
     }
 
     private fun switchTo(d: Display): Boolean {

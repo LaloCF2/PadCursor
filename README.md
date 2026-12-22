@@ -6,15 +6,18 @@ Usa tu control como mouse y teclado en Android, encima de cualquier app. Pensado
 
 **Necesita Android 14 o más nuevo.** No pide root y no se conecta a internet.
 
+El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una app gratuita aparte.
+
 ## Qué hace
 
 - **Cualquier control:** reconoce Xbox, PlayStation 3, 4 y 5, Nintendo Switch, Stadia y genéricos, y muestra su dibujo y sus símbolos. Si Android lee mal alguno, *Enseñarle los botones* lo aprende.
 - **Cursor** con el joystick derecho, el pad táctil de PlayStation o inclinando el control. 6 formas, colores, estela, y tamaño y velocidad por pantalla.
-- **Teclado para el control** en español, con acentos, símbolos, emojis, frases rápidas y sugerencias. Cinco temas, transparencia, y se acomoda solo para no tapar lo que escribes.
+- **Teclado para el control** en español, con acentos, símbolos, emojis, frases rápidas y sugerencias. Estilos listos tipo Xbox, PlayStation, Switch, portátil retro, neón y más, transparencia, y se acomoda solo para no tapar lo que escribes.
 - **Rueda de herramientas** en tres estilos, con el tamaño, el lugar y el contenido que quieras, también apps.
 - **Cambiar de app** con la cruceta.
 - **Modo juego:** el control queda libre para jugar y el teclado sale solo cuando el juego pide texto.
 - **Luz, vibración y batería:** color y efectos de la luz en PlayStation 4 y 5, vibración a tu gusto, nivel de batería y modo ahorro.
+- **Teclado y ratón de verdad:** al conectarlos por cable, receptor o Bluetooth salen por separado, con su dibujo en vivo. Con varios equipos eliges cuáles usar.
 - **Pantallas externas:** al conectar un monitor o una TV, el cursor se pasa solo.
 - **Cada botón** puede tener una acción al presionarlo y otra al mantenerlo, y cada app puede tener sus propios ajustes.
 
@@ -43,8 +46,20 @@ En los juegos: **Ver + Y** abre el teclado y **Ver + X** trae el cursor.
 |---|---|---|---|
 | Conexión | Bluetooth o cable | Bluetooth o cable | Cable |
 | Vibración | Sí | Sí | Sí |
-| Luz de color | No la abre a las apps | Sí | No tiene |
+| Batería | Bluetooth, con el permiso de dispositivos cercanos | Sí | Si Android la lee |
+| Luz de color | Android no la deja cambiar | Sí | No tiene |
 | Pad táctil y giroscopio | No tiene | Sí | Solo si Android lo lee |
+
+## Modo avanzado
+
+Android no deja que una app común mueva el mouse de verdad. Con Shizuku encendido, PadCursor además puede:
+
+- Hacer que el cursor cuente como un mouse: al acercarlo a la orilla salen la barra de tareas y los botones de la ventana en DeX.
+- Mover la flecha del sistema en vez del cursor de PadCursor.
+- Desplazar con la rueda de un mouse, sin cortes en ninguna pantalla.
+- Pasar el giroscopio a los juegos como volante o para apuntar.
+
+Se activa en **Inicio → Modo avanzado**. Shizuku se apaga al reiniciar el teléfono y hay que encenderlo otra vez.
 
 ## Activarla
 
@@ -52,7 +67,7 @@ En los juegos: **Ver + Y** abre el teclado y **Ver + X** trae el cursor.
 2. Toca **Activar PadCursor** y enciéndela en Accesibilidad.
 3. Si Android dice que el ajuste está restringido: información de la app, tres puntos, **Permitir ajustes restringidos**, y vuelve al paso 2.
 
-Usa el permiso de Accesibilidad para leer el control, tocar la pantalla y escribir. Las palabras que aprende se quedan en tu dispositivo y nunca salen de campos de contraseña.
+Usa el permiso de Accesibilidad para leer el control, tocar la pantalla y escribir. El de dispositivos cercanos es opcional y solo sirve para leer la batería. Las palabras que aprende se quedan en tu dispositivo y nunca salen de campos de contraseña.
 
 ## Compilar
 
@@ -60,7 +75,7 @@ Cada cambio en `main` compila un APK de prueba en **Actions → Compilar APK →
 
 La firma usa los secretos `ANDROID_KEYSTORE` y `ANDROID_KEYSTORE_PASSWORD`.
 
-La rama `desarrollo` prueba la app en un Android virtual con controles de Xbox y de PlayStation 4 simulados y deja las capturas en la rama `capturas`.
+La rama `desarrollo` prueba la app en Android 14 y 16 virtuales, con controles de Xbox y de PlayStation 4, teclado, ratón y una pantalla externa simulados, y deja las capturas en las ramas `capturas` y `capturas36`.
 
 ---
 

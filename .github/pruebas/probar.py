@@ -189,7 +189,7 @@ def rueda():
     pad.stick('r', 1, 1, .6); pad.tap('START'); time.sleep(.4); shot('rueda_en_la_orilla'); pad.tap('B')
 
 def apps():
-    for p in ('com.google.android.calendar', 'com.google.android.deskclock'): sh('monkey', '-p', p, '1'); time.sleep(3)
+    for p in ('com.google.android.contacts', 'com.google.android.calendar', 'com.google.android.deskclock'): sh('monkey', '-p', p, '1'); time.sleep(3)
     a0 = act(); pad.down('LB'); time.sleep(.3); shot('cambiador'); pad.dpad(1, 0); shot('cambiador_mueve'); pad.up('LB'); time.sleep(2.2); a1 = act()
     say(a0, '=>', a1); check('cambia de app con el botón y la cruceta', a0 != a1); shot('app_cambiada')
 
@@ -344,7 +344,7 @@ def avanzado():
 def puente():
     global pad
     pad.p.terminate(); time.sleep(2.5); pad = Ds4()
-    for mode in ('WHEEL', 'AIM'):
+    for mode in ('AIM', 'WHEEL'):
         prefs('<set name="pausedApps"><string>com.android.settings</string></set>' + S('gameGyro', mode) + S('lightMode', 'OFF')); time.sleep(4)
         sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(5)
         d = sh('dumpsys', 'input'); check(f'{mode}: el juego recibe el control virtual', 'PadCursor Gamepad' in d)
