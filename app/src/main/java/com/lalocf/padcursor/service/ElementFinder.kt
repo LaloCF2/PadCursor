@@ -42,14 +42,28 @@ class ElementFinder(private val service: AccessibilityService) {
         }
     }
 
-    /** Rectángulo del campo donde se está escribiendo, para no taparlo con el teclado. */
+    /** Dónde se está escribiendo: el campo o, si es muy grande (notas, documentos), el renglón del cursor de texto. */
     fun focusedField(result: (Rect?) -> Unit) {
+        if (worker.isShutdown) return
         worker.execute {
             val r = runCatching {
-                service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }?.let { n -> Rect().also { n.getBoundsInScreen(it) } }
+                val n = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable } ?: return@runCatching null
+                val all = Rect().also { n.getBoundsInScreen(it) }
+                val tall = service.resources.displayMetrics.density * 140
+                if (all.height() > tall) caret(n, all) ?: Rect(all.left, all.top, all.right, all.top + (tall * 0.5f).toInt()) else all
             }.getOrNull()
             main.post { result(r) }
         }
+    }
+    private fun caret(n: AccessibilityNodeInfo, all: Rect): Rect? {
+        val len = n.text?.length ?: 0; if (len == 0 || n.isShowingHintText) return null
+        val at = (n.textSelectionEnd - 1).coerceIn(0, len - 1)
+        val key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
+        val ok = n.refreshWithExtraData(key, android.os.Bundle().apply { putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, at); putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, 1) })
+        val c = if (ok) n.extras.getParcelableArray(key, android.graphics.RectF::class.java)?.firstOrNull() else null
+        c ?: return null
+        // Un renglón de más abajo, por si el texto pasa a la siguiente línea.
+        return Rect(all.left, c.top.toInt(), all.right, (c.bottom + c.height()).toInt().coerceAtMost(all.bottom))
     }
 
     // --- Plan B: usar los botones de la app sin tocar la pantalla (ver PadService.fragile) ---

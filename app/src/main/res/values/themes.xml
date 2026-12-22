@@ -1,6 +1,6 @@
 <resources>
-    <color name="splash">#DDE6E9</color>
-    <color name="icon_bg">#1A303A</color>
+    <color name="splash">#E4E9FA</color>
+    <color name="icon_bg">#19214E</color>
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">@color/splash</item>
         <item name="android:windowSplashScreenBackground">@color/splash</item>

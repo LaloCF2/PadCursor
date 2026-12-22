@@ -4,6 +4,8 @@ package com.lalocf.padcursor.service
 class DirRepeater(private val firstMs: Long, private val repeatMs: Long, private val minMs: Long = repeatMs) {
     private var dx = 0; private var dy = 0
     private var nextAt = 0L; private var count = 0
+    /** El paso actual es el primero, no una repetición. */
+    val fresh get() = count == 0
     val active get() = dx != 0 || dy != 0
 
     fun update(x: Int, y: Int, now: Long, step: (Int, Int) -> Unit) {

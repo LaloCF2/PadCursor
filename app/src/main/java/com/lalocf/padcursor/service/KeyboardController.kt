@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import com.lalocf.padcursor.R
+import com.lalocf.padcursor.core.Feel
 import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.overlay.Key
@@ -21,35 +22,72 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
     fun open(): Boolean {
         if (view != null) return true
         val stage = s.stage ?: return false
-        val v = stage.showKeyboard(this) ?: return false
+        val v = stage.showKeyboard(this, s.typingInGame) ?: return false
         view = v; word.clear()
         onField()
         v.reset(text.isNumber)
         text.read { b, a -> if (view === v) { v.preview = b to a; if (b.isEmpty() && text.wantsCaps) v.shift = true } }
-        s.finder.focusedField { r -> if (view === v) s.stage?.avoid(r) }
+        lookField(); h.postDelayed({ lookField() }, 450)   // Algunas apps mueven el campo al recibir el foco
         return true
     }
 
     fun close() {
         if (view == null) return
-        view = null; stopRepeat(); h.removeCallbacks(longA); aDown = false
+        if (moving) moveMode(false)
+        view = null; h.removeCallbacks(longFlip); stopRepeat(); h.removeCallbacks(longA); aDown = false
         suggest.save(); s.stage?.hideKeyboard()
     }
+
+    private var looking = false
+    /** Ubica el renglón donde se escribe para que el teclado no lo tape. */
+    private fun lookField() {
+        if (looking || view == null || moving) return
+        looking = true; s.finder.focusedField { r -> looking = false; if (view != null && !moving) s.stage?.avoid(r) }
+    }
+
+    // --- Acomodarlo con el control ---
+    var moving = false; private set
+    fun moveMode(on: Boolean) {
+        val v = view ?: return
+        if (moving == on) return
+        moving = on; v.moving = on; stopRepeat(); h.removeCallbacks(longFlip)
+        if (!on && dragged) s.stage?.keepKeyboardSpot()
+        dragged = false
+    }
+    private var dragged = false
+    fun drag(dx: Float, dy: Float) { dragged = true; s.stage?.nudgeKeyboard(dx, dy) }
+    override fun onDrag(dx: Float, dy: Float, done: Boolean) { if (done) s.stage?.keepKeyboardSpot() else s.stage?.nudgeKeyboard(dx, dy) }
+    private fun arrange(b: PadButton) {
+        val k = s.stage?.kind ?: return
+        fun glass(d: Float) { if (s.typingInGame) Prefs.kbGameOpacity = (Prefs.kbGameOpacity + d).coerceIn(0.15f, 1f) else Prefs.kbOpacity = (Prefs.kbOpacity + d).coerceIn(0.15f, 1f) }
+        when (b) {
+            PadButton.LB -> repeat { if (dragged) s.stage?.keepKeyboardSpot(); Prefs.setKbSize(k, (Prefs.kbSize(k) - 0.04f).coerceAtLeast(0.5f)) }
+            PadButton.RB -> repeat { if (dragged) s.stage?.keepKeyboardSpot(); Prefs.setKbSize(k, (Prefs.kbSize(k) + 0.04f).coerceAtMost(1.7f)) }
+            PadButton.LT -> repeat { glass(-0.05f) }
+            PadButton.RT -> repeat { glass(0.05f) }
+            PadButton.Y -> { moving = false; dragged = false; view?.moving = false; s.stage?.autoKeyboard(); lookField() }
+            PadButton.A, PadButton.B, PadButton.R3, PadButton.START -> moveMode(false)
+            else -> {}
+        }
+    }
+    private val longFlip = Runnable { flipDown = false; moveMode(true); s.buzz() }
+    private var flipDown = false
 
     /** Cambió el campo de texto (por ejemplo, de usuario a contraseña). */
     fun onField() {
         val v = view ?: return
         v.password = text.isPassword; v.enterLabel = text.enterLabel
-        word.clear(); v.suggestions = emptyList(); refresh()
+        word.clear(); v.suggestions = emptyList(); refresh(); lookField()
     }
 
     // --- Botones ---
     private var aDown = false; private var aLong = false
-    private val longA = Runnable { if (aDown && view?.openAlts() == true) { aLong = true; s.buzz() } }
+    private val longA = Runnable { if (aDown && view?.openAlts() == true) { aLong = true; s.buzz(Feel.KEY) } }
     private var repeating: Runnable? = null
 
     fun press(b: PadButton) {
         val v = view ?: return
+        if (moving) { arrange(b); s.buzz(Feel.KEY); return }
         when (b) {
             PadButton.A -> { aDown = true; aLong = false; h.postDelayed(longA, 330) }
             PadButton.B -> if (v.altsOpen) { v.cancelAlts(); aLong = false; aDown = false } else s.closeKeyboard()
@@ -60,11 +98,13 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
             PadButton.LT -> { v.flash(KeyFn.PAGE); v.cyclePage() }
             PadButton.L3 -> { v.flash(KeyFn.SHIFT); toggleShift() }
             PadButton.START -> { v.flash(KeyFn.ENTER); enter() }
-            PadButton.SELECT -> v.setPage(if (v.page == KeyboardView.Page.EDIT) KeyboardView.Page.LETTERS else KeyboardView.Page.EDIT)
+            PadButton.SELECT -> v.toggle(KeyboardView.Page.EDIT)
             PadButton.RT -> s.clickDown()
-            PadButton.R3 -> s.stage?.flipKeyboard()
+            PadButton.R3 -> { flipDown = true; h.postDelayed(longFlip, 420) }
+            PadButton.PAD -> s.clickDown()
+            PadButton.MODE, PadButton.SHARE -> {}
         }
-        s.buzz()
+        s.buzz(Feel.KEY)
     }
 
     fun release(b: PadButton) {
@@ -75,13 +115,14 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
                 if (aDown && v != null) { if (aLong) v.commitAlt() else v.press() }
                 aDown = false; aLong = false
             }
-            PadButton.RT -> s.clickUp()
-            PadButton.X, PadButton.LB, PadButton.RB -> stopRepeat()
+            PadButton.RT, PadButton.PAD -> { stopRepeat(); s.clickUp() }
+            PadButton.X, PadButton.LB, PadButton.RB, PadButton.LT -> stopRepeat()
+            PadButton.R3 -> { h.removeCallbacks(longFlip); if (flipDown) { flipDown = false; s.stage?.flipKeyboard() } }
             else -> {}
         }
     }
 
-    fun step(dx: Int, dy: Int) { val v = view ?: return; if (!aLong) h.removeCallbacks(longA); v.step(dx, dy) }
+    fun step(dx: Int, dy: Int) { val v = view ?: return; s.buzz(Feel.MOVE); if (!aLong) h.removeCallbacks(longA); v.step(dx, dy) }
 
     private fun repeat(f: () -> Unit) {
         stopRepeat(); f()
@@ -99,7 +140,8 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
             KeyFn.SPACE -> type(" ")
             KeyFn.SHIFT -> toggleShift()
             KeyFn.PAGE -> v.cyclePage()
-            KeyFn.EDIT -> v.setPage(if (v.page == KeyboardView.Page.EDIT) KeyboardView.Page.LETTERS else KeyboardView.Page.EDIT)
+            KeyFn.EDIT -> v.toggle(KeyboardView.Page.EDIT)
+            KeyFn.EMOJI -> v.toggle(KeyboardView.Page.EMOJI)
             KeyFn.LEFT -> move(-1)
             KeyFn.RIGHT -> move(1)
             KeyFn.DELETE -> delete()
@@ -145,6 +187,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
         v.suggestions = if (Prefs.suggestions && !text.isPlainField) suggest.find(word.toString()) else emptyList()
     }
 
+    private val relook = Runnable { lookField() }
     private var reading: Runnable? = null
     private fun refresh(capsAfter: Boolean = false) {
         reading?.let { h.removeCallbacks(it) }
@@ -156,5 +199,6 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
             }
         }
         reading = r; h.postDelayed(r, 60)
+        h.removeCallbacks(relook); h.postDelayed(relook, 350)
     }
 }

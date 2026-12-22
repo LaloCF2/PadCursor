@@ -1,0 +1,284 @@
+package com.lalocf.padcursor.ui
+
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import com.lalocf.padcursor.R
+import com.lalocf.padcursor.core.Bind
+import com.lalocf.padcursor.core.Dir
+import com.lalocf.padcursor.core.DpadMode
+import com.lalocf.padcursor.core.Feel
+import com.lalocf.padcursor.core.GyroUse
+import com.lalocf.padcursor.core.LightEffect
+import com.lalocf.padcursor.core.LightMode
+import com.lalocf.padcursor.core.Pad
+import com.lalocf.padcursor.core.PadAction
+import com.lalocf.padcursor.core.PadButton
+import com.lalocf.padcursor.core.PadKind
+import com.lalocf.padcursor.core.PadUse
+import com.lalocf.padcursor.core.Prefs
+import com.lalocf.padcursor.core.Saver
+import com.lalocf.padcursor.core.VibMotor
+import com.lalocf.padcursor.core.VibStyle
+import com.lalocf.padcursor.service.PadExtras
+import com.lalocf.padcursor.service.PadService
+import com.lalocf.padcursor.service.Rumble
+import kotlin.math.abs
+
+enum class PadSection(val title: String, val icon: Int) {
+    BUTTONS("Botones", R.drawable.ic_buttons), STICKS("Joysticks", R.drawable.ic_stick), VIBRATION("Vibración", R.drawable.ic_vibrate),
+    LIGHT("Luz", R.drawable.ic_light), TOUCH("Pad y giro", R.drawable.ic_touchpad), POWER("Batería", R.drawable.ic_battery), FIX("Compatibilidad", R.drawable.ic_wrench)
+}
+
+/** Todo lo del mando en la mano. */
+class PadPage(private val a: MainActivity) {
+    private val k = a.kit; private val pal = a.pal
+    private lateinit var pad: ControllerView
+
+    fun build(): View {
+        pad = ControllerView(a, Pal(true, pal.accent, Prefs.backdrop)).apply {
+            onPick = { b -> if (a.padSection == PadSection.BUTTONS) edit(b) else { a.padSection = PadSection.BUTTONS; a.show(Tab.PAD) } }
+            onDpad = { a.padSection = PadSection.STICKS; a.show(Tab.PAD) }; contentDescription = "Toca un botón del control para cambiarlo"
+        }
+        val r = k.dp(30).toFloat()
+        val stage = Waves(a, pal.deep, pal.accent, FloatArray(8) { r }).apply { addView(pad, FrameLayout.LayoutParams(-1, k.dp(if (a.widthDp >= 900) 340 else 232)).apply { val m = k.dp(18); setMargins(m, m, m, m) }) }
+        val name = k.row(k.text(if (Pad.connected) Pad.kind.title else "Sin control", 16, face = Fonts.bold).apply { layoutParams = k.lp(0, -2, weight = 1f) }).apply {
+            Pad.batteryText?.let { addView(BatteryView(a, pal.ink, pal.bg), LinearLayout.LayoutParams(k.dp(30), k.dp(15))); addView(k.text(it, 15.5, face = Fonts.bold), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = k.dp(8) }) }
+        }
+        val left = k.col(stage).apply { addView(name, k.lp(top = 12)) }
+        val right = when (a.padSection) {
+            PadSection.BUTTONS -> buttons(); PadSection.STICKS -> sticks(); PadSection.VIBRATION -> vibration(); PadSection.LIGHT -> light()
+            PadSection.TOUCH -> touch(); PadSection.POWER -> power(); PadSection.FIX -> fix()
+        }
+        val tabs = k.tabs(PadSection.values().toList(), a.padSection, { it.title }, { it.icon }) { a.padSection = it; a.show(Tab.PAD) }
+        val out = k.col(k.title("Control"))
+        if (a.widthDp >= 900) {
+            out.addView(tabs, k.lp(top = 16))
+            out.addView(LinearLayout(a).apply { addView(left, LinearLayout.LayoutParams(0, -2, 1f)); addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(28) }) }, k.lp(top = 18))
+        } else { out.addView(left, k.lp(top = 14)); out.addView(tabs, k.lp(top = 18)); out.addView(right, k.lp(top = 16)) }
+        return out
+    }
+
+    // --- Botones
+    private fun buttons(): View {
+        val rows = PadButton.values().filter { Pad.kind.has(it) }.map { b ->
+            val act = Prefs.action(b); val hold = Prefs.hold(b)
+            val tx = k.col(k.ellipsized(k.text(act.title(a), 16.5, face = Fonts.medium), 2)).apply {
+                if (hold != null) addView(k.note("Al mantener: ${hold.short(a).lowercase()}"), k.lp(top = 3)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(13) }
+            }
+            k.row(FrameLayout(a).apply { addView(k.glyph(b, 34), FrameLayout.LayoutParams(k.dp(if (b.face) 34 else 54), k.dp(34), Gravity.CENTER)); layoutParams = LinearLayout.LayoutParams(k.dp(56), k.dp(36)) },
+                k.iconOf(act, 25).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin = k.dp(12) }, tx).apply {
+                setPadding(k.dp(14), k.dp(12), k.dp(16), k.dp(12)); background = k.pressable(null, 14); isClickable = true; isFocusable = true; contentDescription = "${Pad.kind.name(b)}: ${act.title(a)}"; setOnClickListener { edit(b) }
+            }
+        }
+        val list = k.panel(*rows.toTypedArray())
+        return k.col(k.note("Toca un botón del dibujo o de la lista. Cada uno puede tener una acción al presionarlo y otra al mantenerlo.")).apply {
+            addView(list, k.lp(top = 12))
+            addView(k.button("Volver a los botones originales", R.drawable.ic_undo) { Prefs.resetActions(); a.show(Tab.PAD) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(14) })
+        }
+    }
+    private fun edit(b: PadButton) {
+        pad.selected = b
+        val act = Prefs.action(b); val hold = Prefs.hold(b)
+        val rows = k.panel(
+            row("Al presionar", act) { a.pickBind("${Pad.kind.name(b)}, al presionar", act) { Prefs.setAction(b, it); a.show(Tab.PAD) } },
+            if (act.action.held) k.missing("\"${act.short(a)}\" ya usa el tiempo que lo mantienes, así que no puede tener otra.")
+            else row("Al mantener", hold ?: Bind.of(PadAction.NONE)) { a.pickBind("${Pad.kind.name(b)}, al mantener", hold ?: Bind.of(PadAction.NONE), hold = true) { Prefs.setHold(b, it); a.show(Tab.PAD) } },
+        )
+        a.openSheet(Pad.kind.name(b), k.col(k.note(b.title)).apply { addView(rows, k.lp(top = 12)); setPadding(0, 0, 0, k.dp(12)) }); a.onSheetClosed = { pad.selected = null }
+    }
+    private fun row(t: String, b: Bind, f: () -> Unit) = k.row(k.iconOf(b, 27), k.col(k.note(t)).apply { addView(k.text(b.title(a), 16.5, face = Fonts.medium), k.lp(top = 3)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(15) } }, k.icon(R.drawable.ic_right, pal.soft, 24)).apply {
+        setPadding(k.dp(18), k.dp(14), k.dp(14), k.dp(14)); background = k.pressable(null, 14); isClickable = true; isFocusable = true; setOnClickListener { f() }
+    }
+
+    // --- Joysticks y cruceta
+    private fun sticks(): View {
+        val out = k.col(k.section("Cruceta"))
+        val modes = DpadMode.values().map { m ->
+            val on = Prefs.dpad == m
+            k.row(k.col(k.text(m.title, 16.5, if (on) pal.accentText else pal.ink, if (on) Fonts.bold else Fonts.medium)).apply { addView(k.note(m.note), k.lp(top = 3)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }).apply {
+                if (on) addView(k.icon(R.drawable.ic_check, pal.accentText, 22)); setPadding(k.dp(18), k.dp(14), k.dp(18), k.dp(14)); background = k.pressable(null, 14); isClickable = true; isFocusable = true; isSelected = on
+                setOnClickListener { Prefs.dpad = m; a.show(Tab.PAD) }
+            }
+        }
+        out.addView(k.panel(*modes.toTypedArray()), k.lp(top = 12))
+        if (Prefs.dpad == DpadMode.CUSTOM) out.addView(k.panel(*Dir.values().map { d -> row(d.title, Prefs.dir(d)) { a.pickBind("Cruceta: ${d.title.lowercase()}", Prefs.dir(d)) { Prefs.setDir(d, it); a.show(Tab.PAD) } } }.toTypedArray()), k.lp(top = 12))
+        PadButton.values().firstOrNull { Prefs.action(it).action == PadAction.SWITCHER }?.let { b ->
+            out.addView(k.note("En cualquier modo: mantén ${Pad.kind.name(b)}, elige con la cruceta y suelta para cambiar de app."), k.lp(top = 10))
+        }
+        out.addView(k.section("Joysticks"), k.lp(top = 28))
+        out.addView(k.panel(
+            k.toggle("Intercambiar joysticks", "El izquierdo mueve el cursor y el derecho desplaza.", Prefs.swapSticks) { Prefs.swapSticks = it },
+            k.toggle("Movimiento suave", "Acelera y frena poco a poco.", Prefs.smooth) { Prefs.smooth = it },
+            k.slider("Precisión al mover poquito", 1f, 3.2f, Prefs.curve, { when { it < 1.4f -> "Baja"; it < 2.3f -> "Media"; else -> "Alta" } }) { Prefs.curve = it },
+            k.slider("Zona muerta", 0.04f, 0.4f, Prefs.deadzone, ::pct) { Prefs.deadzone = it },
+            k.padded(k.note("Súbela si el cursor se mueve solo."), t = 8),
+        ), k.lp(top = 12))
+        out.addView(k.section("Desplazar"), k.lp(top = 28))
+        out.addView(k.panel(
+            k.slider("Velocidad al desplazar", 0.3f, 2.5f, Prefs.scrollSpeed, ::pct) { Prefs.scrollSpeed = it },
+            k.toggle("Invertir dirección", "La página sigue al joystick.", Prefs.invertScroll) { Prefs.invertScroll = it },
+        ), k.lp(top = 12))
+        return out
+    }
+
+    // --- Vibración
+    private fun vibration(): View {
+        val test = { Rumble.play(a, Feel.CLICK, true) }
+        val out = k.col()
+        if (Pad.connected && !Pad.hasRumble) out.addView(k.panel(k.missing("Android no puede hacer vibrar este control. Puedes usar la vibración del teléfono.")), k.lp())
+        out.addView(k.panel(
+            k.toggle("Vibrar", null, Prefs.vibrate) { Prefs.vibrate = it },
+            k.slider("Fuerza", 0.1f, 1f, Prefs.vibPower, ::pct) { Prefs.vibPower = it },
+            k.slider("Duración", 0.5f, 3f, Prefs.vibLength, ::pct) { Prefs.vibLength = it },
+            k.pick("Estilo", VibStyle.values().toList(), Prefs.vibStyle, { it.title }) { Prefs.vibStyle = it; test() },
+            k.pick("Motor", VibMotor.values().toList(), Prefs.vibMotor, { it.title }, "El grave es el pesado; el agudo, el fino.") { Prefs.vibMotor = it; test() },
+        ), k.lp(top = if (out.childCount > 0) 12 else 0))
+        out.addView(k.button("Probar", R.drawable.ic_vibrate, Kit.Btn.MAIN) { test() }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(14) })
+        out.addView(k.section("Cuándo vibra"), k.lp(top = 26))
+        out.addView(k.panel(*(Feel.values().map { f -> k.toggle(f.title, null, Prefs.feel(f)) { Prefs.setFeel(f, it) } } +
+            k.toggle("Usar el teléfono si el control no vibra", null, Prefs.vibPhone) { Prefs.vibPhone = it }).toTypedArray()), k.lp(top = 12))
+        return out
+    }
+
+    // --- Luz
+    private fun light(): View {
+        val out = k.col()
+        if (!Pad.hasLight) {
+            out.addView(k.panel(k.missing(when {
+                !Pad.connected -> "Conecta un control con luz de color, como el de PlayStation 4 o 5, para elegir su color."
+                Pad.kind == PadKind.XBOX -> "El botón luminoso de los Xbox no lo pueden cambiar las apps de Android."
+                else -> "Este control no le deja a Android cambiar su luz."
+            })), k.lp())
+        }
+        val fixed = k.padded(k.col(k.text("Color", 16.5, face = Fonts.medium)).apply { addView(k.swatches(PadExtras.COLORS, Prefs.lightColor) { Prefs.lightColor = it; Prefs.lightMode = LightMode.FIXED; a.show(Tab.PAD) }, k.lp(top = 12)) })
+        val rows = arrayListOf(k.pick("La luz muestra", LightMode.values().toList(), Prefs.lightMode, { it.title }) { Prefs.lightMode = it; a.show(Tab.PAD) })
+        if (Prefs.lightMode == LightMode.FIXED) rows.add(fixed)
+        if (Prefs.lightMode != LightMode.OFF && Prefs.lightMode != LightMode.SYSTEM) {
+            rows.add(k.pick("Efecto", LightEffect.values().toList(), Prefs.lightEffect, { it.title }) { Prefs.lightEffect = it })
+            rows.add(k.slider("Brillo", 0.05f, 1f, Prefs.lightPower, ::pct) { Prefs.lightPower = it })
+        }
+        if (Pad.hasPlayers || Pad.kind == PadKind.PS3 || Pad.kind == PadKind.PS5) rows.add(k.pick("Luces de jugador", listOf(1, 2, 3, 4), Prefs.player, { "$it" }) { Prefs.player = it; a.show(Tab.PAD) })
+        out.addView(k.panel(*rows.toTypedArray()), k.lp(top = if (out.childCount > 0) 12 else 0))
+        out.addView(k.note("Respirar y Arcoíris mandan datos sin parar y gastan un poco más de batería del control."), k.lp(top = 10))
+        return out
+    }
+
+    // --- Pad táctil y giroscopio
+    private fun touch(): View {
+        val out = k.col(k.section("Pad táctil"))
+        if (Pad.connected && !Pad.hasTouchpad) out.addView(k.panel(k.missing("Este control no tiene pad táctil. El de PlayStation 4 y el de PlayStation 5 sí.")), k.lp(top = 12))
+        out.addView(k.panel(
+            k.pick("El pad sirve para", PadUse.values().toList(), Prefs.padUse, { it.title }, "Desliza para mover, presiona para hacer clic y usa dos dedos para desplazar.") { Prefs.padUse = it },
+            k.padded(k.note("Mientras lo usas también verás la flecha de Android en el centro del cursor. Si conectas un mouse, el pad vuelve a manejarlo Android.")),
+        ), k.lp(top = 12))
+        out.addView(k.section("Apuntar inclinando"), k.lp(top = 28))
+        if (Pad.connected && !Pad.hasGyro) out.addView(k.panel(k.missing("Android no recibe la inclinación de este control. Los de PlayStation 4 y 5 sí la mandan.")), k.lp(top = 12))
+        out.addView(k.panel(
+            k.pick("Giroscopio", GyroUse.values().toList(), Prefs.gyro, { it.title }, "Con un botón: ponle la acción \"Apuntar inclinando\" al que quieras y mantenlo.") { Prefs.gyro = it },
+            k.slider("Sensibilidad", 0.2f, 3f, Prefs.gyroSpeed, ::pct) { Prefs.gyroSpeed = it },
+            k.toggle("Invertir a los lados", null, Prefs.gyroFlipX) { Prefs.gyroFlipX = it },
+            k.toggle("Invertir arriba y abajo", null, Prefs.gyroFlipY) { Prefs.gyroFlipY = it },
+        ), k.lp(top = 12))
+        return out
+    }
+
+    // --- Batería
+    private fun power(): View {
+        val out = k.col()
+        out.addView(k.panel(if (Pad.battery >= 0) k.padded(k.row(BatteryView(a, pal.ink, pal.panel).apply { layoutParams = LinearLayout.LayoutParams(k.dp(92), k.dp(44)) },
+            k.col(k.text(Pad.batteryText!!, 30, face = Fonts.head)).apply { addView(k.note(if (Pad.charging) "Cargando" else if (Pad.saving) "Ahorrando batería" else "Batería del control"), k.lp(top = 2)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(18) } }), t = 18, b = 18)
+        else k.missing(if (Pad.connected) "Este control no le informa su batería a Android. Con cable es normal." else "Conecta un control para ver su batería.")), k.lp())
+        out.addView(k.panel(
+            k.pick("Ahorro de energía", Saver.values().toList(), Prefs.saver, { it.title }, "Quita la vibración, baja la luz y apaga el giroscopio. Tras 20 segundos sin usarlo, apaga la luz. Con poca batería: al llegar a 20%.") { Prefs.saver = it; a.show(Tab.PAD) },
+            k.toggle("Avisar con poca batería", "Al llegar a 15%.", Prefs.batteryAlert) { Prefs.batteryAlert = it },
+        ), k.lp(top = 12))
+        out.addView(k.note("Android no deja que una app apague el control. Para apagarlo, mantén presionado su botón central unos segundos."), k.lp(top = 10))
+        return out
+    }
+
+    // --- Compatibilidad
+    private fun fix(): View {
+        val out = k.col(); val d = Pad.device
+        out.addView(k.panel(
+            k.padded(k.col(k.text(d?.name ?: "Ningún control conectado", 16.5, face = Fonts.bold)).apply {
+                if (d != null) {
+                    addView(k.note("Detectado como ${Pad.detectedKind.title}"), k.lp(top = 3))
+                    val has = listOf("vibración" to Pad.hasRumble, "luz de color" to Pad.hasLight, "pad táctil" to Pad.hasTouchpad, "giroscopio" to Pad.hasGyro, "batería" to (Pad.battery >= 0))
+                    addView(k.note("Android le lee: " + has.filter { it.second }.joinToString { it.first }.ifEmpty { "botones y joysticks" } + "."), k.lp(top = 3))
+                }
+            }),
+            k.pick("Dibujo y nombres de los botones", listOf<PadKind?>(null) + PadKind.values(), Prefs.look, { it?.title ?: "Detectar" }) { Prefs.look = it; a.show(Tab.PAD) },
+        ), k.lp())
+        val id = Pad.idOf(d)
+        val mine = d != null && (Prefs.keymap(id).isNotEmpty() || Prefs.rightStick(id) != null)
+        val rows = arrayListOf<View>(k.link("Enseñarle los botones", "Si alguno hace algo que no debe, presiónalos en orden y PadCursor los aprende.", R.drawable.ic_wand) { if (d == null) android.widget.Toast.makeText(a, "Conecta un control primero", android.widget.Toast.LENGTH_SHORT).show() else Wizard(a).start() })
+        if (mine) rows.add(k.link("Olvidar lo aprendido", "Volver a como lo entrega Android.", R.drawable.ic_undo) { Prefs.setKeymap(id, null); Prefs.setRightStick(id, null, null); Pad.remapped(); PadService.instance?.remapped(); a.show(Tab.PAD) })
+        out.addView(k.panel(*rows.toTypedArray()), k.lp(top = 12))
+        if (Pad.all.size > 1) {
+            out.addView(k.section("Controles conectados"), k.lp(top = 26))
+            out.addView(k.panel(*Pad.all.map { x -> k.link(x.name, if (x.id == d?.id) "En uso" else "Toca para usarlo, o solo presiona uno de sus botones", R.drawable.ic_gamepad) { Pad.use(x); a.show(Tab.PAD) } }.toTypedArray()), k.lp(top = 12))
+        }
+        out.addView(k.section("Qué esperar de cada uno"), k.lp(top = 26))
+        fun info(t: String, s: String) = k.padded(k.col(k.text(t, 16.5, face = Fonts.bold)).apply { addView(k.note(s), k.lp(top = 4)) })
+        out.addView(k.panel(
+            info("Xbox", "Por Bluetooth: botones, vibración y batería. Su luz no se puede cambiar."),
+            info("PlayStation 4 y 5", "Para conectarlo por Bluetooth mantén PS y Share (o Create) hasta que parpadee. Además tienen luz de color, pad táctil y giroscopio."),
+            info("PlayStation 3", "Conéctalo con cable USB. Por Bluetooth usa un método propio de Sony que Android no trae."),
+            info("Nintendo Switch y otros", "Los botones suelen llegar bien. Si alguno sale cambiado, usa Enseñarle los botones."),
+        ), k.lp(top = 12))
+        return out
+    }
+}
+
+/** Aprende los botones de un control que Android lee mal: los pide uno por uno. */
+private class Wizard(private val a: MainActivity) {
+    private val k = a.kit; private val pal = a.pal
+    private val asks = listOf(PadButton.A, PadButton.B, PadButton.X, PadButton.Y, PadButton.LB, PadButton.RB, PadButton.LT, PadButton.RT, PadButton.L3, PadButton.R3, PadButton.SELECT, PadButton.START)
+    private val map = LinkedHashMap<Int, PadButton>()
+    private var i = 0; private var axisX: Int? = null; private var axisY: Int? = null
+    private val id = Pad.idOf(Pad.device); private val device = Pad.device?.id
+    private val title = k.text("", 22, face = Fonts.head).apply { gravity = Gravity.CENTER }
+    private val art = FrameLayout(a); private val note = k.note("").apply { gravity = Gravity.CENTER }
+    private var ready = 0L
+
+    fun start() {
+        Pad.onRawKey = { e -> if (e.deviceId == device && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) key(e.keyCode) }
+        Pad.onRawMotion = { e -> if (e.deviceId == device) motion(e) }
+        val body = k.col(art.also { it.minimumHeight = k.dp(96) }).apply {
+            addView(title, k.lp(top = 6)); addView(note, k.lp(top = 6))
+            addView(Flow(a, k.dp(10)).apply { addView(k.button("No lo tiene, saltar", R.drawable.ic_right) { next() }); addView(k.button("Cancelar", R.drawable.ic_close) { a.closeSheet() }) }, k.lp(top = 18)); setPadding(0, 0, 0, k.dp(12))
+        }
+        a.openSheet("Enseñarle los botones", body)
+        a.onSheetClosed = { Pad.onRawKey = null; Pad.onRawMotion = null }
+        paint()
+    }
+    private fun paint() {
+        ready = android.os.SystemClock.uptimeMillis() + 350; art.removeAllViews()
+        if (i < asks.size) { val b = asks[i]; title.text = "Presiona ${Pad.kind.name(b)}"; note.text = "${b.title}. ${i + 1} de ${asks.size + 2}"; art.addView(k.glyph(b, 76), FrameLayout.LayoutParams(k.dp(if (b.face) 76 else 130), k.dp(76), Gravity.CENTER)) }
+        else { title.text = if (i == asks.size) "Empuja el joystick derecho hacia la derecha" else "Ahora empújalo hacia abajo"; note.text = "${i + 1} de ${asks.size + 2}. Mantenlo un momento."; art.addView(k.icon(R.drawable.ic_stick, pal.accentText, 76), FrameLayout.LayoutParams(k.dp(76), k.dp(76), Gravity.CENTER)) }
+    }
+    private fun waiting() = android.os.SystemClock.uptimeMillis() < ready
+    private fun key(code: Int) { if (waiting() || i >= asks.size || code in map) return; map[code] = asks[i]; next() }
+    private fun motion(e: MotionEvent) {
+        if (waiting()) return
+        // Los gatillos que llegan como eje ya se leen solos.
+        if (i < asks.size) { val b = asks[i]; if ((b == PadButton.LT || b == PadButton.RT) && listOf(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS).any { e.getAxisValue(it) > 0.7f }) { ready = Long.MAX_VALUE; art.postDelayed({ next() }, 500) }; return }
+        val skip = setOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y, axisX)
+        val hit = e.device?.motionRanges.orEmpty().map { it.axis }.distinct().filter { it !in skip }.maxByOrNull { abs(e.getAxisValue(it)) } ?: return
+        if (abs(e.getAxisValue(hit)) < 0.75f) return
+        if (i == asks.size) axisX = hit else axisY = hit
+        ready = Long.MAX_VALUE; art.postDelayed({ next() }, 700)   // Se espera a que regrese al centro.
+    }
+    private fun next() {
+        i++
+        if (i < asks.size + 2) { paint(); return }
+        if (map.isNotEmpty()) Prefs.setKeymap(id, map)
+        if (axisX != null && axisY != null) Prefs.setRightStick(id, axisX, axisY)
+        Pad.remapped(); PadService.instance?.remapped()
+        a.closeSheet(); android.widget.Toast.makeText(a, "Listo, botones aprendidos", android.widget.Toast.LENGTH_SHORT).show(); a.show(Tab.PAD)
+    }
+}

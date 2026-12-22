@@ -5,23 +5,26 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import com.lalocf.padcursor.R
+import com.lalocf.padcursor.core.Backdrop
 import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.core.ThemeMode
 
-/** Colores de la app: plástico de control en claro u oscuro. El acento es el color del cursor que elijas. */
-class Pal(val dark: Boolean, val accent: Int) {
-    val bg = c(if (dark) 0xFF12232B else 0xFFDDE6E9)
-    val panel = c(if (dark) 0xFF1A303A else 0xFFF2F6F7)
-    val raised = c(if (dark) 0xFF25424F else 0xFFFFFFFF)
-    val ink = c(if (dark) 0xFFEDF4F6 else 0xFF10242D)
-    val soft = c(if (dark) 0xFFA3B9C1 else 0xFF4B646E)
-    val line = c(if (dark) 0xFF2C4956 else 0xFFCBD8DC)
-    val part = c(if (dark) 0xFF4A6876 else 0xFF8FA6AE)
-    val shell = c(if (dark) 0xFF2B4A57 else 0xFFFBFDFD)
-    val shellEdge = c(if (dark) 0xFF3D6373 else 0xFFB4C6CC)
-    val well = c(if (dark) 0xFF16282F else 0xFFD3DFE3)
-    val good = c(if (dark) 0xFF63C97E else 0xFF23803F)
-    val warn = c(if (dark) 0xFFF2C14E else 0xFF8F6300)
+/** Colores de la app. El fondo parte de un azul noche que se puede girar a otros tonos; el acento es el color del cursor. */
+class Pal(val dark: Boolean, val accent: Int, private val drop: Backdrop = Backdrop.BLUE) {
+    val bg = c(if (dark) 0xFF0E1435 else 0xFFE4E9FA)
+    val panel = c(if (dark) 0xFF19214E else 0xFFFFFFFF)
+    val raised = c(if (dark) 0xFF28326E else 0xFFE7ECFC)
+    val ink = c(if (dark) 0xFFF3F5FF else 0xFF131A40)
+    val soft = c(if (dark) 0xFFACB6E4 else 0xFF545E8C)
+    val line = c(if (dark) 0xFF28326A else 0xFFE1E7F9)
+    val part = c(if (dark) 0xFF5261AE else 0xFF8D9ACD)
+    val shell = c(if (dark) 0xFF2A3576 else 0xFFFFFFFF)
+    val shellEdge = c(if (dark) 0xFF4654A3 else 0xFFB9C4EA)
+    val well = c(if (dark) 0xFF0B1029 else 0xFFD6DEF7)
+    /** Fondo oscuro de las vistas previas, igual en claro y oscuro. */
+    val deep = c(0xFF0B1030)
+    val good = if (dark) 0xFF63D98A.toInt() else 0xFF1D7F42.toInt()
+    val warn = if (dark) 0xFFFFC857.toInt() else 0xFF8F6300.toInt()
     val onAccent = onColor(accent)
     /** Acento legible como texto sobre los paneles. */
     val accentText: Int = run {
@@ -33,14 +36,18 @@ class Pal(val dark: Boolean, val accent: Int) {
         }
         Color.HSVToColor(h)
     }
-    private fun c(v: Long) = v.toInt()
+    private fun c(v: Long): Int {
+        val i = v.toInt(); if (drop == Backdrop.BLUE) return i
+        val h = FloatArray(3); Color.colorToHSV(i, h); h[0] = (h[0] + drop.hue + 360f) % 360f; h[1] *= drop.sat
+        return Color.HSVToColor(h)
+    }
 
     companion object {
-        fun onColor(c: Int) = if (Color.luminance(c) > 0.36f) 0xFF10242D.toInt() else Color.WHITE
+        fun onColor(c: Int) = if (Color.luminance(c) > 0.36f) 0xFF10163A.toInt() else Color.WHITE
         fun of(ctx: Context): Pal {
             val night = ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
             val dark = when (Prefs.theme) { ThemeMode.AUTO -> night; ThemeMode.LIGHT -> false; ThemeMode.DARK -> true }
-            return Pal(dark, Prefs.color)
+            return Pal(dark, Prefs.color, Prefs.backdrop)
         }
     }
 }
@@ -51,8 +58,8 @@ object Fonts {
     fun load(ctx: Context) {
         if (loaded) return
         val r = ctx.resources
-        text = r.getFont(R.font.barlow_regular); medium = r.getFont(R.font.barlow_medium)
-        bold = r.getFont(R.font.barlow_semibold); head = r.getFont(R.font.barlow_semicondensed_bold)
+        text = r.getFont(R.font.rubik_regular); medium = r.getFont(R.font.rubik_medium)
+        bold = r.getFont(R.font.rubik_bold); head = r.getFont(R.font.rubik_head)
         loaded = true
     }
 }

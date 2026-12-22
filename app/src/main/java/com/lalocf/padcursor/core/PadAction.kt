@@ -16,6 +16,9 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     CENTER("Cursor al centro", R.drawable.ic_center, ActionGroup.MOUSE),
     ZOOM_IN("Acercar", R.drawable.ic_zoom_in, ActionGroup.MOUSE),
     ZOOM_OUT("Alejar", R.drawable.ic_zoom_out, ActionGroup.MOUSE),
+    PAGE_UP("Subir la página", R.drawable.ic_page_up, ActionGroup.MOUSE),
+    PAGE_DOWN("Bajar la página", R.drawable.ic_page_down, ActionGroup.MOUSE),
+    GYRO("Apuntar inclinando (mantén)", R.drawable.ic_gyro, ActionGroup.MOUSE),
 
     KEYBOARD("Abrir teclado", R.drawable.ic_keyboard, ActionGroup.WRITE),
     COPY("Copiar", R.drawable.ic_copy, ActionGroup.WRITE),
@@ -23,7 +26,9 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
 
     BACK("Atrás", R.drawable.ic_back, ActionGroup.SYSTEM),
     HOME("Inicio", R.drawable.ic_home, ActionGroup.SYSTEM),
-    RECENTS("Apps recientes", R.drawable.ic_recents, ActionGroup.SYSTEM),
+    SWITCHER("Cambiar de app", R.drawable.ic_switcher, ActionGroup.SYSTEM),
+    LAST_APP("Volver a la app anterior", R.drawable.ic_undo, ActionGroup.SYSTEM),
+    RECENTS("Apps recientes de Android", R.drawable.ic_recents, ActionGroup.SYSTEM),
     NOTIFICATIONS("Notificaciones", R.drawable.ic_bell, ActionGroup.SYSTEM),
     QUICK_SETTINGS("Ajustes rápidos", R.drawable.ic_tune, ActionGroup.SYSTEM),
     ALL_APPS("Todas las apps", R.drawable.ic_apps, ActionGroup.SYSTEM),
@@ -40,16 +45,23 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     PREVIOUS("Anterior", R.drawable.ic_prev, ActionGroup.MEDIA),
 
     WHEEL("Rueda de herramientas", R.drawable.ic_wheel, ActionGroup.PAD),
+    BATTERY("Ver batería del control", R.drawable.ic_battery, ActionGroup.PAD),
+    LIGHT("Cambiar color de la luz", R.drawable.ic_light, ActionGroup.PAD),
     NEXT_DISPLAY("Pasar a otra pantalla", R.drawable.ic_screens, ActionGroup.PAD),
     PAUSE("Pausar PadCursor", R.drawable.ic_pause, ActionGroup.PAD),
     OPEN_APP("Abrir PadCursor", R.drawable.ic_gamepad, ActionGroup.PAD),
+    OPEN_OTHER("Abrir una app", R.drawable.ic_app, ActionGroup.PAD),
     NONE("Nada", R.drawable.ic_none, ActionGroup.PAD);
+
+    /** Acciones que duran mientras el botón está presionado. */
+    val held get() = this == CLICK || this == SLOW || this == FAST || this == GYRO
 
     companion object {
         val defaults = mapOf(
             PadButton.A to CLICK, PadButton.B to BACK, PadButton.X to LONG_PRESS, PadButton.Y to KEYBOARD,
-            PadButton.LB to RECENTS, PadButton.RB to NOTIFICATIONS, PadButton.LT to SLOW, PadButton.RT to FAST,
+            PadButton.LB to SWITCHER, PadButton.RB to NOTIFICATIONS, PadButton.LT to SLOW, PadButton.RT to FAST,
             PadButton.L3 to DOUBLE_CLICK, PadButton.R3 to CENTER, PadButton.SELECT to HOME, PadButton.START to WHEEL,
+            PadButton.MODE to HOME, PadButton.SHARE to SCREENSHOT, PadButton.PAD to CLICK,
         )
     }
 }

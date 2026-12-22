@@ -9,11 +9,46 @@ import kotlin.reflect.KProperty
 /** Cada tipo de pantalla recuerda su propio tamaño y velocidad. */
 enum class ScreenKind(val title: String) { PHONE("Teléfono"), TABLET("Tablet"), BIG("Monitor o TV") }
 
-enum class CursorStyle(val title: String) { CIRCLE("Círculo"), RING("Aro"), DOT("Punto"), CROSS("Mira"), ARROW("Flecha") }
+enum class CursorStyle(val title: String) { CIRCLE("Círculo"), RING("Aro"), DOT("Punto"), CROSS("Mira"), ARROW("Flecha"), HALO("Halo") }
 
-enum class DpadMode(val title: String) { JUMP("Saltar entre botones"), NUDGE("Mover poco a poco"), SCROLL("Desplazar") }
+enum class DpadMode(val title: String, val note: String) {
+    JUMP("Saltar entre botones", "El cursor brinca al botón, ícono o campo más cercano."),
+    APPS("Cambiar de app", "Izquierda y derecha pasan entre tus apps. En la pantalla de inicio salta entre íconos."),
+    CUSTOM("A mi gusto", "Tú eliges qué hace cada dirección."),
+    NUDGE("Mover poco a poco", "Avanza unos puntos, para apuntar con precisión."),
+    SCROLL("Desplazar", "Sube y baja la página."),
+}
+enum class Dir(val title: String, val def: PadAction) {
+    UP("Arriba", PadAction.PAGE_UP), DOWN("Abajo", PadAction.PAGE_DOWN), LEFT("Izquierda", PadAction.LAST_APP), RIGHT("Derecha", PadAction.SWITCHER)
+}
 
 enum class ThemeMode(val title: String) { AUTO("Automático"), LIGHT("Claro"), DARK("Oscuro") }
+/** Color de fondo de la app: giro de tono y cuánta saturación conserva. */
+enum class Backdrop(val title: String, val hue: Float, val sat: Float) {
+    BLUE("Azul noche", 0f, 1f), GRAPE("Uva", 36f, 0.95f), TEAL("Mar", -38f, 0.95f), FOREST("Bosque", -78f, 0.8f), WINE("Vino", 112f, 0.85f), GRAPHITE("Grafito", 0f, 0.14f)
+}
+
+enum class VibStyle(val title: String) { CRISP("Seca"), SOFT("Suave"), DOUBLE("Doble"), PULSE("Pulso") }
+enum class VibMotor(val title: String) { BOTH("Los dos"), HEAVY("Grave"), FINE("Agudo") }
+/** Momentos en que el control vibra. */
+enum class Feel(val title: String, val ms: Long, val force: Float) {
+    CLICK("Al hacer clic", 30, 1f), KEY("Al escribir", 20, 0.7f), MOVE("Al saltar o elegir", 14, 0.5f), ALERT("Avisos: batería y conexión", 120, 1f)
+}
+
+enum class LightMode(val title: String) { CURSOR("Color del cursor"), FIXED("Color fijo"), BATTERY("Según la batería"), OFF("Apagada"), SYSTEM("No tocarla") }
+enum class LightEffect(val title: String) { STILL("Fija"), BREATH("Respirar"), RAINBOW("Arcoíris"), CLICK("Destello al hacer clic") }
+enum class Saver(val title: String) { OFF("Nunca"), AUTO("Con poca batería"), ON("Siempre") }
+enum class PadUse(val title: String) { CURSOR("Mover el cursor"), SYSTEM("Dejarlo a Android") }
+enum class GyroUse(val title: String) { OFF("Apagado"), HOLD("Con un botón"), ALWAYS("Siempre") }
+
+enum class KbTheme(val title: String) { NIGHT("Noche"), LIGHT("Claro"), GLASS("Cristal"), COLOR("Tu color"), CONTRAST("Contraste") }
+enum class KbShape(val title: String, val round: Float) { SOFT("Suave", 0.2f), ROUND("Redonda", 0.5f), SQUARE("Recta", 0.06f) }
+enum class KbKeys(val title: String) { SOLID("Rellenas"), OUTLINE("Solo borde"), FLAT("Sin fondo") }
+enum class KbLetters(val title: String) { QWERTY("QWERTY"), ABC("ABC") }
+enum class KbPlace(val title: String) { AUTO("Automático"), BOTTOM("Abajo"), TOP("Arriba"), FREE("Donde lo dejé") }
+
+enum class WheelStyle(val title: String) { ORBIT("Órbita"), RING("Anillo"), BAR("Barra") }
+enum class WheelPlace(val title: String) { CURSOR("Junto al cursor"), CENTER("Centro"), LEFT("Izquierda"), RIGHT("Derecha"), BOTTOM("Abajo") }
 
 object Prefs {
     private lateinit var sp: SharedPreferences
@@ -23,28 +58,35 @@ object Prefs {
     fun listen(l: () -> Unit) { listeners.add(l) }
     fun unlisten(l: () -> Unit) { listeners.remove(l) }
     private fun changed() { listeners.forEach { it() } }
+    private inline fun put(f: SharedPreferences.Editor.() -> Unit) { val e = sp.edit(); e.f(); e.apply(); changed() }
 
     private class B(val def: Boolean) : ReadWriteProperty<Any?, Boolean> {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getBoolean(property.name, def)
-        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) { sp.edit().putBoolean(property.name, value).apply(); changed() }
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) = put { putBoolean(property.name, value) }
     }
     private class F(val def: Float) : ReadWriteProperty<Any?, Float> {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getFloat(property.name, def)
-        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Float) { sp.edit().putFloat(property.name, value).apply(); changed() }
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Float) = put { putFloat(property.name, value) }
     }
     private class I(val def: Int) : ReadWriteProperty<Any?, Int> {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getInt(property.name, def)
-        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) { sp.edit().putInt(property.name, value).apply(); changed() }
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) = put { putInt(property.name, value) }
     }
     private class E<T : Enum<T>>(val values: Array<T>, val def: T) : ReadWriteProperty<Any?, T> {
-        override fun getValue(thisRef: Any?, property: KProperty<*>): T {
-            val n = sp.getString(property.name, null)
-            return values.firstOrNull { it.name == n } ?: def
-        }
-        override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) { sp.edit().putString(property.name, value.name).apply(); changed() }
+        override fun getValue(thisRef: Any?, property: KProperty<*>): T { val n = sp.getString(property.name, null) ?: return def; return values.firstOrNull { it.name == n } ?: def }
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) = put { putString(property.name, value.name) }
+    }
+    private class S : ReadWriteProperty<Any?, Set<String>> {
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getStringSet(property.name, emptySet())!!.toSet()
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: Set<String>) = put { putStringSet(property.name, value) }
+    }
+    /** Lista de textos en orden. */
+    private class L(val def: List<String>, val quiet: Boolean = false) : ReadWriteProperty<Any?, List<String>> {
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getString("list_${property.name}", null)?.let { if (it.isEmpty()) emptyList() else it.split('\n') } ?: def
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: List<String>) { val v = value.joinToString("\n") { it.replace('\n', ' ') }; if (quiet) sp.edit().putString("list_${property.name}", v).apply() else put { putString("list_${property.name}", v) } }
     }
 
-    // Cursor
+    // ---- Cursor
     var style by E(CursorStyle.values(), CursorStyle.CIRCLE)
     var color by I(0xFFFF8A1F.toInt())
     var opacity by F(0.95f)
@@ -52,13 +94,11 @@ object Prefs {
     var ripple by B(true)
     var hideSeconds by I(6)          // 0 = nunca
     fun size(k: ScreenKind) = sp.getFloat("size_$k", when (k) { ScreenKind.PHONE -> 1f; ScreenKind.TABLET -> 0.8f; ScreenKind.BIG -> 0.85f })
-    fun setSize(k: ScreenKind, v: Float) { sp.edit().putFloat("size_$k", v).apply(); changed() }
+    fun setSize(k: ScreenKind, v: Float) = put { putFloat("size_$k", v) }
     fun speed(k: ScreenKind) = sp.getFloat("speed_$k", 1f)
-    fun setSpeed(k: ScreenKind, v: Float) { sp.edit().putFloat("speed_$k", v).apply(); changed() }
-    fun kbSize(k: ScreenKind) = sp.getFloat("kb_$k", 1f)
-    fun setKbSize(k: ScreenKind, v: Float) { sp.edit().putFloat("kb_$k", v).apply(); changed() }
+    fun setSpeed(k: ScreenKind, v: Float) = put { putFloat("speed_$k", v) }
 
-    // Joysticks
+    // ---- Joysticks y cruceta
     var deadzone by F(0.14f)
     var curve by F(2f)
     var smooth by B(true)
@@ -66,41 +106,118 @@ object Prefs {
     var scrollSpeed by F(1f)
     var invertScroll by B(false)
     var dpad by E(DpadMode.values(), DpadMode.JUMP)
-    var vibrate by B(true)
     var preferExternal by B(true)
+    fun dir(d: Dir) = Bind.parse(sp.getString("dir_${d.name}", null)) ?: Bind.of(d.def)
+    fun setDir(d: Dir, b: Bind) = put { putString("dir_${d.name}", b.key) }
 
-    // Teclado
+    // ---- Control
+    /** Diseño elegido a mano; null = detectar. */
+    var look: PadKind?
+        get() = sp.getString("look", null)?.let { n -> PadKind.values().firstOrNull { it.name == n } }
+        set(v) = put { if (v == null) remove("look") else putString("look", v.name) }
+    var vibrate by B(true)
+    var vibPower by F(0.45f)
+    var vibLength by F(1f)
+    var vibStyle by E(VibStyle.values(), VibStyle.CRISP)
+    var vibMotor by E(VibMotor.values(), VibMotor.BOTH)
+    var vibPhone by B(false)
+    fun feel(f: Feel) = sp.getBoolean("feel_${f.name}", true)
+    fun setFeel(f: Feel, v: Boolean) = put { putBoolean("feel_${f.name}", v) }
+
+    var lightMode by E(LightMode.values(), LightMode.CURSOR)
+    var lightEffect by E(LightEffect.values(), LightEffect.STILL)
+    var lightColor by I(0xFF2F9BFF.toInt())
+    var lightPower by F(0.8f)
+    var player by I(1)
+    var saver by E(Saver.values(), Saver.AUTO)
+    var batteryAlert by B(true)
+    var padUse by E(PadUse.values(), PadUse.CURSOR)
+    var gyro by E(GyroUse.values(), GyroUse.HOLD)
+    var gyroSpeed by F(1f)
+    var gyroFlipX by B(false)
+    var gyroFlipY by B(false)
+
+    // ---- Teclado
     var autoKeyboard by B(true)
     var hideSystemKeyboard by B(true)
     var suggestions by B(true)
     var learnWords by B(true)
+    var kbTheme by E(KbTheme.values(), KbTheme.NIGHT)
+    var kbShape by E(KbShape.values(), KbShape.SOFT)
+    var kbKeys by E(KbKeys.values(), KbKeys.SOLID)
+    var kbLetters by E(KbLetters.values(), KbLetters.QWERTY)
+    var kbPlace by E(KbPlace.values(), KbPlace.AUTO)
+    var kbOpacity by F(0.94f)
+    var kbGameOpacity by F(0.65f)
+    var kbFont by F(1f)
+    var kbNumbers by B(true)
+    var kbHints by B(true)
+    var kbPreview by B(true)
+    var phrases by L(listOf("jaja", "gracias", "¿cómo estás?", "ahorita voy"))
+    fun kbSize(k: ScreenKind) = sp.getFloat("kb_$k", 1f)
+    fun setKbSize(k: ScreenKind, v: Float) = put { putFloat("kb_$k", v) }
+    fun kbX(k: ScreenKind) = sp.getFloat("kbx_$k", 0.5f)
+    fun kbY(k: ScreenKind) = sp.getFloat("kby_$k", 1f)
+    /** Guarda dónde quedó el teclado, como fracción del espacio libre. */
+    fun setKbSpot(k: ScreenKind, x: Float, y: Float) = put { putFloat("kbx_$k", x); putFloat("kby_$k", y); putString("kbPlace", KbPlace.FREE.name) }
 
-    // Pausa
+    // ---- Rueda
+    var wheelStyle by E(WheelStyle.values(), WheelStyle.ORBIT)
+    var wheelPlace by E(WheelPlace.values(), WheelPlace.CURSOR)
+    var wheelSize by F(1f)
+    var wheelOpacity by F(0.94f)
+    private val wheelDefault = listOf(
+        listOf(PadAction.KEYBOARD, PadAction.SWITCHER, PadAction.HOME, PadAction.ALL_APPS, PadAction.NOTIFICATIONS, PadAction.QUICK_SETTINGS, PadAction.SCREENSHOT, PadAction.PAUSE),
+        listOf(PadAction.VOL_UP, PadAction.NEXT, PadAction.ZOOM_IN, PadAction.MUTE, PadAction.VOL_DOWN, PadAction.PLAY_PAUSE, PadAction.ZOOM_OUT, PadAction.PREVIOUS),
+        listOf(PadAction.NEXT_DISPLAY, PadAction.LIGHT, PadAction.OPEN_APP, PadAction.COPY, PadAction.PASTE, PadAction.SPLIT, PadAction.LOCK, PadAction.POWER),
+    )
+    const val WHEEL_PAGES = 3
+    fun wheel(page: Int, slot: Int): Bind = Bind.parse(sp.getString("wheel_${page}_$slot", null)) ?: Bind.of(wheelDefault[page][slot])
+    fun setWheel(page: Int, slot: Int, b: Bind) = put { putString("wheel_${page}_$slot", b.key) }
+    fun resetWheel() = put { for (p in 0 until WHEEL_PAGES) for (s in 0..7) remove("wheel_${p}_$s") }
+
+    // ---- Juegos y apps
     var paused by B(false)
     var pauseInGames by B(true)
-    var pausedApps: Set<String>
-        get() = sp.getStringSet("pausedApps", emptySet())!!.toSet()
-        set(v) { sp.edit().putStringSet("pausedApps", v).apply(); changed() }
-    /** Juegos detectados en los que el usuario sí quiere usar PadCursor. */
-    var allowedGames: Set<String>
-        get() = sp.getStringSet("allowedGames", emptySet())!!.toSet()
-        set(v) { sp.edit().putStringSet("allowedGames", v).apply(); changed() }
+    var pausedApps by S()
+    /** Juegos detectados en los que el usuario sí quiere usar el cursor. */
+    var allowedGames by S()
+    /** Al pedir texto un juego, se abre el teclado y el control vuelve al juego al cerrarlo. */
+    var gameKeyboard by B(true)
+    var gameShortcuts by B(true)
+    fun appSpeed(p: String) = sp.getFloat("appspeed_$p", 1f)
+    fun setAppSpeed(p: String, v: Float) = put { if (v == 1f) remove("appspeed_$p") else putFloat("appspeed_$p", v) }
+    fun appDpad(p: String) = sp.getString("appdpad_$p", null)?.let { n -> DpadMode.values().firstOrNull { it.name == n } }
+    fun setAppDpad(p: String, v: DpadMode?) = put { if (v == null) remove("appdpad_$p") else putString("appdpad_$p", v.name) }
+    /** Últimas apps usadas, para cambiar entre ellas. */
+    var recent by L(emptyList(), quiet = true)
+    var pinned by L(emptyList())
 
+    // ---- App
     var theme by E(ThemeMode.values(), ThemeMode.AUTO)
+    var backdrop by E(Backdrop.values(), Backdrop.BLUE)
 
-    fun action(b: PadButton): PadAction {
-        val n = sp.getString("btn_${b.name}", null)
-        return PadAction.values().firstOrNull { it.name == n } ?: PadAction.defaults.getValue(b)
-    }
-    fun setAction(b: PadButton, a: PadAction) { sp.edit().putString("btn_${b.name}", a.name).apply(); changed() }
-    fun resetActions() {
-        val e = sp.edit(); PadButton.values().forEach { e.remove("btn_${it.name}") }; e.apply(); changed()
-    }
-    /** Botón que hace una acción, para enseñar pistas correctas aunque se haya reconfigurado. */
-    fun buttonFor(a: PadAction) = PadButton.values().firstOrNull { action(it) == a }
+    fun action(b: PadButton): Bind = Bind.parse(sp.getString("btn_${b.name}", null)) ?: Bind.of(PadAction.defaults.getValue(b))
+    fun setAction(b: PadButton, a: Bind) = put { putString("btn_${b.name}", a.key) }
+    /** Segunda función, al mantener presionado. */
+    fun hold(b: PadButton): Bind? = Bind.parse(sp.getString("hold_${b.name}", null))
+    fun setHold(b: PadButton, a: Bind?) = put { if (a == null || a.action == PadAction.NONE) remove("hold_${b.name}") else putString("hold_${b.name}", a.key) }
+    fun resetActions() = put { PadButton.values().forEach { remove("btn_${it.name}"); remove("hold_${it.name}") }; Dir.values().forEach { remove("dir_${it.name}") } }
 
-    // Palabras aprendidas
+    // ---- Mandos que Android lee mal: tecla recibida -> botón, y ejes
+    fun keymap(id: String): Map<Int, PadButton> = sp.getString("map_$id", null).orEmpty().split(',').mapNotNull { e ->
+        val (k, b) = e.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
+        val key = k.toIntOrNull() ?: return@mapNotNull null
+        PadButton.values().firstOrNull { it.name == b }?.let { key to it }
+    }.toMap()
+    fun setKeymap(id: String, m: Map<Int, PadButton>?) = put { if (m == null) remove("map_$id") else putString("map_$id", m.entries.joinToString(",") { "${it.key}=${it.value.name}" }) }
+    fun rightStick(id: String): Pair<Int, Int>? = sp.getString("axes_$id", null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+    fun setRightStick(id: String, x: Int?, y: Int?) = put { if (x == null || y == null) remove("axes_$id") else putString("axes_$id", "$x,$y") }
+
+    // ---- Palabras aprendidas
     var learned: Set<String>
         get() = sp.getStringSet("learned", emptySet())!!.toSet()
         set(v) { sp.edit().putStringSet("learned", v).apply() }
+
+    fun resetAll() = put { clear() }
 }

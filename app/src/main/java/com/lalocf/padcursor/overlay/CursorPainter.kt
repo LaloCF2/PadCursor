@@ -45,6 +45,11 @@ class CursorPainter {
                 p.strokeCap = Paint.Cap.BUTT
                 fill(main); c.drawCircle(x, y, r * 0.13f, p)
             }
+            CursorStyle.HALO -> {
+                for (i in 3 downTo 1) { fill(withAlpha(color, 0.16f * opacity)); c.drawCircle(x, y, rr * (0.55f + i * 0.3f), p) }
+                fill(withAlpha(0xFF0A171D.toInt(), 0.35f * opacity)); c.drawCircle(x, y, rr * 0.40f, p)
+                fill(main); c.drawCircle(x, y, rr * 0.34f, p); fill(withAlpha(edge, opacity)); c.drawCircle(x, y, rr * 0.13f, p)
+            }
             CursorStyle.ARROW -> {
                 val s = r * 2.1f * k
                 arrow.rewind()

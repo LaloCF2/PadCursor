@@ -18,11 +18,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.lalocf.padcursor.core.PadButton
-import com.lalocf.padcursor.overlay.WheelView
+import com.lalocf.padcursor.overlay.GlyphPainter
 import kotlin.math.roundToInt
 
 /** Piezas de la interfaz. Todas se pueden usar con dedo, cursor o control remoto (foco). */
@@ -46,8 +48,8 @@ class Kit(val ctx: Context, val pal: Pal) {
     fun text(s: CharSequence, size: Number = 16, color: Int = pal.ink, face: android.graphics.Typeface = Fonts.text) = TextView(ctx).apply {
         text = s; textSize = size.toFloat(); setTextColor(color); typeface = face; includeFontPadding = false; setLineSpacing(0f, 1.18f)
     }
-    fun title(s: CharSequence) = text(s, 32, face = Fonts.head).apply { setLineSpacing(0f, 1.02f); accessibilityHeading() }
-    fun section(s: CharSequence) = text(s, 20, face = Fonts.head).apply { accessibilityHeading() }
+    fun title(s: CharSequence) = text(s, 31, face = Fonts.head).apply { setLineSpacing(0f, 1.02f); accessibilityHeading() }
+    fun section(s: CharSequence) = text(s, 19.5, face = Fonts.head).apply { accessibilityHeading() }
     fun note(s: CharSequence) = text(s, 14.5, pal.soft)
     private fun View.accessibilityHeading() { isAccessibilityHeading = true }
 
@@ -58,9 +60,9 @@ class Kit(val ctx: Context, val pal: Pal) {
     enum class Btn { MAIN, SOFT, PLAIN }
     fun button(s: String, icon: Int = 0, kind: Btn = Btn.SOFT, onClick: () -> Unit): View {
         val fg = when (kind) { Btn.MAIN -> pal.onAccent; Btn.SOFT -> pal.ink; Btn.PLAIN -> pal.accentText }
-        val bg = when (kind) { Btn.MAIN -> shape(pal.accent, 14); Btn.SOFT -> shape(pal.raised, 14); Btn.PLAIN -> null }
+        val bg = when (kind) { Btn.MAIN -> shape(pal.accent, 26); Btn.SOFT -> shape(pal.raised, 26); Btn.PLAIN -> null }
         return LinearLayout(ctx).apply {
-            gravity = Gravity.CENTER; background = pressable(bg, 14); minimumHeight = dp(48); setPadding(dp(18), dp(10), dp(20), dp(10))
+            gravity = Gravity.CENTER; background = pressable(bg, 26); minimumHeight = dp(50); setPadding(dp(20), dp(10), dp(22), dp(10))
             if (icon != 0) addView(icon(icon, fg, 21).apply { (layoutParams as LinearLayout.LayoutParams).rightMargin = dp(9) })
             addView(text(s, 16.5, fg, Fonts.bold)); isClickable = true; isFocusable = true; setOnClickListener { onClick() }
         }
@@ -68,7 +70,7 @@ class Kit(val ctx: Context, val pal: Pal) {
 
     /** Panel con filas separadas por una línea fina. */
     fun panel(vararg rows: View) = LinearLayout(ctx).apply {
-        orientation = LinearLayout.VERTICAL; background = shape(pal.panel, 20); clipToOutline = true
+        orientation = LinearLayout.VERTICAL; background = shape(pal.panel, 24); clipToOutline = true
         rows.forEachIndexed { i, v ->
             if (i > 0) addView(View(ctx).apply { setBackgroundColor(pal.line) }, LinearLayout.LayoutParams(-1, dp(1)).apply { leftMargin = dp(18); rightMargin = dp(18) })
             addView(v, lp())
@@ -101,23 +103,67 @@ class Kit(val ctx: Context, val pal: Pal) {
         val group = Flow(ctx, dp(8))
         val views = ArrayList<TextView>()
         fun paint(sel: Int) = views.forEachIndexed { i, v ->
-            val on = i == sel; v.background = pressable(shape(if (on) pal.accent else pal.raised, 12), 12); v.setTextColor(if (on) pal.onAccent else pal.ink); v.isSelected = on
+            val on = i == sel; v.background = pressable(shape(if (on) pal.accent else pal.raised, 22), 22); v.setTextColor(if (on) pal.onAccent else pal.ink); v.isSelected = on
         }
         items.forEachIndexed { i, t ->
-            val v = text(label(t), 15.5, face = Fonts.bold).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(12), dp(16), dp(12)); isClickable = true; isFocusable = true; setOnClickListener { paint(i); onPick(t) } }
+            val v = text(label(t), 15.5, face = Fonts.bold).apply { gravity = Gravity.CENTER; setPadding(dp(17), dp(12), dp(17), dp(12)); isClickable = true; isFocusable = true; setOnClickListener { paint(i); onPick(t) } }
             views.add(v); group.addView(v)
         }
         paint(items.indexOf(current))
         return group
     }
 
+    /** Fila de pestañas que se desliza de lado si no cabe. */
+    fun <T> tabs(items: List<T>, current: T, label: (T) -> String, icon: (T) -> Int, onPick: (T) -> Unit): View {
+        val line = row(); val sc = HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; isFillViewport = false; addView(line) }
+        items.forEachIndexed { i, t ->
+            val on = t == current; val fg = if (on) pal.onAccent else pal.ink
+            val v = row(icon(icon(t), fg, 20), text(label(t), 15.5, fg, Fonts.bold).apply { setPadding(dp(9), 0, 0, 0) }).apply {
+                background = pressable(shape(if (on) pal.accent else pal.panel, 23), 23); setPadding(dp(15), dp(12), dp(18), dp(12)); isClickable = true; isFocusable = true; setOnClickListener { onPick(t) }
+            }
+            line.addView(v, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) leftMargin = dp(8) })
+            if (on) sc.post { sc.scrollTo((v.left - dp(40)).coerceAtLeast(0), 0) }
+        }
+        return sc
+    }
+    /** Título con opciones debajo, para meter en un panel. */
+    fun <T> pick(title: String, items: List<T>, current: T, label: (T) -> String, sub: String? = null, onPick: (T) -> Unit): View = padded(col(text(title, 16.5, face = Fonts.medium)).apply {
+        if (sub != null) addView(note(sub), lp(top = 3)); addView(choices(items, current, label, onPick), lp(top = 11))
+    })
+    fun swatches(colors: List<Int>, current: Int, onPick: (Int) -> Unit): View = Flow(ctx, dp(10)).apply {
+        colors.forEach { c ->
+            val on = current == c
+            addView(FrameLayout(ctx).apply {
+                background = pressable(shape(c, 23, if (on) pal.ink else pal.line, if (on) 3 else 1), 23); isClickable = true; isFocusable = true
+                contentDescription = "Color " + String.format("#%06X", c and 0xFFFFFF)
+                if (on) addView(icon(com.lalocf.padcursor.R.drawable.ic_check, Pal.onColor(c), 21), FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+                layoutParams = ViewGroup.LayoutParams(dp(46), dp(46)); minimumWidth = dp(46); minimumHeight = dp(46)
+                setOnClickListener { onPick(c) }
+            })
+        }
+    }
+    /** Fila que abre algo. */
+    fun link(title: String, sub: String?, icon: Int, onClick: () -> Unit) = row(icon(icon, pal.accentText, 24), col(text(title, 16.5, face = Fonts.medium)).apply { if (sub != null) addView(note(sub), lp(top = 3)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(15) } }).apply {
+        setPadding(dp(18), dp(15), dp(18), dp(15)); background = pressable(null, 14); isClickable = true; isFocusable = true; setOnClickListener { onClick() }
+    }
+    /** Aviso dentro de un panel cuando el control no trae algo. */
+    fun missing(s: String) = row(icon(com.lalocf.padcursor.R.drawable.ic_info, pal.warn, 24), text(s, 15.5).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(14) } }).apply { setPadding(dp(18), dp(15), dp(18), dp(15)) }
+
     fun padded(v: View, h: Number = 18, t: Number = 14, b: Number = 14) = col(v).apply { setPadding(dp(h), dp(t), dp(h), dp(b)) }
-    fun glyph(b: PadButton, size: Int = 34) = Glyph(ctx, pal, b).apply { layoutParams = LinearLayout.LayoutParams(dp(if (b.color != 0) size else size + 18), dp(size)) }
+    fun glyph(b: PadButton, size: Int = 34) = Glyph(ctx, pal, b).apply { layoutParams = LinearLayout.LayoutParams(dp(if (b.face) size else size + 20), dp(size)) }
+    /** Ícono de una acción (pintado) o de una app (con sus colores). */
+    fun iconOf(b: com.lalocf.padcursor.core.Bind, size: Int = 24, color: Int = pal.accentText) = ImageView(ctx).apply {
+        setImageDrawable(b.icon(ctx)); if (b.app == null) imageTintList = ColorStateList.valueOf(color)
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)); importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
     fun ellipsized(t: TextView, lines: Int = 1) = t.apply { maxLines = lines; ellipsize = TextUtils.TruncateAt.END }
 }
 
 class Glyph(ctx: Context, private val pal: Pal, private val b: PadButton) : View(ctx) {
-    override fun onDraw(c: Canvas) { val r = height * (if (b.color != 0) 0.46f else if (b.glyph.length > 2) 0.34f else 0.4f); WheelView.drawGlyph(c, width / 2f, height / 2f, r, b, pal) }
+    override fun onDraw(c: Canvas) {
+        var r = height * (if (b.face) 0.47f else 0.38f); val half = GlyphPainter.half(r, b); if (half * 2 > width) r *= width / (half * 2)
+        GlyphPainter.draw(c, width / 2f, height / 2f, r, b, pal)
+    }
 }
 
 class Switch(ctx: Context, private val pal: Pal, value: Boolean) : View(ctx) {
@@ -138,13 +184,12 @@ class Slider(ctx: Context, private val pal: Pal, private val min: Float, private
     private fun pad() = 13f * d
     private fun set(n: Float) { val c = n.coerceIn(min, max); if (c != v) { v = c; invalidate(); onChange(c) } }
     override fun onDraw(c: Canvas) {
-        val y = height / 2f; val x0 = pad(); val x1 = width - pad(); val x = x0 + (x1 - x0) * ((v - min) / (max - min)).coerceIn(0f, 1f)
+        val y = height / 2f; val r = 11f * d; val x0 = pad(); val x1 = width - pad(); val x = x0 + (x1 - x0) * ((v - min) / (max - min)).coerceIn(0f, 1f)
         p.style = Paint.Style.FILL
-        val tk = 3.5f * d
-        p.color = pal.line; c.drawRoundRect(x0, y - tk, x1, y + tk, tk, tk, p)
-        p.color = pal.accent; c.drawRoundRect(x0, y - tk, x, y + tk, tk, tk, p)
-        if (isFocused) { p.color = withAlpha(pal.accent, 0.3f); c.drawCircle(x, y, 17f * d, p) }
-        p.color = pal.accent; c.drawCircle(x, y, (10.5f + grab * 2.5f) * d, p); p.color = pal.onAccent; c.drawCircle(x, y, 3.5f * d, p)
+        p.color = pal.raised; c.drawRoundRect(x0 - r, y - r, x1 + r, y + r, r, r, p)
+        p.color = pal.accent; c.drawRoundRect(x0 - r, y - r, x + r, y + r, r, r, p)
+        if (isFocused) { p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f * d; p.color = pal.accent; c.drawRoundRect(x0 - r - 3 * d, y - r - 3 * d, x1 + r + 3 * d, y + r + 3 * d, r * 1.3f, r * 1.3f, p); p.style = Paint.Style.FILL }
+        p.color = pal.onAccent; c.drawCircle(x, y, (5.5f + grab * 2.5f) * d, p)
     }
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {

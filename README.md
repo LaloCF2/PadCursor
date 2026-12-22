@@ -52,4 +52,4 @@ La rama `desarrollo` prueba la app en un Android virtual con un control simulado
 
 ---
 
-Hecho por [LaloCF](https://www.youtube.com/@lalo_cf). Íconos de [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0) y letra [Barlow](https://github.com/jpt/barlow) (OFL).
+Hecho por [LaloCF](https://www.youtube.com/@lalo_cf). Íconos de [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0) y letra [Rubik](https://github.com/googlefonts/rubik) (OFL).

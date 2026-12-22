@@ -14,7 +14,7 @@ object Report {
     private val notes = ArrayDeque<String>()
     fun note(s: String) {
         android.util.Log.i("PadCursor", s)
-        synchronized(notes) { notes.addLast(s); while (notes.size > 40) notes.removeFirst() }
+        synchronized(notes) { notes.addLast(s); while (notes.size > 60) notes.removeFirst() }
     }
 
     fun installCrashHandler(ctx: Context) {
@@ -38,6 +38,7 @@ object Report {
             appendLine("  ${d.name} (${"%04x:%04x".format(d.vendorId, d.productId)})")
             appendLine("  ejes: " + d.motionRanges.joinToString { MotionEvent.axisToString(it.axis) })
         }
+        if (Pad.connected) appendLine("  en uso: ${Pad.detectedKind}, ${Pad.abilities()}")
         appendLine("Notas:")
         synchronized(notes) { notes.forEach { appendLine("  $it") } }
         val crash = File(ctx.filesDir, "crash.txt")

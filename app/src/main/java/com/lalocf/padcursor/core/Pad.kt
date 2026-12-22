@@ -1,5 +1,7 @@
 package com.lalocf.padcursor.core
 
+import android.hardware.BatteryState
+import android.hardware.lights.Light
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -11,36 +13,92 @@ object Pad {
     var lx = 0f; var ly = 0f; var rx = 0f; var ry = 0f
     var lt = 0f; var rt = 0f
     var hatX = 0; var hatY = 0
+    /** Dedo en el pad táctil: cuándo se movió por última vez. */
+    var touchAt = 0L
     val pressed: EnumSet<PadButton> = EnumSet.noneOf(PadButton::class.java)
     var device: InputDevice? = null
         private set
+    var all: List<InputDevice> = emptyList(); private set
     val connected get() = device != null
+    private var detected = PadKind.XBOX
+    /** Familia del mando, detectada o elegida a mano. */
+    val kind: PadKind get() = Prefs.look ?: detected
+    val detectedKind get() = detected
+    /** Color que tiene la luz del mando en este momento, para dibujarlo igual. 0 = apagada. */
+    var lightNow = 0
+
+    // --- Qué trae el mando conectado
+    var hasLight = false; private set
+    var hasPlayers = false; private set
+    var hasTouchpad = false; private set
+    var hasGyro = false; private set
+    var hasRumble = false; private set
+    /** De 0 a 1; -1 si no informa. */
+    var battery = -1f; private set
+    var charging = false; private set
 
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     fun listen(l: () -> Unit) { listeners.add(l) }
     fun unlisten(l: () -> Unit) { listeners.remove(l) }
     fun notifyChange() { listeners.forEach { it() } }
 
+    /** El asistente de botones lee aquí lo que llega, sin que haga nada más. */
+    var onRawKey: ((KeyEvent) -> Unit)? = null
+    var onRawMotion: ((MotionEvent) -> Unit)? = null
+
     private class Axes(val rx: Int, val ry: Int, val lt: IntArray, val rt: IntArray)
     private val axes = HashMap<Int, Axes>()
+    private val maps = HashMap<Int, Map<Int, PadButton>>()
+
+    fun idOf(d: InputDevice?) = "%04x_%04x".format(d?.vendorId ?: 0, d?.productId ?: 0)
 
     fun isPad(d: InputDevice?): Boolean {
         if (d == null || d.isVirtual) return false
         if (d.supportsSource(InputDevice.SOURCE_JOYSTICK) && d.getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_JOYSTICK) != null) return true
         return d.supportsSource(InputDevice.SOURCE_GAMEPAD) && d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0]
     }
+    private fun pointer(d: InputDevice) = d.sources and (InputDevice.SOURCE_MOUSE or InputDevice.SOURCE_TOUCHPAD) and InputDevice.SOURCE_CLASS_MASK.inv() != 0
+    /** El pad táctil de un mando de PlayStation; según el sistema llega junto con el mando o como aparato aparte. */
+    fun isPadTouch(d: InputDevice?) = d != null && !d.isVirtual && pointer(d) && (isPad(d) || (d.vendorId == 0x054c && device?.vendorId == 0x054c))
+    /** Hay un mouse de verdad conectado: entonces no se toca nada del mouse. */
+    fun realMouse() = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.any { !it.isVirtual && it.isExternal && pointer(it) && !isPadTouch(it) }
 
     /** Vuelve a buscar el control. Regresa true si cambió. */
     fun refreshDevices(): Boolean {
-        axes.clear()
-        val found = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.filter { isPad(it) }
-        val next = found.firstOrNull { it.id == device?.id } ?: found.firstOrNull()
+        axes.clear(); maps.clear()
+        val every = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }
+        all = every.filter { isPad(it) }
+        return choose(all.firstOrNull { it.id == device?.id } ?: all.firstOrNull())
+    }
+    /** Pasa a otro control (por ejemplo, el que se acaba de tocar). */
+    fun use(d: InputDevice?) { if (d != null && d.id != device?.id && isPad(d)) choose(d) }
+
+    private fun choose(next: InputDevice?): Boolean {
         val changed = next?.id != device?.id
         device = next
         if (next == null) reset()
-        if (changed) notifyChange()
+        detected = PadKind.detect(next)
+        val lights = runCatching { next?.lightsManager?.lights }.getOrNull().orEmpty()
+        hasLight = lights.any { it.hasRgbControl() }; hasPlayers = lights.any { it.type == Light.LIGHT_TYPE_PLAYER_ID }
+        hasGyro = runCatching { next?.sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) != null }.getOrDefault(false)
+        hasRumble = runCatching { next?.vibratorManager?.vibratorIds?.isNotEmpty() == true }.getOrDefault(false)
+        hasTouchpad = InputDevice.getDeviceIds().toList().any { isPadTouch(InputDevice.getDevice(it)) }
+        readBattery()
+        if (changed) { lightNow = 0; notifyChange() }
         return changed
     }
+
+    fun abilities() = listOf("vibración" to hasRumble, "luz" to hasLight, "luces de jugador" to hasPlayers, "pad" to hasTouchpad, "giroscopio" to hasGyro, "batería ${batteryText ?: ""}".trim() to (battery >= 0)).filter { it.second }.joinToString { it.first }
+
+    fun readBattery() {
+        val s = runCatching { device?.batteryState }.getOrNull()
+        val c = s?.takeIf { it.isPresent }?.capacity ?: -1f
+        battery = if (c in 0f..1f) c else -1f
+        charging = s != null && (s.status == BatteryState.STATUS_CHARGING || s.status == BatteryState.STATUS_FULL)
+    }
+    val batteryText get() = if (battery < 0) null else "${Math.round(battery * 100)}%"
+    /** Modo ahorro en efecto: siempre, o solo con poca batería. */
+    val saving get() = when (Prefs.saver) { Saver.ON -> true; Saver.OFF -> false; Saver.AUTO -> battery in 0f..0.2f && !charging }
 
     fun reset() {
         lx = 0f; ly = 0f; rx = 0f; ry = 0f; lt = 0f; rt = 0f; hatX = 0; hatY = 0; pressed.clear()
@@ -56,7 +114,9 @@ object Pad {
         val rPair = has(MotionEvent.AXIS_RX) && has(MotionEvent.AXIS_RY)
         val realTriggers = has(MotionEvent.AXIS_LTRIGGER) || has(MotionEvent.AXIS_BRAKE)
         val rawLayout = rPair && zPair && !realTriggers
-        if (rawLayout || (rPair && !zPair)) Axes(
+        val own = Prefs.rightStick(idOf(d))
+        if (own != null) Axes(own.first, own.second, intArrayOf(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE), intArrayOf(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS))
+        else if (rawLayout || (rPair && !zPair)) Axes(
             MotionEvent.AXIS_RX, MotionEvent.AXIS_RY,
             if (rawLayout) intArrayOf(MotionEvent.AXIS_Z) else intArrayOf(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE),
             if (rawLayout) intArrayOf(MotionEvent.AXIS_RZ) else intArrayOf(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS),
@@ -66,6 +126,8 @@ object Pad {
             intArrayOf(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS),
         )
     }
+    /** Tras cambiar el mapa a mano. */
+    fun remapped() { axes.clear(); maps.clear() }
 
     fun readMotion(e: MotionEvent) {
         val a = axesFor(e.device)
@@ -82,7 +144,11 @@ object Pad {
         return a.lt.any { d?.getMotionRange(it, InputDevice.SOURCE_JOYSTICK) != null }
     }
 
-    fun buttonOf(keyCode: Int): PadButton? = when (keyCode) {
+    fun buttonOf(e: KeyEvent): PadButton? {
+        val own = maps.getOrPut(e.deviceId) { Prefs.keymap(idOf(e.device)) }
+        return own[e.keyCode] ?: standard(e.keyCode, e.device)
+    }
+    private fun standard(keyCode: Int, d: InputDevice?): PadButton? = when (keyCode) {
         KeyEvent.KEYCODE_BUTTON_A -> PadButton.A
         KeyEvent.KEYCODE_BUTTON_B -> PadButton.B
         KeyEvent.KEYCODE_BUTTON_X -> PadButton.X
@@ -95,6 +161,9 @@ object Pad {
         KeyEvent.KEYCODE_BUTTON_THUMBR -> PadButton.R3
         KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BACK -> PadButton.SELECT
         KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_MENU -> PadButton.START
+        KeyEvent.KEYCODE_BUTTON_MODE -> PadButton.MODE
+        KeyEvent.KEYCODE_MEDIA_RECORD, KeyEvent.KEYCODE_SYSRQ, KeyEvent.KEYCODE_BUTTON_Z -> PadButton.SHARE
+        KeyEvent.KEYCODE_BUTTON_1 -> if (d?.vendorId == 0x054c) PadButton.PAD else null
         else -> null
     }
 

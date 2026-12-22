@@ -20,7 +20,7 @@ class PadTile : TileService() {
     private fun update() {
         val t = qsTile ?: return; val s = PadService.instance
         t.state = if (s?.active == true) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        t.subtitle = when { s == null -> "Sin activar"; s.active -> "Activo"; else -> "En pausa" }
+        t.subtitle = when { s == null -> "Sin activar"; s.inGame -> "En juego"; s.active -> "Activo"; else -> "En pausa" }
         t.updateTile()
     }
 }

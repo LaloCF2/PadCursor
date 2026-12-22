@@ -26,8 +26,8 @@ import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.service.PadService
 
 enum class Tab(val title: String, val icon: Int) {
-    HOME("Inicio", R.drawable.ic_gamepad), CURSOR("Cursor", R.drawable.ic_click), BUTTONS("Botones", R.drawable.ic_buttons),
-    KEYBOARD("Teclado", R.drawable.ic_keyboard), GAMES("Pausa", R.drawable.ic_pause)
+    HOME("Inicio", R.drawable.ic_home), PAD("Control", R.drawable.ic_gamepad), CURSOR("Cursor", R.drawable.ic_click),
+    KEYBOARD("Teclado", R.drawable.ic_keyboard), WHEEL("Rueda", R.drawable.ic_wheel), APPS("Apps", R.drawable.ic_apps)
 }
 
 class MainActivity : Activity() {
@@ -42,8 +42,14 @@ class MainActivity : Activity() {
     /** Ancho útil en dp: decide entre barra abajo (teléfono) y barra lateral (tablet, monitor, TV). */
     var widthDp = 400; private set
     val wide get() = widthDp >= 640
+    var topInset = 0; private set
 
-    private val refresh: () -> Unit = { root.post { if (!isDestroyed && tab == Tab.HOME && sheet == null) show(Tab.HOME) } }
+    /** Apartado abierto dentro de Control. */
+    var padSection = PadSection.BUTTONS
+    private lateinit var marker: View
+    private val refresh: () -> Unit = { root.removeCallbacks(redo); root.postDelayed(redo, 60) }
+    private val redo = Runnable { if (!isDestroyed && sheet == null && (tab == Tab.HOME || (tab == Tab.PAD && lastPad != shownPad))) show(tab) }
+    private var shownPad: Int? = null
     private var lastPad: Int? = null
     private val padListener: () -> Unit = { val id = Pad.device?.id; if (id != lastPad) { lastPad = id; refresh() } }
 
@@ -51,6 +57,7 @@ class MainActivity : Activity() {
         super.onCreate(b)
         Fonts.load(this)
         tab = Tab.values()[b?.getInt("tab") ?: intent.getIntExtra("tab", 0).coerceIn(0, Tab.values().size - 1)]
+        padSection = PadSection.values()[intent.getIntExtra("section", 0).coerceIn(0, PadSection.values().size - 1)]
         window.setDecorFitsSystemWindows(false)
         build()
     }
@@ -63,12 +70,15 @@ class MainActivity : Activity() {
         root = FrameLayout(this).apply { setBackgroundColor(pal.bg) }
         content = FrameLayout(this)
         val box = LinearLayout(this).apply { orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
-        if (wide) { box.addView(rail(), LinearLayout.LayoutParams(kit.dp(if (widthDp >= 900) 208 else 92), -1)); box.addView(content, LinearLayout.LayoutParams(0, -1, 1f)) }
+        if (wide) { box.addView(rail(), LinearLayout.LayoutParams(kit.dp(if (widthDp >= 900) 214 else 96), -1)); box.addView(content, LinearLayout.LayoutParams(0, -1, 1f)) }
         else { box.addView(content, LinearLayout.LayoutParams(-1, 0, 1f)); box.addView(bar(), LinearLayout.LayoutParams(-1, -2)) }
         root.addView(box, FrameLayout.LayoutParams(-1, -1))
         root.setOnApplyWindowInsetsListener { v, i ->
             val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
-            v.setPadding(s.left, s.top, s.right, s.bottom); WindowInsets.CONSUMED
+            // Arriba no se recorta: el color de Inicio llega hasta la orilla.
+            v.setPadding(s.left, if (wide) s.top else 0, s.right, s.bottom)
+            val t = if (wide) 0 else s.top; if (t != topInset) { topInset = t; root.post { show(tab) } }
+            WindowInsets.CONSUMED
         }
         setContentView(root)
         val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
@@ -76,62 +86,76 @@ class MainActivity : Activity() {
         show(tab)
     }
 
-    private fun navItem(t: Tab, labels: Boolean, vertical: Boolean): View {
-        val ic = kit.icon(t.icon, pal.soft, 25); val tx = kit.text(t.title, if (vertical) 13 else 16.5, pal.soft, Fonts.bold)
+    private fun navItem(t: Tab, vertical: Boolean): View {
+        val ic = kit.icon(t.icon, pal.soft, 24); val tx = kit.text(t.title, if (vertical) 11.5 else 16.5, pal.soft, Fonts.bold).apply { maxLines = 1 }
         navItems[t] = ic to tx
         return LinearLayout(this).apply {
-            orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = if (vertical) Gravity.CENTER else Gravity.CENTER_VERTICAL
-            addView(ic); if (labels) addView(tx, LinearLayout.LayoutParams(-2, -2).apply { if (vertical) topMargin = kit.dp(4) else leftMargin = kit.dp(13) })
-            contentDescription = t.title; isClickable = true; isFocusable = true; minimumHeight = kit.dp(if (vertical) 58 else 50)
-            if (!vertical) setPadding(kit.dp(16), 0, kit.dp(12), 0)
-            setOnClickListener { if (tab != t) { show(t) } }
+            orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; gravity = if (vertical) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
+            if (vertical) setPadding(0, kit.dp(10), 0, kit.dp(6)) else setPadding(kit.dp(17), 0, kit.dp(12), 0)
+            addView(ic); addView(tx, LinearLayout.LayoutParams(-2, -2).apply { if (vertical) topMargin = kit.dp(8) else leftMargin = kit.dp(14) })
+            contentDescription = t.title; isClickable = true; isFocusable = true; minimumHeight = kit.dp(if (vertical) 62 else 52)
+            background = kit.pressable(null, 20); setOnClickListener { if (tab != t) show(t) }
         }
     }
-    private fun bar() = LinearLayout(this).apply {
-        setBackgroundColor(pal.panel); setPadding(kit.dp(6), kit.dp(5), kit.dp(6), kit.dp(5))
-        Tab.values().forEach { addView(navItem(it, true, true), LinearLayout.LayoutParams(0, -2, 1f)) }
+    /** Marca que se desliza hasta la sección abierta. */
+    private fun navBox(items: LinearLayout, w: Int, h: Int) = FrameLayout(this).apply {
+        marker = View(this@MainActivity).apply { background = kit.shape(pal.accent, 26) }
+        addView(marker, FrameLayout.LayoutParams(w, h)); addView(items, FrameLayout.LayoutParams(-1, -2))
+        items.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> slideMarker(false) }
     }
-    private fun rail() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; val big = widthDp >= 900
-        setPadding(kit.dp(12), kit.dp(22), kit.dp(12), kit.dp(12))
-        if (big) addView(kit.text("PadCursor", 25, face = Fonts.head).apply { setPadding(kit.dp(16), 0, 0, kit.dp(20)) })
-        Tab.values().forEach { addView(navItem(it, true, !big), kit.lp(top = 4)) }
+    private fun slideMarker(animate: Boolean) {
+        val item = navItems[tab]?.first?.parent as? View ?: return; if (item.width == 0) return
+        val small = !wide || widthDp < 900
+        val x = if (small) item.left + (item.width - marker.layoutParams.width) / 2f else 0f
+        val y = if (small) item.top + kit.dp(6).toFloat() else item.top.toFloat()
+        if (animate) marker.animate().translationX(x).translationY(y).setDuration(240).setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start() else { marker.animate().cancel(); marker.translationX = x; marker.translationY = y }
+    }
+    private fun bar() = navBox(LinearLayout(this).apply { Tab.values().forEach { addView(navItem(it, true), LinearLayout.LayoutParams(0, -2, 1f)) } }, kit.dp(54), kit.dp(32)).apply { setBackgroundColor(pal.panel); setPadding(kit.dp(4), 0, kit.dp(4), kit.dp(2)) }
+    private fun rail(): View {
+        val big = widthDp >= 900
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; Tab.values().forEach { addView(navItem(it, !big), kit.lp(top = 4)) } }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(kit.dp(12), kit.dp(24), kit.dp(12), kit.dp(12))
+            if (big) addView(kit.text("PadCursor", 24, face = Fonts.head).apply { setPadding(kit.dp(16), 0, 0, kit.dp(20)) })
+            addView(if (big) navBox(list, -1, kit.dp(52)) else navBox(list, kit.dp(54), kit.dp(32)), kit.lp())
+        }
     }
 
     fun show(t: Tab) {
         val same = t == tab && content.childCount > 0
         (content.getChildAt(0) as? ScrollView)?.let { scrolls[tab] = it.scrollY }
-        tab = t
+        tab = t; shownPad = Pad.device?.id
+        val big = widthDp >= 900
         navItems.forEach { (k, v) ->
-            val on = k == t; val item = v.first.parent as View
-            item.background = kit.pressable(if (on) kit.shape(if (wide) pal.panel else pal.raised, 16) else null, 16)
-            v.first.imageTintList = ColorStateList.valueOf(if (on) pal.accentText else pal.soft); v.second.setTextColor(if (on) pal.ink else pal.soft)
+            val on = k == t
+            v.first.imageTintList = ColorStateList.valueOf(if (on) pal.onAccent else pal.soft); v.second.setTextColor(if (!on) pal.soft else if (big) pal.onAccent else pal.ink)
         }
+        slideMarker(!same)
         // Al navegar sin tocar la pantalla, el foco acompaña a la sección abierta.
         if (!same) root.post { if (!root.isInTouchMode && tab == t) (navItems[t]?.first?.parent as? View)?.requestFocus() }
         val page: View = when (t) {
-            Tab.HOME -> scroll(HomePage(this).build()); Tab.CURSOR -> scroll(CursorPage(this).build()); Tab.BUTTONS -> scroll(ButtonsPage(this).build())
-            Tab.KEYBOARD -> scroll(KeyboardPage(this).build()); Tab.GAMES -> GamesPage(this).build()
+            Tab.HOME -> scroll(HomePage(this).build(), true); Tab.PAD -> scroll(PadPage(this).build()); Tab.CURSOR -> scroll(CursorPage(this).build())
+            Tab.KEYBOARD -> scroll(KeyboardPage(this).build()); Tab.WHEEL -> scroll(WheelPage(this).build()); Tab.APPS -> AppsPage(this).build()
         }
         content.removeAllViews(); content.addView(page, FrameLayout.LayoutParams(-1, -1))
         if (same) (page as? ScrollView)?.let { s -> s.post { s.scrollTo(0, scrolls[t] ?: 0) } }
-        else { page.alpha = 0f; page.animate().alpha(1f).setDuration(140).start() }
+        else { page.alpha = 0f; page.translationY = kit.dp(10).toFloat(); page.animate().alpha(1f).translationY(0f).setDuration(200).start() }
     }
 
     /** Márgenes y ancho máximo iguales en todas las páginas. */
-    fun pageBox(v: View): View {
+    fun pageBox(v: View, flush: Boolean = false): View {
         val side = kit.dp(if (widthDp >= 900) 36 else if (wide) 24 else 18)
         val avail = resources.displayMetrics.widthPixels
         val max = kit.dp(1420)
-        return FrameLayout(this).apply { setPadding(side, kit.dp(if (wide) 26 else 18), side, kit.dp(32)); addView(v, FrameLayout.LayoutParams(if (avail > max + side * 2 + kit.dp(210)) max else -1, -2)) }
+        return FrameLayout(this).apply { setPadding(if (flush) 0 else side, if (flush) 0 else topInset + kit.dp(if (wide) 26 else 16), if (flush) 0 else side, kit.dp(32)); addView(v, FrameLayout.LayoutParams(if (!flush && avail > max + side * 2 + kit.dp(210)) max else -1, -2)) }
     }
-    private fun scroll(v: View) = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; clipToPadding = false; addView(pageBox(v)) }
+    private fun scroll(v: View, flush: Boolean = false) = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; clipToPadding = false; addView(pageBox(v, flush && !wide)) }
 
     // --- Hoja con opciones ---
     fun openSheet(title: String, body: View) {
         closeSheet(false)
-        val panel = kit.col().apply { background = kit.shape(pal.bg, 24); isClickable = true; setPadding(kit.dp(20), kit.dp(20), kit.dp(20), kit.dp(12)) }
-        panel.addView(kit.text(title, 24, face = Fonts.head))
+        val panel = kit.col().apply { background = kit.shape(pal.bg, 30); isClickable = true; setPadding(kit.dp(20), kit.dp(20), kit.dp(20), kit.dp(12)) }
+        panel.addView(kit.text(title, 23, face = Fonts.head))
         panel.addView(object : ScrollView(this) {
             override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec((this@MainActivity.root.height * 0.68f).toInt(), MeasureSpec.AT_MOST))
         }.apply { isVerticalScrollBarEnabled = false; addView(body) }, kit.lp(top = 14))
@@ -142,8 +166,9 @@ class MainActivity : Activity() {
         sheet = s; root.addView(s, FrameLayout.LayoutParams(-1, -1))
         s.alpha = 0f; panel.translationY = kit.dp(36).toFloat(); s.animate().alpha(1f).setDuration(150).start(); panel.animate().translationY(0f).setDuration(200).start()
     }
+    var onSheetClosed: (() -> Unit)? = null
     fun closeSheet(animate: Boolean = true) {
-        val s = sheet ?: return; sheet = null
+        val s = sheet ?: return; sheet = null; onSheetClosed?.let { onSheetClosed = null; it() }
         if (animate) s.animate().alpha(0f).setDuration(120).withEndAction { (s.parent as? ViewGroup)?.removeView(s) }.start() else (s.parent as? ViewGroup)?.removeView(s)
     }
     @Deprecated("Deprecated in Java")
@@ -155,7 +180,7 @@ class MainActivity : Activity() {
         super.onResume(); Pad.refreshDevices(); lastPad = Pad.device?.id
         PadService.listen(refresh); Pad.listen(padListener); if (tab == Tab.HOME) show(Tab.HOME)
     }
-    override fun onPause() { PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
+    override fun onPause() { Pad.onRawKey = null; Pad.onRawMotion = null; PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
 
     fun openAccessibility() {
         val me = "$packageName/com.lalocf.padcursor.service.PadService"
@@ -167,11 +192,13 @@ class MainActivity : Activity() {
     // Con el servicio apagado o en pausa, la app lee el control directo para que se pueda probar.
     private val direct get() = PadService.instance?.active != true
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
+        if (e.isFromSource(InputDevice.SOURCE_JOYSTICK)) Pad.onRawMotion?.let { it(e); return true }
         if (direct && e.isFromSource(InputDevice.SOURCE_JOYSTICK)) { Pad.readMotion(e); Pad.notifyChange() }
         return super.dispatchGenericMotionEvent(e)
     }
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (Pad.isPad(e.device)) Pad.buttonOf(e.keyCode)?.let { b: PadButton -> if (e.action == KeyEvent.ACTION_DOWN && direct) Pad.pressed.add(b) else Pad.pressed.remove(b); Pad.notifyChange() }
+        if (Pad.isPad(e.device)) Pad.onRawKey?.let { it(e); return true }
+        if (Pad.isPad(e.device)) Pad.buttonOf(e)?.let { b: PadButton -> if (e.action == KeyEvent.ACTION_DOWN && direct) Pad.pressed.add(b) else Pad.pressed.remove(b); Pad.notifyChange() }
         return super.dispatchKeyEvent(e)
     }
 

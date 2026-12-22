@@ -1,5 +1,5 @@
 """Maneja PadCursor en un emulador con un control de Xbox simulado (uinput) y toma capturas."""
-import json, re, subprocess, time, os, random, threading
+import json, re, subprocess, time, os, random, threading, urllib.request
 OUT = 'capturas'; PKG = 'com.lalocf.padcursor'
 os.makedirs(OUT, exist_ok=True)
 log = open(f'{OUT}/pruebas.txt', 'w')
@@ -47,114 +47,185 @@ class PadSim:
     def tap(s, b, t=.09): s.down(b); time.sleep(t); s.up(b); time.sleep(.45)
     def dpad(s, x, y): s.axis(hx=x, hy=y); time.sleep(.08); s.axis(hx=0, hy=0); time.sleep(.9)
 
-def start(tab=0):
-    r = subprocess.run(['adb', 'shell', f'am start -W -f 0x10008000 -n {PKG}/.ui.MainActivity --ei tab {tab}'], capture_output=True, text=True, timeout=90)
+class Ds4:
+    """Mando de PlayStation 4 virtual: usa la definición oficial de las pruebas de Android, con pad, luz, batería y giroscopio."""
+    DPAD = {(0, 0): 8, (0, -1): 0, (1, 0): 2, (0, 1): 4, (-1, 0): 6}
+    BIT = dict(X=(5, 4), A=(5, 5), B=(5, 6), Y=(5, 7), LB=(6, 0), RB=(6, 1), LT=(6, 2), RT=(6, 3), SELECT=(6, 4), START=(6, 5), L3=(6, 6), R3=(6, 7), MODE=(7, 0), PAD=(7, 1))
+    def __init__(s, battery=8):
+        url = 'https://raw.githubusercontent.com/LineageOS/android_cts/master/tests/tests/hardware/res/raw/sony_dualshock4_usb_register.json'
+        reg = urllib.request.urlopen(url, timeout=30).read().decode()
+        s.out = open(f'{OUT}/ds4_salida.txt', 'w'); s.lock = threading.Lock()
+        s.p = subprocess.Popen(['adb', 'shell', 'hid', '-'], stdin=subprocess.PIPE, stdout=s.out, stderr=subprocess.STDOUT, text=True)
+        s.p.stdin.write(reg + '\n'); s.p.stdin.flush()
+        s.r = [0] * 64; s.r[0] = 1; s.r[1:5] = [128] * 4; s.r[5] = 8; s.r[30] = battery; s.r[33] = 1; s.r[35] = 0x80; s.r[39] = 0x80
+        s.n = 0; s.finger = 0; s.gyro = (0, 0, 0); time.sleep(2)
+        s.on = True; s.t = threading.Thread(target=s.loop, daemon=True); s.t.start(); time.sleep(3)
+    def loop(s):
+        while s.on: s.send(); time.sleep(.012)
+    def send(s):
+        with s.lock:
+            s.n += 1; r = list(s.r); r[7] = (r[7] & 3) | ((s.n & 63) << 2); ts = (s.n * 2250) & 0xffff; r[10] = ts & 255; r[11] = ts >> 8; r[34] = s.n & 255
+            for i, g in enumerate(s.gyro): g &= 0xffff; r[13 + i * 2] = g & 255; r[14 + i * 2] = g >> 8
+            r[21] = 0; r[22] = 0x20
+            try: s.p.stdin.write(json.dumps(dict(id=1, command='report', report=r)) + '\n'); s.p.stdin.flush()
+            except Exception: s.on = False
+    def axis(s, **v):
+        for k, x in v.items(): s.r[dict(lx=1, ly=2, rx=3, ry=4)[k]] = max(0, min(255, int(128 + x * 127)))
+    def stick(s, w, x, y, t): s.axis(**{w + 'x': x, w + 'y': y}); time.sleep(t); s.axis(**{w + 'x': 0, w + 'y': 0}); time.sleep(.25)
+    def down(s, b): i, k = s.BIT[b]; s.r[i] |= 1 << k
+    def up(s, b): i, k = s.BIT[b]; s.r[i] &= ~(1 << k)
+    def tap(s, b, t=.09): s.down(b); time.sleep(t); s.up(b); time.sleep(.45)
+    def dpad(s, x, y, t=.08): s.r[5] = (s.r[5] & 0xf0) | s.DPAD[(x, y)]; time.sleep(t); s.r[5] = (s.r[5] & 0xf0) | 8; time.sleep(.7)
+    def touch(s, i, x=None, y=None, new=False):
+        o = 35 + i * 4
+        if x is None: s.r[o] |= 0x80; return
+        if new: s.finger = (s.finger + 1) & 0x7f; s.r[o] = s.finger
+        x = int(x); y = int(y); s.r[o] &= 0x7f; s.r[o + 1] = x & 255; s.r[o + 2] = (x >> 8) | ((y & 15) << 4); s.r[o + 3] = y >> 4
+    def swipe(s, x0, y0, x1, y1, t=.5, two=False):
+        n = int(t / .015)
+        for i in range(n + 1):
+            f = i / n; s.touch(0, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, i == 0)
+            if two: s.touch(1, x0 + 350 + (x1 - x0) * f, y0 + (y1 - y0) * f, i == 0)
+            time.sleep(.015)
+        s.touch(0); s.touch(1); time.sleep(.3)
+    def lights(s):
+        """Últimos colores que Android le mandó al mando."""
+        s.out.flush(); c = []
+        for l in open(f'{OUT}/ds4_salida.txt'):
+            m = re.search(r'"(?:reportData|data)"\s*:\s*\[([^\]]*)', l)
+            if m:
+                d = [int(x, 0) for x in m.group(1).split(',') if x.strip()]
+                if len(d) > 9 and d[0] == 5: c.append((tuple(d[6:9]), tuple(d[4:6])))
+        return c
+    def off(s): s.on = False; time.sleep(.1); s.p.stdin.close(); s.p.terminate(); subprocess.run(['adb', 'shell', 'pkill', '-f', 'Hid']); time.sleep(2.5)
+
+def start(tab=0, section=0):
+    r = subprocess.run(['adb', 'shell', f'am start -W -f 0x10008000 -n {PKG}/.ui.MainActivity --ei tab {tab} --ei section {section}'], capture_output=True, text=True, timeout=90)
     if 'Status: ok' not in r.stdout: say('am start:', r.stdout, r.stderr)
-    time.sleep(1.8)
-def alive(): 
-    pid = sh('pidof', PKG); bound = 'Service[label=PadCursor' in sh('dumpsys', 'accessibility')
-    return pid, bound
-def ui():
-    """Texto y posición de lo que se ve."""
-    sh('uiautomator', 'dump', '/sdcard/ui.xml'); return sh('cat', '/sdcard/ui.xml')
+    time.sleep(1.6)
+def alive():
+    return sh('pidof', PKG), 'Service[label=PadCursor' in sh('dumpsys', 'accessibility')
+def service(on):
+    sh('settings', 'put', 'secure', 'enabled_accessibility_services', f'{PKG}/{PKG}.service.PadService' if on else '""'); sh('settings', 'put', 'secure', 'accessibility_enabled', '1' if on else '0'); time.sleep(2)
+def prefs(text):
+    """Escribe ajustes directamente, con la app cerrada."""
+    service(False); sh('am', 'force-stop', PKG); d = f'/data/data/{PKG}/shared_prefs'
+    open('/tmp/p.xml', 'w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>" + text + '</map>')
+    subprocess.run(['adb', 'push', '/tmp/p.xml', '/data/local/tmp/p.xml'], capture_output=True)
+    sh(f'mkdir -p {d}; cp /data/local/tmp/p.xml {d}/padcursor.xml; chown $(stat -c %u:%g /data/data/{PKG}) {d} {d}/padcursor.xml; chmod 771 {d}; chmod 660 {d}/padcursor.xml; restorecon -R {d}'); service(True)
+S = lambda k, v: f'<string name="{k}">{v}</string>'
+FL = lambda k, v: f'<float name="{k}" value="{v}" />'
+def notes(): return subprocess.run(['adb', 'logcat', '-d', '-s', 'PadCursor:*'], capture_output=True, text=True, errors='replace').stdout
+act = lambda: ' '.join(l.strip()[:130] for l in sh('dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l)
 
 ok = []
 def check(name, cond): ok.append((name, bool(cond))); say(('BIEN  ' if cond else 'FALLA ') + name)
+def part(f):
+    say('---', f.__name__)
+    try: f()
+    except Exception:
+        import traceback; say(traceback.format_exc()); shot('error_' + f.__name__); ok.append((f.__name__, False))
 
-try:
-    start(); shot('inicio_sin_activar')
-    sh('settings', 'put', 'secure', 'enabled_accessibility_services', f'{PKG}/{PKG}.service.PadService'); sh('settings', 'put', 'secure', 'accessibility_enabled', '1'); time.sleep(2)
-    pad = PadSim(); start()
-    pid, bound = alive(); check('el servicio queda conectado', bound)
-    say(sh('dumpsys', 'input')[:0] or 'control simulado listo')
-    pad.stick('r', .35, -.5, .7); shot('inicio_listo')
-    pad.axis(rx=.6, ry=.5); time.sleep(.3); shot('moviendo_con_estela'); pad.axis(rx=0, ry=0)
+pad = None
+def xbox():
+    global pad
+    start(); shot('sin_activar'); service(True); pad = PadSim(); start()
+    pid, bound = alive(); check('el servicio queda conectado', bound); check('reconoce el mando de Xbox', ', XBOX.' in notes())
+    pad.axis(rx=.6, ry=.5); time.sleep(.3); shot('inicio_xbox'); pad.axis(rx=0, ry=0)
+    for i in range(7): start(1, i); shot(f'control_{i}')
+    for i in (2, 3, 4, 5): start(i); shot(f'pagina_{i}')
+    start(0); pad.stick('l', 0, .9, 1.6); shot('inicio_abajo')
 
-    # Clic real: ir con la cruceta a la barra de abajo y presionar A
-    for _ in range(4): pad.stick('r', 0, 1, .8)
-    shot('cursor_abajo'); pad.stick('r', -.25, 0, .5); pad.tap('A'); time.sleep(1); shot('clic_en_barra')
+def rueda():
+    sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3')
+    pad.tap('START'); time.sleep(.4); shot('rueda'); pad.axis(rx=.7, ry=-.7); time.sleep(.5); shot('rueda_elegida'); pad.axis(rx=0, ry=0); pad.tap('B')
+    pad.stick('r', 1, 1, .6); pad.tap('START'); time.sleep(.4); shot('rueda_en_la_orilla'); pad.tap('B')
 
-    # Cruceta que salta entre botones y clic
-    start(1); shot('pagina_cursor'); pad.tap('R3'); time.sleep(.4)
-    for d in [(0, 1), (0, 1), (1, 0)]: pad.dpad(*d)
-    shot('cruceta_salta'); pad.tap('A'); time.sleep(.8); shot('cruceta_y_clic')
+def apps():
+    for p in ('com.google.android.calendar', 'com.google.android.deskclock'): sh('monkey', '-p', p, '1'); time.sleep(3)
+    a0 = act(); pad.down('LB'); time.sleep(.3); shot('cambiador'); pad.dpad(1, 0); shot('cambiador_mueve'); pad.up('LB'); time.sleep(2.2); a1 = act()
+    say(a0, '=>', a1); check('cambia de app con el botón y la cruceta', a0 != a1); shot('app_cambiada')
 
-    # Desplazar
-    start(1); pad.tap('R3'); pad.stick('l', 0, .8, 1.2); shot('desplazar_abajo'); pad.stick('l', 0, -.8, .6)
-    start(2); shot('pagina_botones')
-    start(3); shot('pagina_teclado')
-
-    # Escribir en la búsqueda de la página Pausa
-    start(4); shot('pagina_pausa')
-    d = ui_xml = None
-    pad.tap('START'); time.sleep(.5); shot('rueda'); pad.stick('r', 0, -1, .4); shot('rueda_elegida'); pad.tap('B')
-    # Mueve el cursor al campo con la cruceta
-    pad.tap('R3'); 
+def escribir():
+    start(5); pad.tap('R3')
     sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
-    start_y = None
-    for _ in range(2): pad.dpad(0, -1)
-    shot('buscando_campo'); pad.tap('A'); time.sleep(1.4); shot('teclado_abierto_solo')
-    # j-u: escribir con el joystick izquierdo, aceptar la sugerencia y poner un acento
-    def go(dx, dy, times=1):
-        for _ in range(times): pad.dpad(dx, dy)
-    go(1, 0, 2); pad.tap('A'); go(0, -1); pad.tap('A'); time.sleep(.5); shot('escribiendo')
-    go(0, -1, 2); shot('en_sugerencias'); pad.tap('A'); time.sleep(.5); shot('sugerencia_puesta')
-    go(0, 1, 2); pad.down('A'); time.sleep(.7); shot('acentos'); pad.up('A'); time.sleep(.5); shot('acento_puesto')
-    pad.tap('X'); pad.tap('L3'); shot('mayusculas'); pad.axis(lt=1); time.sleep(.2); pad.axis(lt=0); time.sleep(.5); shot('simbolos')
-    pad.tap('SELECT'); time.sleep(.4); shot('editar'); pad.tap('B'); time.sleep(.6); shot('teclado_cerrado')
+    sh('am', 'start', '-a', 'android.settings.SETTINGS', '-f', '0x10008000'); time.sleep(2.5); pad.tap('R3')
+    for _ in range(8): pad.dpad(0, -1)
+    pad.dpad(0, 1); shot('campo_senalado'); pad.tap('A'); time.sleep(2.2); shot('teclado_automatico')
+    def go(dx, dy, n=1):
+        for _ in range(n): pad.dpad(dx, dy)
+    go(1, 0, 2); pad.tap('A'); go(0, -1); pad.tap('A'); time.sleep(.6); shot('escribiendo')
+    pad.down('A'); time.sleep(.7); shot('acentos'); pad.up('A'); pad.axis(lt=1); time.sleep(.2); pad.axis(lt=0); time.sleep(.5); shot('simbolos'); pad.tap('SELECT'); shot('editar'); pad.tap('SELECT')
+    pad.down('R3'); time.sleep(.7); pad.up('R3'); time.sleep(.3); shot('acomodar'); pad.stick('l', 0, .8, .5); pad.axis(lt=1); time.sleep(1); pad.axis(lt=0); pad.tap('A'); shot('acomodado_transparente')
+    pad.tap('B')
 
-    # Pausa automática en una app marcada
-    sh('am', 'force-stop', 'com.google.android.calendar'); start(4); pad.tap('R3'); pad.dpad(0, -1); pad.tap('A'); shot('calendario_marcado')
-    sh('monkey', '-p', 'com.google.android.calendar', '1'); time.sleep(3); shot('pausa_automatica'); sh('input', 'keyevent', 'HOME'); time.sleep(1.5); pad.stick('r', .4, 0, .3); shot('regresa_solo')
-
-    # En otra app: Ajustes del sistema
-    sh('am', 'start', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3'); before = sh('dumpsys', 'window', 'displays')
-    pad.stick('l', 0, .9, 1.5); shot('ajustes_desplazado'); time.sleep(1); pad.tap('A'); time.sleep(1.5); shot('ajustes_clic'); pad.tap('B'); time.sleep(1); shot('ajustes_atras')
-
-    # Con temblor de joystick real
-    act = lambda: ' '.join(l.strip()[:130] for l in sh('dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l)
+def temblor():
     def ajustes(): sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(2.5); pad.tap('R3'); time.sleep(.3)
-    good = 0
-    for _ in range(5):
-        ajustes(); a0 = act(); pad.dpad(0, 1); pad.shake('r'); time.sleep(.2); pad.tap('A'); time.sleep(1.6); pad.still(); good += act() != a0
-    check(f'clic con el joystick temblando ({good} de 5)', good == 5)
-    ajustes(); shot('temblor_antes'); pad.shake('l', (0, .75)); time.sleep(1.6); pad.still(); time.sleep(.5); shot('temblor_desplazado')
-    good = 0
-    for _ in range(5): ajustes(); a0 = act(); pad.dpad(0, 1); pad.tap('A'); time.sleep(1.6); good += act() != a0
-    check(f'clic con el joystick quieto ({good} de 5)', good == 5)
-    # Arrastrar un deslizador: bajar A, mover con temblor, soltar
-    start(1); pad.tap('R3'); 
-    for _ in range(4): pad.dpad(0, 1)
-    pad.dpad(0, -1); shot('antes_de_arrastrar'); pad.down('A'); time.sleep(.2); pad.shake('r', (-.6, 0)); time.sleep(.5); pad.still(); pad.up('A'); time.sleep(1.6); shot('arrastrado')
+    for name, shake in (('temblando', True), ('quieto', False)):
+        good = 0
+        for _ in range(5):
+            ajustes(); a0 = act(); pad.dpad(0, 1)
+            if shake: pad.shake('r'); time.sleep(.2)
+            pad.tap('A'); time.sleep(1.6)
+            if shake: pad.still()
+            good += act() != a0
+        check(f'clic con el joystick {name} ({good} de 5)', good == 5)
+    pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6); start(); shot('en_pausa')
+    pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6)
 
-    # Pausa con Menú + Ver
-    pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6); shot('pausa'); start(); shot('inicio_pausado')
-    pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6); shot('sigue')
+def playstation():
+    global pad
+    pad.p.terminate(); time.sleep(2.5); start(0); shot('sin_control')
+    pad = Ds4(); start(0); n = notes(); say([l for l in n.splitlines() if 'Control:' in l][-2:])
+    check('reconoce el mando de PlayStation 4', ', PS4.' in n)
+    last = [l for l in n.splitlines() if 'Control:' in l][-1]
+    for w in ('luz', 'pad', 'giroscopio', 'vibración'): check(f'PS4: Android le lee {w}', w in last)
+    say(sh('dumpsys', 'input')[:9000])
+    pad.axis(rx=.5, ry=-.4); time.sleep(.4); shot('inicio_ps4'); pad.axis(rx=0, ry=0)
+    c = pad.lights(); say('luz', c[-4:]); check('la luz toma el color del cursor (naranja)', any(r > 120 and g < r and b < 60 for (r, g, b), _ in c))
+    pad.tap('A'); time.sleep(.3); say('vibración', [m for _, m in pad.lights()][-6:]); check('el mando vibra al hacer clic', any(max(m) > 0 for _, m in pad.lights()))
+    for i in (0, 3, 4, 5): start(1, i); shot(f'ps4_control_{i}')
+    # Pad táctil: mover, presionar y dos dedos
+    sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3'); shot('pad_antes')
+    pad.swipe(400, 300, 1300, 600); pad.swipe(400, 300, 1000, 500); shot('pad_movio')
+    a0 = act(); pad.touch(0, 900, 500, True); time.sleep(.1); pad.tap('PAD'); pad.touch(0); time.sleep(1.8); shot('pad_clic'); check('presionar el pad hace clic', 'Clic con el pad' in notes() and act() != a0)
+    pad.tap('B'); time.sleep(1); shot('dos_dedos_antes'); pad.swipe(500, 800, 500, 150, .7, two=True); time.sleep(.6); shot('dos_dedos_despues')
+    start(2); pad.tap('Y'); time.sleep(.6); shot('ps4_teclado'); pad.tap('B'); pad.tap('START'); shot('ps4_rueda'); pad.tap('B')
 
-    # Otros tamaños de pantalla
-    for name, size, dens in [('tablet', '1600x2560', 320), ('tablet_horizontal', '2560x1600', 320), ('monitor', '1920x1080', 160), ('tv', '3840x2160', 640)]:
+def juego():
+    prefs('<set name="pausedApps"><string>com.android.settings</string></set>' + S('kbTheme', 'GLASS') + S('wheelStyle', 'BAR') + S('wheelPlace', 'BOTTOM') + S('gyro', 'ALWAYS') + S('dpad', 'APPS') + S('lightEffect', 'RAINBOW') + S('backdrop', 'GRAPE') + '<int name="color" value="-14771231" />')
+    sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(2); shot('modo_juego'); time.sleep(1)
+    w = lambda: 'motionEventSources' in sh('dumpsys', 'accessibility')
+    pad.down('SELECT'); time.sleep(.1); pad.tap('Y'); pad.up('SELECT'); time.sleep(.8); shot('teclado_en_juego_por_atajo'); pad.tap('B'); time.sleep(.6)
+    n = notes(); check('el atajo abre el teclado en un juego', 'Teclado dentro del juego' in n); check('al cerrarlo, el control vuelve al juego', 'El control vuelve al juego' in n)
+    k = n.count('Teclado dentro del juego'); pad.tap('A'); time.sleep(.3)
+    x = sh('uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml'); m = re.search(r'text="Search settings"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
+    if m: a = list(map(int, m.groups())); pad.tap('L3'); sh('input', 'tap', str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); time.sleep(3)
+    shot('teclado_solo_en_juego'); check('el teclado sale solo cuando el juego pide texto', notes().count('Teclado dentro del juego') > k); pad.tap('B'); time.sleep(1); shot('juego_sigue')
+    start(3); time.sleep(1); shot('otro_tono_teclado'); start(4); shot('otro_tono_rueda')
+    pad.gyro = (0, 2500, 0); time.sleep(.5); pad.gyro = (0, 0, 0); shot('giro_uno'); pad.gyro = (0, -2500, 0); time.sleep(.9); pad.gyro = (0, 0, 0); time.sleep(.3); shot('giro_dos')
+    c = {x for x, _ in pad.lights()[-60:]}; say('arcoíris', len(c)); check('la luz cambia de colores sola', len(c) > 8)
+    pad.tap('START'); time.sleep(.4); shot('rueda_barra'); pad.dpad(1, 0); shot('rueda_barra_mueve'); pad.tap('B')
+    a0 = act(); pad.dpad(1, 0); shot('cruceta_apps'); time.sleep(2.5); check('la cruceta pasa de app sin otro botón', act() != a0)
+
+def pantallas():
+    prefs(S('kbTheme', 'COLOR') + S('kbShape', 'ROUND') + S('wheelStyle', 'RING') + S('wheelPlace', 'CENTER') + S('style', 'HALO'))
+    for name, size, dens, tabs in [('tablet', '1600x2560', 320, (0, 1, 3)), ('tablet_horizontal', '2560x1600', 320, (0, 1, 3, 4)), ('monitor', '1920x1080', 160, (0, 1, 2, 3, 4, 5)), ('tv', '3840x2160', 640, (0, 3))]:
         sh('wm', 'size', size); sh('wm', 'density', str(dens)); time.sleep(4)
-        for t in ([0, 1] if name != 'monitor' else [0, 1, 2, 3, 4]): start(t); pad.stick('r', .3, .2, .3); shot(f'{name}_{t}')
-        pad.tap('Y'); time.sleep(.7); shot(f'{name}_teclado'); pad.tap('B'); pad.tap('START'); shot(f'{name}_rueda'); pad.tap('B')
+        for t in tabs: start(t); shot(f'{name}_{t}')
+        pad.tap('Y'); time.sleep(.7); shot(f'{name}_teclado'); pad.tap('B'); pad.tap('START'); time.sleep(.3); shot(f'{name}_rueda'); pad.tap('B')
+        pad.down('LB'); time.sleep(.4); shot(f'{name}_cambiador'); pad.up('LB'); pad.tap('B')
     sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
     sh('cmd', 'uimode', 'night', 'yes'); time.sleep(2)
-    for t in range(5): start(t); shot(f'oscuro_{t}')
+    for t in range(6): start(t); shot(f'oscuro_{t}')
 
-    # Segunda pantalla
-    say(subprocess.run(['adb', 'emu', 'multidisplay', 'add', '1', '1920', '1080', '160', '0'], capture_output=True, text=True).stdout); time.sleep(6)
-    start(0); shot('con_segunda_pantalla'); say(sh('dumpsys', 'SurfaceFlinger', '--display-id'))
-    ids = re.findall(r'Display (\d+)', sh('dumpsys', 'SurfaceFlinger', '--display-id'))
-    top = lambda: [l.strip()[:150] for l in sh('dumpsys', 'activity', 'activities').splitlines() if 'ResumedActivity' in l]
-    sh('am', 'start', '--display', '2', '-f', '0x18000000', '-a', 'android.settings.SETTINGS'); time.sleep(4); t0 = top(); say(t0)
-    pad.stick('r', -.7, 0, .7); pad.tap('A'); time.sleep(2.5); say(top())
-    pad.stick('r', .5, .3, .4)
-    for i in ids[1:]: shot('segunda_' + i[-4:], i)
-    pid2, bound = alive(); check('sigue vivo al final', bound and pid2 == pid)
-except Exception as e:
-    import traceback; say(traceback.format_exc()); shot('error')
+try:
+    for f in (xbox, rueda, apps, escribir, temblor, playstation, juego, pantallas): part(f)
+    pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout
     keep = [l for l in lc.splitlines() if 'PadCursor' in l or PKG in l or 'AndroidRuntime' in l or 'MotionEventInjector' in l or 'FATAL' in l]
-    open(f'{OUT}/logcat.txt', 'w').write('\n'.join(keep[-1500:]))
+    open(f'{OUT}/logcat.txt', 'w').write('\n'.join(keep[-2500:]))
+    check('ningún cierre inesperado', not any('FATAL' in l for l in lc.splitlines() if 'AndroidRuntime' in l and PKG in lc))
     say(sh('dumpsys', 'accessibility')[:3000])
-    say('RESUMEN', ok)
+    say('RESUMEN'); [say(' ', 'BIEN ' if b else 'FALLA', a) for a, b in ok]
