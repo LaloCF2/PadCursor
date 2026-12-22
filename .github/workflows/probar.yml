@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_playstation_puente' }
-          - { api: 36, rama: capturas36, corta: 'xbox_externa_suave' }
+          - { api: 34, rama: capturas, corta: '' }
+          - { api: 36, rama: capturas36, corta: 'xbox_cursor_suave_externa_equipos_avanzado' }
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4

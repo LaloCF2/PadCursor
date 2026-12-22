@@ -348,7 +348,7 @@ def puente():
         prefs('<set name="pausedApps"><string>com.android.settings</string></set>' + S('gameGyro', mode) + S('lightMode', 'OFF')); time.sleep(4)
         sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(5)
         d = sh('dumpsys', 'input'); check(f'{mode}: el juego recibe el control virtual', 'PadCursor Gamepad' in d)
-        if mode == 'WHEEL': i = d.find('PadCursor Gamepad'); say(d[max(0, i - 200):i + 1500])
+        if mode == 'WHEEL': say('\n'.join(l for l in d.splitlines() if 'ensor' in l or 'ccel' in l)[:2500])
         node = next((x.split(':')[1].strip() for x in sh('getevent', '-i').split('add device')[1:] if 'PadCursor Gamepad' in x for x in [x.splitlines()[0]]), '')
         say('nodo', node); g = subprocess.Popen(['adb', 'shell', 'timeout', '6', 'getevent', '-l', node], stdout=subprocess.PIPE, text=True); time.sleep(1)
         pad.axis(ly=-1); time.sleep(.3); pad.axis(ly=0); pad.tap('A'); pad.gyro = (0, 0, 4000) if mode == 'WHEEL' else (0, 4000, 0)
@@ -359,7 +359,7 @@ def puente():
         def rng(code): v = [int(l.split()[-1], 16) for l in out.splitlines() if code in l.split()]; return (min(v), max(v)) if v else None
         say(mode, {c: rng(c) for c in ('ABS_X', 'ABS_Y', 'ABS_Z', 'ABS_RZ')}, [l for l in out.splitlines() if 'BTN' in l][:4]); r = rng('ABS_X' if mode == 'WHEEL' else 'ABS_Z')
         check(f'{mode}: el giro mueve el joystick del juego', r and r[1] - r[0] > 8000); check(f'{mode}: los botones siguen llegando', 'BTN' in out); shot('puente_' + mode)
-    sh('settings', 'put', 'system', 'vibrate_input_devices', '1'); time.sleep(1); k = len(pad.lights()); say(sh('cmd', 'vibrator_manager', 'synced', '-f', 'oneshot', '600')); time.sleep(1.5); say(sh('dumpsys', 'vibrator_manager')[-1800:]); say(open(f'{OUT}/ds4_salida.txt').read()[-700:]); say([l for l in notes().splitlines() if 'ibra' in l][-4:])
+    sh('settings', 'put', 'system', 'vibrate_input_devices', '1'); time.sleep(1); k = len(pad.lights()); say(root('cmd vibrator_manager synced -f oneshot 600')); time.sleep(1.5); say([l for l in notes().splitlines() if 'ibra' in l][-4:])
     say('vibración del juego', [m for _, m in pad.lights()[k:]]); check('la vibración del teléfono llega al control', any(max(m) > 0 for _, m in pad.lights()[k:])); sh('settings', 'put', 'system', 'vibrate_input_devices', '0')
     pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(1.5); check('al salir del juego se quita el control virtual', 'PadCursor Gamepad' not in sh('dumpsys', 'input')); pad.tap('B')
     prefs(''); time.sleep(3)

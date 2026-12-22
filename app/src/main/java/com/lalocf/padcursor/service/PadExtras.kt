@@ -213,7 +213,12 @@ class PadExtras(private val s: PadService) {
             val a = (0.35f + raw * 0.8f).coerceAtMost(1f)
             for (i in 0..2) soft[i] += (e.values[i] - bias[i] - soft[i]) * a
             val yaw = -soft[1]; val pitch = -soft[0]; gz = soft[2]
-            if (game == GameGyro.WHEEL) { angle += -gz * dt; return }
+            if (game == GameGyro.WHEEL) {
+                angle += -gz * dt
+                // Hay controles que no entregan el acelerómetro: el volante sale solo del giro y se va centrando muy despacio.
+                if (SystemClock.uptimeMillis() - downAt > 300) { angle *= 1f - 0.08f * dt; steer() }
+                return
+            }
             val m = hypot(yaw, pitch)
             // Entrada gradual en vez de un umbral, y un poco de aceleración para giros amplios.
             val g = ((m - 0.008f) / 0.05f).coerceIn(0f, 1f) * (1f + (m * 0.22f).coerceAtMost(1.1f))
@@ -224,10 +229,16 @@ class PadExtras(private val s: PadService) {
         }
     }
     /** Volante: el ángulo sale de hacia dónde queda "abajo", que no se desvía con el tiempo; el giroscopio solo lo suaviza. */
+    private var downAt = 0L
     private fun wheel(v: FloatArray) {
         if (game != GameGyro.WHEEL) return
+        if (downAt == 0L) Report.note("Volante con acelerómetro")
+        downAt = SystemClock.uptimeMillis()
         val real = atan2(-v[0], hypot(v[1], v[2]))
         angle = if (up) angle * 0.92f + real * 0.08f else real; up = true
+        steer()
+    }
+    private fun steer() {
         val full = Math.toRadians(Prefs.wheelRange.toDouble()).toFloat()
         var t = (angle / full).coerceIn(-1f, 1f) * (if (Prefs.wheelFlip) -1 else 1)
         t = if (abs(t) < 0.04f) 0f else (abs(t) - 0.04f) / 0.96f * Math.signum(t)
@@ -243,7 +254,7 @@ class PadExtras(private val s: PadService) {
     private fun push(s: Float, x: Float, y: Float) { val now = SystemClock.uptimeMillis(); if (now - tiltAt < 7) return; tiltAt = now; Motor.tilt(s, x, y) }
 
     /** Giro para el juego abierto; OFF lo regresa al cursor. */
-    fun gameGyro(g: GameGyro) { if (game == g) return; game = g; angle = 0f; up = false; stopSensors(); gyro() }
+    fun gameGyro(g: GameGyro) { if (game == g) return; game = g; angle = 0f; up = false; downAt = 0L; stopSensors(); gyro() }
 
     var gyroHeld = false; set(v) { if (field != v) { field = v; gyro() } }
     fun gyro() {
