@@ -5,6 +5,9 @@ os.makedirs(OUT, exist_ok=True)
 log = open(f'{OUT}/pruebas.txt', 'w')
 def say(*a): print(*a, flush=True); print(*a, file=log, flush=True)
 def sh(*a, **k): return subprocess.run(['adb', 'shell', *a], capture_output=True, text=True, timeout=60, **k).stdout.strip()
+def root(c):
+    """Orden como administrador del emulador, sin reiniciar adb (eso cerraría Shizuku)."""
+    return sh("su 0 sh -c '" + c + "'")
 n = 0
 def shot(name, display=None):
     global n, last_shot; n += 1
@@ -22,7 +25,6 @@ for _ in range(3):
     r = subprocess.run(['adb', 'shell', lib], capture_output=True, text=True, timeout=60); say('shizuku arranca', r.returncode, r.stdout[-900:], r.stderr[-500:]); time.sleep(4)
     p = sh('ps -A -o USER,PID,NAME | grep -i shizuku'); say(p)
     if 'server' in p: break
-subprocess.run(['adb', 'root']); time.sleep(3); subprocess.run(['adb', 'wait-for-device'])
 sh('settings', 'put', 'system', 'screen_off_timeout', '1800000'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1')
 time.sleep(45); sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS'); sh('input', 'keyevent', 'HOME'); time.sleep(3)
 
@@ -127,7 +129,7 @@ def film(name, act, secs):
 def cpu():
     """Segundos de procesador gastados por la app, el sistema y el que dibuja la pantalla."""
     t = {}
-    for l in sh('for p in /proc/[0-9]*; do cat $p/stat 2>/dev/null; done').splitlines():
+    for l in root('for p in /proc/[0-9]*; do cat $p/stat 2>/dev/null; done').splitlines():
         m = re.match(r'(\d+) \((.*)\) \S (.*)', l)
         if m and (m.group(2).endswith('padcursor') or m.group(2).endswith('motor') or m.group(2) in ('surfaceflinger', 'system_server')): f = m.group(3).split(); t[m.group(2)] = (int(f[10]) + int(f[11])) / 100
     return t
@@ -145,7 +147,7 @@ def prefs(text):
     service(False); sh('am', 'force-stop', PKG); d = f'/data/data/{PKG}/shared_prefs'
     open('/tmp/p.xml', 'w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>" + text + '</map>')
     subprocess.run(['adb', 'push', '/tmp/p.xml', '/data/local/tmp/p.xml'], capture_output=True)
-    sh(f'mkdir -p {d}; cp /data/local/tmp/p.xml {d}/padcursor.xml; chown $(stat -c %u:%g /data/data/{PKG}) {d} {d}/padcursor.xml; chmod 771 {d}; chmod 660 {d}/padcursor.xml; restorecon -R {d}'); service(True)
+    root(f'mkdir -p {d}; cp /data/local/tmp/p.xml {d}/padcursor.xml; chown $(stat -c %u:%g /data/data/{PKG}) {d} {d}/padcursor.xml; chmod 771 {d}; chmod 660 {d}/padcursor.xml; restorecon -R {d}'); service(True)
 S = lambda k, v: f'<string name="{k}">{v}</string>'
 B = lambda k, v: f'<boolean name="{k}" value="{str(v).lower()}" />'
 IN = lambda k, v: f'<int name="{k}" value="{v}" />'
@@ -156,7 +158,7 @@ act = lambda: ' '.join(l.strip()[:130] for l in sh('dumpsys', 'activity', 'activ
 def orange(f):
     """Cuántos puntos hay del color del cursor."""
     from PIL import Image
-    return sum(1 for r, g, b in Image.open(f).convert('RGB').resize((540, 1200)).getdata() if r > 215 and 95 < g < 175 and b < 90)
+    return sum(1 for r, g, b in Image.open(f).convert('RGB').getdata() if r > 215 and 95 < g < 175 and b < 90)
 ok = []
 def check(name, cond): ok.append((name, bool(cond))); say(('BIEN  ' if cond else 'FALLA ') + name)
 def part(f):
@@ -177,8 +179,9 @@ def xbox():
 
 def cursor():
     sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(9); shot('cursor_escondido'); a = orange(last_shot)
-    pad.stick('r', .4, .3, .4); shot('cursor'); b = orange(last_shot); say('puntos naranjas', a, b); check('el cursor se ve', b > a + 80)
-    pad.axis(rx=-.8, ry=.6); time.sleep(.25); shot('cursor_estela'); pad.axis(rx=0, ry=0); pad.tap('Y'); time.sleep(.8); pad.stick('r', 0, .9, .8); shot('cursor_sobre_teclado'); pad.tap('B')
+    pad.stick('r', .4, .3, .4); shot('cursor'); b = orange(last_shot); say('puntos naranjas', a, b); check('el cursor se ve', b > a + 300)
+    pad.axis(rx=-.8, ry=.6); time.sleep(.25); shot('cursor_estela'); pad.axis(rx=0, ry=0); pad.tap('Y'); time.sleep(.8); pad.stick('r', 0, .5, .5); shot('cursor_sobre_teclado'); pad.tap('B')
+    sh('am', 'force-stop', PKG); time.sleep(1.5); shot('sin_fantasma'); check('si la app se cierra de golpe no queda un cursor pegado', orange(last_shot) < 30); service(False); service(True); time.sleep(1); pad.stick('r', .4, .3, .3); shot('cursor_vuelve'); check('el cursor vuelve al reiniciarse', orange(last_shot) > 300)
 
 def rueda():
     sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3')
@@ -279,7 +282,7 @@ def suave():
     sh(*LISTA); time.sleep(3); measure('nueva')
     if os.path.exists('vieja.apk'):   # La misma prueba con la versión publicada, para comparar.
         sh('pm', 'uninstall', PKG); say(subprocess.run(['adb', 'install', 'vieja.apk'], capture_output=True, text=True).stdout); service(True); time.sleep(3); sh(*LISTA); time.sleep(3); measure('0.2.0')
-        sh('pm', 'uninstall', PKG); subprocess.run(['adb', 'install', 'capturas/app.apk'], capture_output=True); sh('pm', 'grant', PKG, 'moe.shizuku.manager.permission.API_V23')
+        sh('pm', 'uninstall', PKG); subprocess.run(['adb', 'install', 'capturas/app.apk'], capture_output=True); sh('pm', 'grant', PKG, 'moe.shizuku.manager.permission.API_V23'); service(True)
 
 def equipos():
     global pad

@@ -68,7 +68,7 @@ class Stage(private val service: PadService, val display: Display) {
     fun attach(): Boolean = try {
         val b = wm.maximumWindowMetrics.bounds
         w = b.width(); h = b.height(); x = w / 2f; y = h / 2f
-        cursor = runCatching { CursorSurface(service, display.displayId) { service.cool } }.getOrElse { Report.note("Cursor en capa completa: $it"); CursorLayer(ctx).also { layer = it } }
+        cursor = runCatching { CursorSurface(ctx, wm, LayoutParams().apply { copyFrom(params); title = "PadCursor cursor" }) { service.cool } }.getOrElse { Report.note("Cursor en capa completa: $it"); CursorLayer(ctx).also { layer = it } }
         listOfNotNull<View>(wheel, switcher, layer, pill).forEach { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         // Mientras no hay rueda ni avisos, esta ventana se esconde por completo para no gastar nada.
@@ -150,7 +150,7 @@ class Stage(private val service: PadService, val display: Display) {
         return try {
             wm.addView(v, kbParams); kb = v
             // El cursor debe quedar por encima del teclado.
-            if (layer != null) { wm.removeViewImmediate(root); wm.addView(root, params) }
+            if (layer != null) { wm.removeViewImmediate(root); wm.addView(root, params) } else cursor.raise()
             v.alpha = 0f; v.translationY = 60f * unit
             v.animate().alpha(1f).translationY(0f).setDuration(190).start()
             v

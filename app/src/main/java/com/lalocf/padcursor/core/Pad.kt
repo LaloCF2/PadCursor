@@ -65,7 +65,7 @@ object Pad {
     }
     fun pointer(d: InputDevice) = d.sources and (InputDevice.SOURCE_MOUSE or InputDevice.SOURCE_TOUCHPAD) and InputDevice.SOURCE_CLASS_MASK.inv() != 0
     /** El pad táctil de un mando de PlayStation; según el sistema llega junto con el mando o como aparato aparte. */
-    fun isPadTouch(d: InputDevice?) = d != null && !d.isVirtual && pointer(d) && (isPad(d) || (d.vendorId == 0x054c && device?.vendorId == 0x054c))
+    fun isPadTouch(d: InputDevice?) = d != null && !d.isVirtual && pointer(d) && (isPad(d) || d.vendorId == 0x054c)
     /** Hay un mouse de verdad conectado: entonces no se toca nada del mouse. */
     fun realMouse() = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.any { !it.isVirtual && !isOurs(it) && it.isExternal && pointer(it) && !isPadTouch(it) }
 

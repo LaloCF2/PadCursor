@@ -29,6 +29,7 @@ jobs:
         run: |
           mkdir -p capturas
           set -o pipefail
+          for i in 1 2 3; do gradle :app:dependencies --configuration releaseRuntimeClasspath --no-daemon -q >/dev/null 2>&1 && break; sleep 45; done
           gradle :app:assembleRelease --no-daemon 2>&1 | tee capturas/compilar.txt || {
             grep -E "^e: |error:|What went wrong" -A2 capturas/compilar.txt | head -20 | while read -r l; do echo "::error::$l"; done; exit 1; }
           cp app/build/outputs/apk/release/app-release.apk capturas/app.apk

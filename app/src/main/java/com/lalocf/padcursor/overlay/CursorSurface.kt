@@ -1,6 +1,6 @@
 package com.lalocf.padcursor.overlay
 
-import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -11,6 +11,8 @@ import android.media.ImageReader
 import android.os.SystemClock
 import android.view.Choreographer
 import android.view.SurfaceControl
+import android.view.View
+import android.view.WindowManager
 import com.lalocf.padcursor.core.CursorStyle
 import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.ui.withAlpha
@@ -23,14 +25,21 @@ interface CursorView {
     fun place(x: Float, y: Float)
     fun jumped()
     fun restyle()
+    fun raise() {}
     fun close()
 }
 
 /**
  * El cursor como una imagen pequeña que la pantalla mueve de lugar. Se dibuja una sola vez; después cada
  * movimiento solo cambia su posición, así que el procesador gráfico casi no trabaja y el equipo no se calienta.
+ *
+ * Las capas cuelgan de una ventana transparente que solo existe mientras el cursor se ve. Si la app se cerrara de
+ * golpe, Android quita la ventana y con ella el cursor; así nunca queda uno pegado en la pantalla.
  */
-class CursorSurface(service: AccessibilityService, displayId: Int, private val calm: () -> Boolean) : CursorView, Choreographer.FrameCallback {
+class CursorSurface(ctx: Context, private val wm: WindowManager, private val params: WindowManager.LayoutParams, private val calm: () -> Boolean) : CursorView, Choreographer.FrameCallback {
+    private val host = object : View(ctx) {
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnPreDrawListener { hang(); true } }
+    }
     private val painter = CursorPainter()
     private val tx = SurfaceControl.Transaction()
     private val base = SurfaceControl.Builder().setName("PadCursor").build()
@@ -44,10 +53,10 @@ class CursorSurface(service: AccessibilityService, displayId: Int, private val c
 
     override var radius = 20f; set(v) { if (field != v) { field = v; restyle() } }
     override var pressed_ = false; set(v) { if (field != v) { field = v; if (v && Prefs.ripple && !calm()) { rippleAt = SystemClock.uptimeMillis(); rx = cx; ry = cy }; animate() } }
-    override var shown = false; set(v) { if (field != v) { field = v; animate() } }
+    override var shown = false; set(v) { if (field != v) { field = v; if (v) host.visibility = View.VISIBLE; animate() } }
 
     init {
-        service.attachAccessibilityOverlayToDisplay(displayId, base)
+        host.visibility = View.GONE; wm.addView(host, params)
         // Android crea estas capas escondidas: hay que mostrarlas una por una.
         (tail + ring + main + base).forEach { tx.setVisibility(it, true) }
         tx.setLayer(base, 1)
@@ -55,6 +64,10 @@ class CursorSurface(service: AccessibilityService, displayId: Int, private val c
         tx.setLayer(ring, TAIL + 1).setAlpha(ring, 0f).setLayer(main, TAIL + 2).setAlpha(main, 0f)
         restyle(); tx.apply()
     }
+    /** Cuelga las capas de la ventana en cuanto tiene superficie; repetirlo no hace daño. */
+    private fun hang() { host.rootSurfaceControl?.buildReparentTransaction(base)?.apply() }
+    /** Vuelve a quedar encima de todo, por ejemplo al abrir el teclado. */
+    override fun raise() { runCatching { wm.removeViewImmediate(host); wm.addView(host, params) } }
     private fun layer(n: String) = SurfaceControl.Builder().setName("PadCursor $n").setParent(base).build()
 
     private fun image(half: Int, draw: (Canvas, Float) -> Unit): Bitmap { val b = Bitmap.createBitmap(half * 2, half * 2, Bitmap.Config.ARGB_8888); draw(Canvas(b), half.toFloat()); return b }
@@ -109,12 +122,13 @@ class CursorSurface(service: AccessibilityService, displayId: Int, private val c
         }
         if (trail && spread) more = true
         tx.apply()
-        if (more) Choreographer.getInstance().postFrameCallback(this) else running = false
+        if (more) Choreographer.getInstance().postFrameCallback(this) else { running = false; if (fade == 0f && !shown) host.visibility = View.GONE }
     }
     private fun approach(v: Float, to: Float, step: Float) = if (v < to) minOf(to, v + step) else maxOf(to, v - step)
 
     override fun close() {
         running = false; Choreographer.getInstance().removeFrameCallback(this)
+        runCatching { wm.removeViewImmediate(host) }
         runCatching { tx.reparent(base, null).apply(); (tail + main + ring + base).forEach { it.release() } }
     }
     private companion object { const val TAIL = 6; const val GAP = 2 }
