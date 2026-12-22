@@ -23,7 +23,7 @@ class VirtualFinger(private val service: AccessibilityService) {
     private var curX = 0; private var curY = 0
     private var toX = 0; private var toY = 0
     private var display = 0
-    private var token = 0
+    private var token = 0; private var noted = 0
 
     /** Se llama si Android corta el toque (por ejemplo, porque alguien tocó la pantalla). */
     var onCancelled: (() -> Unit)? = null
@@ -117,10 +117,10 @@ class VirtualFinger(private val service: AccessibilityService) {
     }
 
     private fun send(g: GestureDescription, done: () -> Unit) {
-        val mine = ++token
+        val mine = ++token; val t0 = android.os.SystemClock.uptimeMillis()
         val ok = service.dispatchGesture(g, object : AccessibilityService.GestureResultCallback() {
             override fun onCompleted(d: GestureDescription?) { if (mine == token) done() }
-            override fun onCancelled(d: GestureDescription?) { if (mine == token) abort() }
+            override fun onCancelled(d: GestureDescription?) { if (mine == token) { if (noted++ < 12) com.lalocf.padcursor.core.Report.note("Toque cortado: a los ${android.os.SystemClock.uptimeMillis() - t0} ms, sigue ${g.getStroke(0).willContinue()}, pantalla $display"); abort() } }
         }, main)
         if (!ok) main.post { if (mine == token) abort() }
     }

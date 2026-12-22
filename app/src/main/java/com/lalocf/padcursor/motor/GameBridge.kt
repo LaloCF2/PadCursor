@@ -29,7 +29,7 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
     /** Regresa "" si empezó, o el motivo por el que no pudo. */
     fun start(): String {
         val node = find() ?: return "no se encontró el control"
-        val f = Os.open(node, OsConstants.O_RDWR, 0); fd = f
+        val f = Os.open(node, OsConstants.O_RDONLY, 0); fd = f   // Shizuku solo puede abrirlo para leer; con eso basta para tomarlo.
         // EVIOCGRAB: desde aquí Android deja de recibir el control real; al cerrar el archivo lo recupera.
         val grab = Os::class.java.getMethod("ioctlInt", FileDescriptor::class.java, Int::class.javaPrimitiveType)
         try { grab.invoke(null, f, 0x40044590) } catch (e: Exception) { runCatching { Os.close(f) }; fd = null; return "no se pudo tomar el control: ${e.cause ?: e}" }

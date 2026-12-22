@@ -288,7 +288,7 @@ def diff(a, b):
 
 def externa():
     """Pantalla aparte, como un monitor con DeX: ahí se desplaza con la banda de dedos y el empujón a la orilla."""
-    prefs(B('motor', False)); sh('settings', 'put', 'global', 'overlay_display_devices', '1280x720/160'); time.sleep(6)
+    prefs(B('motor', False)); sh('settings', 'put', 'global', 'overlay_display_devices', '1280x720/160'); time.sleep(12)
     ids = [int(x) for x in re.findall(r'mDisplayId=(\d+)', sh('dumpsys', 'display'))]; d = max(ids); say('pantallas', sorted(set(ids)))
     sh(*LISTA, '--display', str(d)); time.sleep(4); pad.stick('r', .3, 0, .2); shot('externa'); check('pasa solo a la pantalla externa', f'Pantalla {d} lista' in notes())
     k = notes().count('plan B')
@@ -304,7 +304,7 @@ def externa():
 
 def equipos():
     global pad
-    pad.off(); m = MOUSE(); start(0); shot('solo_raton'); n = notes(); g = [l for l in n.splitlines() if 'Equipos:' in l][-1]; say(g)
+    (pad.off if hasattr(pad, 'off') else lambda: (pad.p.terminate(), time.sleep(2.5)))(); m = MOUSE(); start(0); shot('solo_raton'); n = notes(); g = [l for l in n.splitlines() if 'Equipos:' in l][-1]; say(g)
     check('con solo el ratón, solo sale el ratón', 'Ratón' in g and 'Teclado' not in g and 'Control' not in g)
     m.ev(2, 0, 30, 2, 1, 200); m.ev(1, 272, 1); time.sleep(.4); shot('raton_clic'); m.ev(1, 272, 0)
     start(0, 0, 'gear'); shot('hoja_raton')
@@ -379,11 +379,12 @@ def pantallas():
     for t in range(6): start(t); shot(f'oscuro_{t}')
 
 try:
-    for f in (xbox, cursor, suave, externa, equipos, avanzado) if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, playstation, juego, luces, suave, externa, equipos, estilos, avanzado, puente, pantallas): part(f)
+    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, playstation, juego, luces, suave, externa, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout
     keep = [l for l in lc.splitlines() if 'PadCursor' in l or PKG in l or 'AndroidRuntime' in l or 'MotionEventInjector' in l or 'FATAL' in l]
+    if os.environ.get('CORTA'): open(f'{OUT}/logcat_todo.txt', 'w').write(lc[-6000000:])
     open(f'{OUT}/logcat.txt', 'w').write('\n'.join(keep[-2500:]))
     check('ningún cierre inesperado', f'Process: {PKG}' not in lc)
     say(sh('dumpsys', 'accessibility')[:3000])

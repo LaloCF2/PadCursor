@@ -80,12 +80,14 @@ class ScrollFinger(private val service: AccessibilityService) {
         val s = f.stroke!!.continueStroke(line(f, x, y), 0, T, more); f.x = x; f.y = y; f.stroke = s; g.addStroke(s)
     }
     private fun send(g: GestureDescription.Builder) {
-        val e = epoch; flying++
+        val e = epoch; flying++; val n = ++sent; val t0 = android.os.SystemClock.uptimeMillis()
         val ok = service.dispatchGesture(g.build(), object : AccessibilityService.GestureResultCallback() {
             override fun onCompleted(d: GestureDescription?) { if (e == epoch) { flying--; pump() } }
-            override fun onCancelled(d: GestureDescription?) { if (e == epoch) { reset(); onCancelled?.invoke() } }
+            override fun onCancelled(d: GestureDescription?) { if (e == epoch) { cuts("trazo $n a los ${android.os.SystemClock.uptimeMillis() - t0} ms, pantalla $display"); reset(); onCancelled?.invoke() } }
         }, main)
         if (!ok) main.post { if (e == epoch) { reset(); onCancelled?.invoke() } }
     }
+    private var sent = 0; private var noted = 0
+    private fun cuts(s: String) { if (noted++ < 12) com.lalocf.padcursor.core.Report.note("Banda cortada: $s") }
     private companion object { const val T = 16L }
 }
