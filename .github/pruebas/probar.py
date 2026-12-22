@@ -14,7 +14,8 @@ def shot(name, display=None):
 
 subprocess.run(['adb', 'root']); time.sleep(3); subprocess.run(['adb', 'wait-for-device'])
 say(subprocess.run(['adb', 'install', '-r', 'capturas/app.apk'], capture_output=True, text=True).stdout)
-sh('settings', 'put', 'system', 'screen_off_timeout', '1800000')
+sh('settings', 'put', 'system', 'screen_off_timeout', '1800000'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1')
+time.sleep(45); sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS'); sh('input', 'keyevent', 'HOME'); time.sleep(3)
 
 class PadSim:
     AX = dict(lx=0, ly=1, rx=2, ry=5, rt=9, lt=10, hx=16, hy=17)
@@ -38,9 +39,12 @@ class PadSim:
     def tap(s, b, t=.09): s.down(b); time.sleep(t); s.up(b); time.sleep(.45)
     def dpad(s, x, y): s.axis(hx=x, hy=y); time.sleep(.08); s.axis(hx=0, hy=0); time.sleep(.9)
 
-def start(tab=0): sh('am', 'start', '-n', f'{PKG}/.ui.MainActivity', '--ei', 'tab', str(tab), '--activity-clear-task', '--activity-new-task'); time.sleep(2.5)
+def start(tab=0):
+    r = subprocess.run(['adb', 'shell', f'am start -W -f 0x10008000 -n {PKG}/.ui.MainActivity --ei tab {tab}'], capture_output=True, text=True, timeout=90)
+    if 'Status: ok' not in r.stdout: say('am start:', r.stdout, r.stderr)
+    time.sleep(1.8)
 def alive(): 
-    pid = sh('pidof', PKG); bound = PKG in sh('dumpsys', 'accessibility').split('Enabled services')[0] if pid else False
+    pid = sh('pidof', PKG); bound = 'Service[label=PadCursor' in sh('dumpsys', 'accessibility')
     return pid, bound
 def ui():
     """Texto y posición de lo que se ve."""

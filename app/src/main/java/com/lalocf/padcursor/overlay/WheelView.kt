@@ -66,7 +66,7 @@ class WheelView(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val pal = pal
         val cx = width / 2f; val cy = height / 2f
-        val r2 = minOf(minOf(width, height) * 0.42f, 400f * unit); val r1 = r2 * 0.44f
+        val r2 = minOf(width, height) * (if (height > width) 0.43f else 0.37f); val r1 = r2 * 0.46f
         p.style = Paint.Style.FILL; p.color = withAlpha(0xFF081419.toInt(), 0.5f); c.drawCircle(cx, cy, r2 * 1.16f, p)
         var more = false
         for (i in 0 until 8) {
@@ -87,12 +87,12 @@ class WheelView(ctx: Context) : View(ctx) {
         p.color = withAlpha(pal.bg, 0.97f); c.drawCircle(cx, cy, r1 * 0.93f, p)
         val sel = current()
         tp.color = pal.ink; tp.typeface = Fonts.head
-        val lines = wrap(sel?.title?.substringBefore(" (") ?: pages[page].title, r1 * 1.5f, r1 * 0.21f)
+        val lines = wrap(sel?.title?.substringBefore(" (") ?: pages[page].title, r1 * 1.6f, r1 * 0.24f)
         var y = cy - (lines.size - 1) * r1 * 0.13f + if (sel == null) -r1 * 0.12f else -r1 * 0.02f
         lines.forEach { c.drawText(it, cx, y, tp); y += r1 * 0.26f }
-        tp.typeface = Fonts.medium; tp.textSize = r1 * 0.125f; tp.color = pal.soft
-        if (sel == null) c.drawText("Apunta con el joystick", cx, y + r1 * 0.02f, tp) 
-        else { drawGlyph(c, cx - r1 * 0.24f, y + r1 * 0.02f, r1 * 0.1f, PadButton.A, pal); tp.textSize = r1 * 0.14f; tp.color = pal.soft; tp.typeface = Fonts.medium; c.drawText("Elegir", cx + r1 * 0.1f, y + r1 * 0.07f, tp) }
+        tp.typeface = Fonts.medium; tp.textSize = r1 * 0.15f; tp.color = pal.soft
+        if (sel == null) c.drawText("Apunta y elige", cx, y + r1 * 0.02f, tp) 
+        else { drawGlyph(c, cx - r1 * 0.24f, y + r1 * 0.02f, r1 * 0.12f, PadButton.A, pal); tp.textSize = r1 * 0.17f; tp.color = pal.soft; tp.typeface = Fonts.medium; c.drawText("Elegir", cx + r1 * 0.1f, y + r1 * 0.07f, tp) }
         // Páginas
         val dy = cy + r1 * 0.68f
         for (i in pages.indices) { p.color = if (i == page) pal.accent else pal.line; c.drawCircle(cx + (i - 1) * r1 * 0.17f, dy, r1 * 0.045f, p) }
