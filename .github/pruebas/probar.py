@@ -125,7 +125,7 @@ try:
     # Arrastrar un deslizador: bajar A, mover con temblor, soltar
     start(1); pad.tap('R3'); 
     for _ in range(4): pad.dpad(0, 1)
-    shot('antes_de_arrastrar'); pad.down('A'); time.sleep(.2); pad.shake('r', (-.6, 0)); time.sleep(.5); pad.still(); pad.up('A'); time.sleep(1.6); shot('arrastrado')
+    pad.dpad(0, -1); shot('antes_de_arrastrar'); pad.down('A'); time.sleep(.2); pad.shake('r', (-.6, 0)); time.sleep(.5); pad.still(); pad.up('A'); time.sleep(1.6); shot('arrastrado')
 
     # Pausa con Menú + Ver
     pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6); shot('pausa'); start(); shot('inicio_pausado')

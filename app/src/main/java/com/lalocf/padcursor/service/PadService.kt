@@ -185,7 +185,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
                 finder.invalidate()
                 val pkg = e.packageName?.toString() ?: return
                 if (pkg == foreground || pkg == "com.android.systemui" || pkg == "android" || pkg == packageName && e.className != MainActivity::class.java.name) return
-                if (pkg != packageName && packageManager.getLaunchIntentForPackage(pkg) == null) return
+                if (pkg != packageName && pkg !in homes() && packageManager.getLaunchIntentForPackage(pkg) == null) return
                 foreground = pkg
                 if (resumedIn != pkg) resumedIn = null
                 val pause = shouldPause(pkg) && resumedIn != pkg
@@ -198,6 +198,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             AccessibilityEvent.TYPE_WINDOWS_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED -> finder.invalidate()
         }
     }
+    /** Pantallas de inicio (la del teléfono y la de DeX): no cuentan como apps normales, pero sí terminan una pausa. */
+    private fun homes() = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
     private fun appName(pkg: String) = runCatching { packageManager.getApplicationInfo(pkg, 0).loadLabel(packageManager).toString() }.getOrDefault(pkg)
     private fun shouldPause(pkg: String): Boolean {
         if (pkg in Prefs.pausedApps) return true
