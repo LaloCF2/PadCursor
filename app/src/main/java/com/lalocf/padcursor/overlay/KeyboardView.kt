@@ -25,7 +25,7 @@ class Key(val label: String, val fn: KeyFn = KeyFn.TEXT, val span: Float = 1f, v
     var hot = 0f
     val alts: String get() = ALTS[label.lowercase()].orEmpty()
     companion object {
-        private val ALTS = mapOf("a" to "áàäâãå", "e" to "éèëê", "i" to "íìïî", "o" to "óòöôõ", "u" to "úüùû", "n" to "ñ", "c" to "ç", "s" to "ß$",
+        private val ALTS = mapOf("a" to "áàäâãå", "e" to "éèëê", "i" to "íìïî", "o" to "óòöôõ", "u" to "úüùû", "n" to "ñ", "c" to "ç", 
             "?" to "¿", "!" to "¡", "." to "…:;", "," to ";", "-" to "–—_", "$" to "€£¥¢", "1" to "¹½¼", "2" to "²", "3" to "³", "0" to "°", "'" to "\"´`", "/" to "\\|")
     }
 }
@@ -97,7 +97,8 @@ class KeyboardView(ctx: Context) : View(ctx) {
             val wide = w > h
             val kw = (if (wide) minOf(w * 0.96f, h * 1.12f * scale) else w * (0.86f + 0.14f * scale.coerceAtMost(1f))).coerceAtMost(w.toFloat())
             val key = kw / 10.5f
-            val kh = (key * 0.80f * 5f + key * 1.18f).coerceAtMost(h * 0.62f)
+            // En vertical las teclas son más altas, para que se lean y se toquen bien.
+            val kh = (if (wide) key * 5.18f else key * 6.9f).coerceAtMost(h * (if (wide) 0.62f else 0.45f))
             return kw.toInt() to kh.toInt()
         }
     }
@@ -107,7 +108,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
         val w = width.toFloat(); val h = height.toFloat()
         gap = w * 0.0065f
         val side = w * 0.018f
-        headH = h * 0.205f
+        headH = h * (if (h > w * 0.55f) 0.17f else 0.205f)
         keyH = (h - headH - side * 0.7f - gap * (rows.size - 1)) / rows.size
         var y = headH
         for (r in rows) {
@@ -275,7 +276,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
             return
         }
         val label = when { k.fn == KeyFn.TEXT && shift && page == Page.LETTERS -> k.label.uppercase(); else -> k.label }
-        tp.textSize = keyH * (if (textual) 0.27f else 0.44f)
+        tp.textSize = minOf(keyH, r.width() * 1.25f).let { if (k.fn == KeyFn.SUGGESTION) headH * 0.3f else if (textual) minOf(keyH * 0.3f, r.height() * 0.3f) else it * 0.46f }
         val max = r.width() * 0.88f - if (icon != 0) keyH * 0.42f else 0f
         val m = tp.measureText(label); if (m > max) tp.textSize *= max / m
         var x = r.centerX()

@@ -108,7 +108,7 @@ class MainActivity : Activity() {
             v.first.imageTintList = ColorStateList.valueOf(if (on) pal.accentText else pal.soft); v.second.setTextColor(if (on) pal.ink else pal.soft)
         }
         // Al navegar sin tocar la pantalla, el foco acompaña a la sección abierta.
-        if (!root.isInTouchMode && !same) (navItems[t]?.first?.parent as? View)?.requestFocus()
+        if (!same) root.post { if (!root.isInTouchMode && tab == t) (navItems[t]?.first?.parent as? View)?.requestFocus() }
         val page: View = when (t) {
             Tab.HOME -> scroll(HomePage(this).build()); Tab.CURSOR -> scroll(CursorPage(this).build()); Tab.BUTTONS -> scroll(ButtonsPage(this).build())
             Tab.KEYBOARD -> scroll(KeyboardPage(this).build()); Tab.GAMES -> GamesPage(this).build()

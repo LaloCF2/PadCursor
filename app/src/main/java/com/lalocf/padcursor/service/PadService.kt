@@ -4,10 +4,12 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.graphics.PointF
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -69,8 +71,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     override fun onServiceConnected() {
         instance = this
         finder = ElementFinder(this); text = TextBridge(this); kb = KeyboardController(this, text)
-        finger = VirtualFinger(this).apply { onCancelled = { clicking = false; stage?.cursor?.pressed_ = false; scroller.cancelled() } }
-        scroller = Scroller(finger)
+        finger = VirtualFinger(this).apply { onCancelled = { touchCut() }; onLifted = { if (!waiting) touch = null } }
+        scroller = Scroller(finger, finder) { fragile }
         getSystemService(InputManager::class.java).registerInputDeviceListener(deviceListener, h)
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, h)
         Prefs.listen(prefsListener)
@@ -113,7 +115,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
 
     private fun releaseAll() {
         if (finger.busy) finger.up()
-        clicking = false; stage?.cursor?.pressed_ = false; slow = false; fast = false; scroller.stop(); vx = 0f; vy = 0f
+        clicking = false; touch = null; onKeys = false; stage?.cursor?.pressed_ = false; slow = false; fast = false; scroller.stop(); vx = 0f; vy = 0f
     }
 
     private val deviceListener = object : InputManager.InputDeviceListener {
@@ -236,6 +238,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
 
     override fun onMotionEvent(e: MotionEvent) {
         if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK) || !active) return
+        lastMotion = SystemClock.uptimeMillis()
         Pad.readMotion(e)
         trigger(PadButton.LT, Pad.lt); trigger(PadButton.RT, Pad.rt)
         Pad.notifyChange()
@@ -288,16 +291,86 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private var slow = false; private var fast = false
     private var clicking = false; private var lastClick = 0L
 
+    /**
+     * En Android 14 y 15, cada movimiento del joystick cancela los toques de la app en la pantalla principal
+     * (Android 16 lo corrigió y a las pantallas externas no les pasa). Si ocurre, se termina de otra forma:
+     * el clic se le pide directo al botón, el arrastre se graba y se repite al soltar, y las listas se
+     * desplazan pidiéndoselo a la app.
+     */
+    private var learnedFragile = false
+    private val fragile get() = stage?.display?.displayId == Display.DEFAULT_DISPLAY && (learnedFragile || Build.VERSION.SDK_INT < 36)
+    private var lastMotion = 0L
+
+    private class Touch(val display: Int, x: Float, y: Float) {
+        val start = SystemClock.uptimeMillis()
+        val points = arrayListOf(PointF(x, y))
+        var movedAt = 0L; var cutAt = 0L; var released = false
+        fun add(x: Float, y: Float) { val l = points.last(); if (hypot(x - l.x, y - l.y) > 3f) { if (movedAt == 0L) movedAt = SystemClock.uptimeMillis(); points.add(PointF(x, y)) } }
+        fun travel() = points.maxOf { hypot(it.x - points[0].x, it.y - points[0].y) }
+    }
+    private var touch: Touch? = null
+    private var onKeys = false
+
     fun clickDown() {
         val s = stage ?: return
         scroller.stop(); glide = null
-        clicking = true; s.cursor.pressed_ = true
-        finger.down(s.display.displayId, s.screenX, s.screenY); buzz()
+        clicking = true; s.cursor.pressed_ = true; buzz()
+        onKeys = s.keyboardTouch(MotionEvent.ACTION_DOWN)
+        if (onKeys) return
+        touch = Touch(s.display.displayId, s.screenX, s.screenY)
+        finger.down(s.display.displayId, s.screenX, s.screenY)
     }
     fun clickUp() {
         if (!clicking) return
-        clicking = false; stage?.cursor?.pressed_ = false; lastClick = SystemClock.uptimeMillis(); finder.invalidate()
-        finger.up()
+        clicking = false; stage?.cursor?.pressed_ = false
+        if (onKeys) { onKeys = false; stage?.keyboardTouch(MotionEvent.ACTION_UP); return }
+        lastClick = SystemClock.uptimeMillis(); finder.invalidate()
+        val t = touch
+        if (t != null && t.cutAt != 0L) finishCut(t) else { t?.released = true; finger.up() }
+    }
+    private fun dragged() {
+        val s = stage ?: return
+        if (onKeys) { s.keyboardTouch(MotionEvent.ACTION_MOVE); return }
+        val t = touch ?: return
+        t.add(s.screenX, s.screenY)
+        if (t.cutAt == 0L) finger.move(s.screenX, s.screenY)
+    }
+
+    /** Android canceló el toque. */
+    private fun touchCut() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastMotion < 90 && stage?.display?.displayId == Display.DEFAULT_DISPLAY && !learnedFragile) {
+            learnedFragile = true; Report.note("El joystick cancela los toques en esta pantalla: se usa el plan B")
+        }
+        scroller.cancelled()
+        val t = touch ?: return
+        t.cutAt = now
+        if (t.released) finishCut(t)
+    }
+
+    private fun finishCut(t: Touch) {
+        touch = null
+        val s = stage ?: return
+        val hold = ViewConfiguration.getLongPressTimeout()
+        if (t.travel() < s.slop) {
+            if (t.cutAt - t.start > hold) return   // El clic largo ya había entrado antes del corte
+            tapPlanB(t.display, t.points[0], SystemClock.uptimeMillis() - t.start > hold)
+        } else {
+            val wasHeld = (if (t.movedAt == 0L) 0L else t.movedAt - t.start) > hold
+            val ms = (t.points.size * 9L).coerceIn(260, 900)
+            whenQuiet { finger.replay(t.display, t.points, if (wasHeld) hold + 150L else 16L, ms) { whenQuiet { finger.replay(t.display, t.points, 16, 260) {} } } }
+        }
+    }
+    private fun tapPlanB(display: Int, p: PointF, long: Boolean, tries: Int = 4) {
+        finder.clickAt(display, p.x.toInt(), p.y.toInt(), long) { ok -> if (ok) lastClick = SystemClock.uptimeMillis() else retryTap(display, p, long, tries) }
+    }
+    private fun retryTap(display: Int, p: PointF, long: Boolean, tries: Int) {
+        if (tries > 0) whenQuiet { finger.play(display, VirtualFinger.tap(p.x, p.y, 0, if (long) ViewConfiguration.getLongPressTimeout() + 200L else 30L)) { retryTap(display, p, long, tries - 1) } }
+    }
+    /** Espera a que el joystick se quede quieto un instante (con límite). */
+    private fun whenQuiet(limit: Long = SystemClock.uptimeMillis() + 1200, f: () -> Unit) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastMotion > 60 || now > limit) f() else h.postDelayed({ whenQuiet(limit, f) }, 20)
     }
 
     fun run(a: PadAction, down: Boolean) {
@@ -310,8 +383,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         }
         val id = s.display.displayId
         when (a) {
-            PadAction.LONG_PRESS -> { flashPress(); finger.play(id, VirtualFinger.tap(s.screenX, s.screenY, 0, ViewConfiguration.getLongPressTimeout() + 200L)) }
-            PadAction.DOUBLE_CLICK -> { flashPress(); finger.play(id, VirtualFinger.tap(s.screenX, s.screenY, 0, 40), VirtualFinger.tap(s.screenX, s.screenY, 130, 40)) }
+            PadAction.LONG_PRESS -> { flashPress(); finger.play(id, VirtualFinger.tap(s.screenX, s.screenY, 0, ViewConfiguration.getLongPressTimeout() + 200L)) { tapPlanB(id, PointF(s.screenX, s.screenY), true) } }
+            PadAction.DOUBLE_CLICK -> { flashPress(); val x = s.screenX; val y = s.screenY; fun twice(n: Int) { finger.play(id, VirtualFinger.tap(x, y, 0, 40), VirtualFinger.tap(x, y, 130, 40)) { if (n > 0) whenQuiet { twice(n - 1) } } }; twice(3) }
             PadAction.CENTER -> glideTo(s.w / 2f, s.h / 2f)
             PadAction.ZOOM_IN -> pinch(0.05f, 0.20f)
             PadAction.ZOOM_OUT -> pinch(0.20f, 0.05f)
@@ -353,7 +426,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private fun pinch(from: Float, to: Float) {
         val s = stage ?: return; val m = minOf(s.w, s.h)
         val cx = s.screenX.coerceIn(m * 0.25f, s.w - m * 0.25f); val y = s.screenY
-        finger.play(s.display.displayId, VirtualFinger.line(cx - m * from, y, cx - m * to, y, 260), VirtualFinger.line(cx + m * from, y, cx + m * to, y, 260))
+        fun go(n: Int) { finger.play(s.display.displayId, VirtualFinger.line(cx - m * from, y, cx - m * to, y, 260), VirtualFinger.line(cx + m * from, y, cx + m * to, y, 260)) { if (n > 0) whenQuiet { go(n - 1) } } }
+        go(3)
     }
     fun toast(msg: String, icon: Int) { stage?.pill(msg, icon) }
     fun buzz() {
@@ -423,7 +497,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
                 if (hypot(g[0] - s.x, g[1] - s.y) < 1f) { s.moveTo(g[0], g[1]); glide = null }
                 moving = true
             }
-            if (clicking && moving) finger.move(s.screenX, s.screenY)
+            if (clicking && moving) dragged()
 
             if (kb.open) {
                 // El otro joystick y la cruceta recorren las teclas.
@@ -438,7 +512,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
                 when (Prefs.dpad) {
                     DpadMode.SCROLL -> if (Pad.hatX != 0 || Pad.hatY != 0) { scx = Pad.hatX * 0.55f; scy = Pad.hatY * 0.55f }
                     DpadMode.JUMP -> { dpad.update(Pad.hatX, if (Pad.hatX != 0) 0 else Pad.hatY, now) { x, y -> jump(x, y) }; if (dpad.active) moving = true }
-                    DpadMode.NUDGE -> { dpad.update(Pad.hatX, Pad.hatY, now) { x, y -> glide = null; s.moveTo(s.x + x * 6f * s.unit, s.y + y * 6f * s.unit); if (clicking) finger.move(s.screenX, s.screenY) }; if (dpad.active) moving = true }
+                    DpadMode.NUDGE -> { dpad.update(Pad.hatX, Pad.hatY, now) { x, y -> glide = null; s.moveTo(s.x + x * 6f * s.unit, s.y + y * 6f * s.unit); if (clicking) dragged() }; if (dpad.active) moving = true }
                 }
                 if (scroller.frame(s, scx, scy, dt, clicking)) moving = true
             }
@@ -462,12 +536,31 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
 }
 
 /** Desplaza listas y páginas arrastrando el dedo virtual desde donde está el cursor. */
-class Scroller(private val finger: VirtualFinger) {
+class Scroller(private val finger: VirtualFinger, private val finder: ElementFinder, private val fragile: () -> Boolean) {
     var active = false; private set
     private var px = 0f; private var py = 0f
     private var horizontal = false
     private var waitUntil = 0L
     private val safe = Rect()
+
+    private var nextPage = 0L; private var asking = false
+    /** Plan B: se le pide a la lista que avance; mientras más se incline el joystick, más seguido. */
+    private fun byPages(s: Stage, x: Float, y: Float, now: Long) {
+        if (asking || now < nextPage) return
+        val side = abs(x) > abs(y); val v = (if (side) x else y) * if (Prefs.invertScroll) -1f else 1f
+        val d = if (v > 0) 1 else -1; val force = abs(v).coerceIn(0f, 1f)
+        nextPage = now + ((760f - 480f * force) / Prefs.scrollSpeed).toLong(); asking = true
+        val sx = s.screenX; val sy = s.screenY
+        finder.scrollAt(s.display.displayId, sx.toInt(), sy.toInt(), if (side) d else 0, if (side) 0 else d) { ok ->
+            asking = false
+            if (!ok && !finger.busy) {
+                // Sin lista que responda (mapas, lienzos): un deslizamiento corto.
+                val len = minOf(s.w, s.h) * 0.3f * -d; val m = minOf(s.w, s.h) * 0.12f
+                val a = if (side) sx.coerceIn(m + maxOf(0f, -len), s.w - m - maxOf(0f, len)) else sx; val b = if (side) sy else sy.coerceIn(m + maxOf(0f, -len), s.h - m - maxOf(0f, len))
+                finger.play(s.display.displayId, VirtualFinger.line(a, b, if (side) a + len else a, if (side) b else b + len, 140))
+            }
+        }
+    }
 
     fun stop() { if (active) { active = false; finger.up() } }
     fun cancelled() { active = false; waitUntil = SystemClock.uptimeMillis() + 120 }
@@ -479,6 +572,7 @@ class Scroller(private val finger: VirtualFinger) {
         if (!want) { stop(); return false }
         val now = SystemClock.uptimeMillis()
         val dir = if (Prefs.invertScroll) 1f else -1f
+        if (fragile()) { if (active) stop(); byPages(s, x, y, now); return true }
         if (!active) {
             if (finger.busy || now < waitUntil) return true
             horizontal = abs(x) > abs(y)

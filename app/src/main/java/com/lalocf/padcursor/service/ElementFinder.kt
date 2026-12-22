@@ -7,12 +7,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.accessibility.AccessibilityWindowInfo
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
 /** Busca botones y campos en la pantalla para que la cruceta salte de uno a otro. */
 class ElementFinder(private val service: AccessibilityService) {
+    private val DIRECTIONS = listOf(AccessibilityAction.ACTION_SCROLL_DOWN, AccessibilityAction.ACTION_SCROLL_UP, AccessibilityAction.ACTION_SCROLL_LEFT, AccessibilityAction.ACTION_SCROLL_RIGHT)
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var cache: List<Rect> = emptyList()
@@ -28,8 +30,11 @@ class ElementFinder(private val service: AccessibilityService) {
         working = true
         worker.execute {
             val target = runCatching {
-                if (cacheDisplay != displayId || SystemClock.uptimeMillis() - cacheAt > 900) {
-                    cache = collect(displayId); cacheAt = SystemClock.uptimeMillis(); cacheDisplay = displayId
+                if (cache.isEmpty() || cacheDisplay != displayId || SystemClock.uptimeMillis() - cacheAt > 900) {
+                    cache = collect(displayId)
+                    // Si la app apenas está abriendo todavía no responde: se le da otra oportunidad.
+                    if (cache.isEmpty()) { Thread.sleep(220); cache = collect(displayId) }
+                    cacheAt = SystemClock.uptimeMillis(); cacheDisplay = displayId
                 }
                 nearest(cache, fromX, fromY, dx, dy)
             }.getOrNull()
@@ -47,11 +52,54 @@ class ElementFinder(private val service: AccessibilityService) {
         }
     }
 
+    // --- Plan B: usar los botones de la app sin tocar la pantalla (ver PadService.fragile) ---
+
+    fun clickAt(displayId: Int, x: Int, y: Int, long: Boolean, result: (Boolean) -> Unit) = act(result) {
+        val n = nodesAt(displayId, x, y).lastOrNull { if (long) it.isLongClickable else it.isClickable || it.isEditable || it.isCheckable } ?: return@act false
+        if (long) n.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+        else { if (n.isEditable) n.performAction(AccessibilityNodeInfo.ACTION_FOCUS); n.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+    }
+
+    fun scrollAt(displayId: Int, x: Int, y: Int, dx: Int, dy: Int, result: (Boolean) -> Unit) = act(result) {
+        val exact = when { dy > 0 -> AccessibilityAction.ACTION_SCROLL_DOWN; dy < 0 -> AccessibilityAction.ACTION_SCROLL_UP; dx > 0 -> AccessibilityAction.ACTION_SCROLL_RIGHT; else -> AccessibilityAction.ACTION_SCROLL_LEFT }
+        val simple = if (dx + dy > 0) AccessibilityAction.ACTION_SCROLL_FORWARD else AccessibilityAction.ACTION_SCROLL_BACKWARD
+        val list = nodesAt(displayId, x, y).filter { it.isScrollable }.reversed()
+        // Del más interno al más externo, hasta que alguno se mueva.
+        list.any { n -> exact in n.actionList && n.performAction(exact.id) } ||
+            list.any { n -> n.actionList.none { it in DIRECTIONS } && simple in n.actionList && n.performAction(simple.id) }
+    }
+
+    private fun act(result: (Boolean) -> Unit, f: () -> Boolean) = worker.execute {
+        val ok = runCatching(f).getOrDefault(false)
+        main.post { result(ok) }
+    }
+
+    /** Camino de elementos bajo un punto, de la ventana al más interno. */
+    private fun nodesAt(displayId: Int, x: Int, y: Int): List<AccessibilityNodeInfo> {
+        val windows = service.windowsOnAllDisplays.get(displayId) ?: return emptyList()
+        val r = Rect()
+        for (w in windows) {
+            if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
+            w.getBoundsInScreen(r); if (!r.contains(x, y)) continue
+            val out = ArrayList<AccessibilityNodeInfo>()
+            fun walk(n: AccessibilityNodeInfo): Boolean {
+                n.getBoundsInScreen(r)
+                if (!n.isVisibleToUser || !r.contains(x, y)) return false
+                out.add(n)
+                for (i in n.childCount - 1 downTo 0) { val c = n.getChild(i) ?: continue; if (walk(c)) return true }
+                return true
+            }
+            val root = w.root ?: continue
+            if (walk(root)) return out
+        }
+        return emptyList()
+    }
+
     private fun collect(displayId: Int): List<Rect> {
         val windows = service.windowsOnAllDisplays.get(displayId) ?: return emptyList()
         val out = ArrayList<Rect>()
         val above = ArrayList<Rect>()
-        val limit = SystemClock.uptimeMillis() + 350
+        val limit = SystemClock.uptimeMillis() + 600
         for (w in windows) {
             if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) continue
             val wb = Rect(); w.getBoundsInScreen(wb)

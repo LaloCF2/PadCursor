@@ -140,6 +140,16 @@ class Stage(service: PadService, val display: Display) {
         kbParams.y = (if (kbTop) bars.top else bars.bottom) + (12 * unit).toInt()
     }
     private fun layoutKeyboard() { kb?.let { measureKeyboard(); runCatching { wm.updateViewLayout(it, kbParams) } } }
+    /** Clic del cursor sobre nuestro propio teclado: se le pasa directo, sin tocar la pantalla. */
+    fun keyboardTouch(action: Int): Boolean {
+        val v = kb ?: return false
+        val at = IntArray(2); v.getLocationOnScreen(at)
+        val lx = screenX - at[0]; val ly = screenY - at[1]
+        if (action == android.view.MotionEvent.ACTION_DOWN && (lx < 0 || ly < 0 || lx > v.width || ly > v.height)) return false
+        val t = android.os.SystemClock.uptimeMillis()
+        val e = android.view.MotionEvent.obtain(t, t, action, lx, ly, 0); v.dispatchTouchEvent(e); e.recycle()
+        return true
+    }
     fun flipKeyboard() { if (kb != null) { kbTop = !kbTop; layoutKeyboard() } }
 
     /** Si el teclado taparía el campo donde se escribe, se pasa arriba. */

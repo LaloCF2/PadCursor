@@ -1,5 +1,5 @@
 """Maneja PadCursor en un emulador con un control de Xbox simulado (uinput) y toma capturas."""
-import json, re, subprocess, time, os
+import json, re, subprocess, time, os, random, threading
 OUT = 'capturas'; PKG = 'com.lalocf.padcursor'
 os.makedirs(OUT, exist_ok=True)
 log = open(f'{OUT}/pruebas.txt', 'w')
@@ -34,6 +34,14 @@ class PadSim:
         for k, x in v.items(): e += [3, s.AX[k], int(x * (1023 if k in ('lt', 'rt') else 1 if k in ('hx', 'hy') else 32767))]
         s.ev(*e)
     def stick(s, which, x, y, t): s.axis(**{which + 'x': x, which + 'y': y}); time.sleep(t); s.axis(**{which + 'x': 0, which + 'y': 0}); time.sleep(.25)
+    def shake(s, which='l', base=(0, 0), hz=90):
+        """Imita el temblor de un joystick real: muchos eventos por segundo aunque casi no se mueva."""
+        s.go = True
+        def run():
+            while s.go: s.axis(**{which + 'x': base[0] + random.uniform(-.04, .04), which + 'y': base[1] + random.uniform(-.04, .04)}); time.sleep(1 / hz)
+            s.axis(**{which + 'x': 0, which + 'y': 0})
+        s.t = threading.Thread(target=run); s.t.start()
+    def still(s): s.go = False; s.t.join(); time.sleep(.3)
     def down(s, b): s.ev(1, s.KEY[b], 1)
     def up(s, b): s.ev(1, s.KEY[b], 0)
     def tap(s, b, t=.09): s.down(b); time.sleep(t); s.up(b); time.sleep(.45)
@@ -86,7 +94,7 @@ try:
     start_y = None
     for _ in range(2): pad.dpad(0, -1)
     shot('buscando_campo'); pad.tap('A'); time.sleep(1.4); shot('teclado_abierto_solo')
-    # j-u-e: escribir con el joystick izquierdo, aceptar la sugerencia y poner un acento
+    # j-u: escribir con el joystick izquierdo, aceptar la sugerencia y poner un acento
     def go(dx, dy, times=1):
         for _ in range(times): pad.dpad(dx, dy)
     go(1, 0, 2); pad.tap('A'); go(0, -1); pad.tap('A'); time.sleep(.5); shot('escribiendo')
@@ -102,6 +110,22 @@ try:
     # En otra app: Ajustes del sistema
     sh('am', 'start', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3'); before = sh('dumpsys', 'window', 'displays')
     pad.stick('l', 0, .9, 1.5); shot('ajustes_desplazado'); time.sleep(1); pad.tap('A'); time.sleep(1.5); shot('ajustes_clic'); pad.tap('B'); time.sleep(1); shot('ajustes_atras')
+
+    # Con temblor de joystick real
+    act = lambda: ' '.join(l.strip()[:130] for l in sh('dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l)
+    def ajustes(): sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(2.5); pad.tap('R3'); time.sleep(.3)
+    good = 0
+    for _ in range(5):
+        ajustes(); a0 = act(); pad.dpad(0, 1); pad.shake('r'); time.sleep(.2); pad.tap('A'); time.sleep(1.6); pad.still(); good += act() != a0
+    check(f'clic con el joystick temblando ({good} de 5)', good == 5)
+    ajustes(); shot('temblor_antes'); pad.shake('l', (0, .75)); time.sleep(1.6); pad.still(); time.sleep(.5); shot('temblor_desplazado')
+    good = 0
+    for _ in range(5): ajustes(); a0 = act(); pad.dpad(0, 1); pad.tap('A'); time.sleep(1.6); good += act() != a0
+    check(f'clic con el joystick quieto ({good} de 5)', good == 5)
+    # Arrastrar un deslizador: bajar A, mover con temblor, soltar
+    start(1); pad.tap('R3'); 
+    for _ in range(4): pad.dpad(0, 1)
+    shot('antes_de_arrastrar'); pad.down('A'); time.sleep(.2); pad.shake('r', (-.6, 0)); time.sleep(.5); pad.still(); pad.up('A'); time.sleep(1.6); shot('arrastrado')
 
     # Pausa con Menú + Ver
     pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6); shot('pausa'); start(); shot('inicio_pausado')

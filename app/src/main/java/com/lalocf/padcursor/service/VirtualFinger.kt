@@ -3,6 +3,7 @@ package com.lalocf.padcursor.service
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.graphics.PointF
 import android.os.Handler
 import android.os.Looper
 
@@ -26,8 +27,13 @@ class VirtualFinger(private val service: AccessibilityService) {
 
     /** Se llama si Android corta el toque (por ejemplo, porque alguien tocó la pantalla). */
     var onCancelled: (() -> Unit)? = null
+    /** El toque que empezó con down() terminó bien. */
+    var onLifted: (() -> Unit)? = null
+    private var failed: (() -> Unit)? = null
 
     val busy get() = inFlight || stroke != null || wantDown
+    /** Hay otro toque esperando a que termine este. */
+    val waiting get() = queued != null
 
     fun down(displayId: Int, x: Float, y: Float) {
         if (busy) { up(); queued = { down(displayId, x, y) }; return }
@@ -49,12 +55,30 @@ class VirtualFinger(private val service: AccessibilityService) {
     }
 
     /** Gesto de una sola pieza (doble clic, clic largo, zoom). */
-    fun play(displayId: Int, vararg strokes: GestureDescription.StrokeDescription) {
-        if (busy) { up(); queued = { play(displayId, *strokes) }; return }
+    fun play(displayId: Int, vararg strokes: GestureDescription.StrokeDescription, onFail: () -> Unit = {}) {
+        if (busy) { up(); queued = { play(displayId, *strokes, onFail = onFail) }; return }
+        failed = onFail
         val b = GestureDescription.Builder().setDisplayId(displayId)
         strokes.forEach { b.addStroke(it) }
         inFlight = true
-        send(b.build()) { finish() }
+        send(b.build()) { failed = null; finish() }
+    }
+
+    /** Repite un arrastre completo: baja, espera si hacía falta clic largo, recorre los puntos y suelta. */
+    fun replay(displayId: Int, points: List<PointF>, holdMs: Long, moveMs: Long, onFail: () -> Unit) {
+        if (busy) { up(); queued = { replay(displayId, points, holdMs, moveMs, onFail) }; return }
+        failed = onFail; inFlight = true
+        val x = px(points[0].x).toFloat(); val y = px(points[0].y).toFloat()
+        val first = GestureDescription.StrokeDescription(Path().apply { moveTo(x, y) }, 0, holdMs.coerceAtLeast(16), true)
+        send(GestureDescription.Builder().setDisplayId(displayId).addStroke(first).build()) {
+            val path = Path().apply { moveTo(x, y); points.drop(1).forEach { lineTo(px(it.x).toFloat(), px(it.y).toFloat()) } }
+            val second = first.continueStroke(path, 0, moveMs, true)
+            send(GestureDescription.Builder().setDisplayId(displayId).addStroke(second).build()) {
+                val end = points.last()
+                val last = second.continueStroke(Path().apply { moveTo(px(end.x).toFloat(), px(end.y).toFloat()) }, 0, 90, false)
+                send(GestureDescription.Builder().setDisplayId(displayId).addStroke(last).build()) { failed = null; finish() }
+            }
+        }
     }
 
     fun reset() { token++; stroke = null; inFlight = false; wantDown = false; wantUp = false; queued = null }
@@ -82,7 +106,7 @@ class VirtualFinger(private val service: AccessibilityService) {
         stroke = next
         inFlight = true
         send(GestureDescription.Builder().setDisplayId(display).addStroke(next).build()) {
-            if (closing) { stroke = null; wantUp = false; finish() } else { inFlight = false; pump() }
+            if (closing) { stroke = null; wantUp = false; onLifted?.invoke(); finish() } else { inFlight = false; pump() }
         }
     }
 
@@ -101,7 +125,7 @@ class VirtualFinger(private val service: AccessibilityService) {
         if (!ok) main.post { if (mine == token) abort() }
     }
 
-    private fun abort() { reset(); onCancelled?.invoke() }
+    private fun abort() { val f = failed; failed = null; reset(); if (f != null) f() else onCancelled?.invoke() }
 
     companion object {
         fun tap(x: Float, y: Float, start: Long, duration: Long) =
