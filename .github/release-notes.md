@@ -13,6 +13,6 @@ Versión 0.3.0
 - Los colores de la luz ya llegan completos: blanco, azul y morado incluidos.
 - Desplazar con el joystick va continuo, sin cortes.
 - El giroscopio mueve el cursor más parejo.
-- La app trabaja cerca de diez veces menos al mover el cursor, y baja el ritmo si el teléfono se calienta.
+- La app usa entre 5 y 10 veces menos procesador al mover el cursor, y baja el ritmo si el teléfono se calienta.
 
 **Instalar:** descarga el APK y ábrelo. Necesita Android 14 o más nuevo. Se instala encima de la 0.2.0 y conserva tus ajustes.
