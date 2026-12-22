@@ -288,7 +288,9 @@ def diff(a, b, box=None):
 
 def externa():
     """Pantalla aparte, como un monitor con DeX: ahí se desplaza con la banda de dedos y el empujón a la orilla."""
-    prefs(B('motor', False)); sh('settings', 'put', 'global', 'overlay_display_devices', '1280x720/160'); time.sleep(12)
+    prefs(B('motor', False)); sh('settings', 'put', 'global', 'overlay_display_devices', '1280x720/160'); time.sleep(6)
+    # A las pantallas de prueba Android 14 solo las acepta si el servicio arranca después; a un monitor de verdad, no hace falta.
+    prefs(B('motor', False)); time.sleep(3)
     ids = [int(x) for x in re.findall(r'mDisplayId=(\d+)', sh('dumpsys', 'display'))]; d = max(ids); say('pantallas', sorted(set(ids)))
     sh(*LISTA, '--display', str(d)); time.sleep(4); pad.stick('r', .3, 0, .2); shot('externa'); check('pasa solo a la pantalla externa', f'Pantalla {d} lista' in notes())
     k = notes().count('plan B')

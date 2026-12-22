@@ -240,7 +240,7 @@ class PadExtras(private val s: PadService) {
     }
     private var told = 0L
     private fun steer() {
-        if (told < 8 && SystemClock.uptimeMillis() % 5 == 0L) { told++; Report.note("Volante a ${Math.toDegrees(angle.toDouble()).toInt()} grados") }
+        val n = SystemClock.uptimeMillis(); if (n - told > 700) { told = n; android.util.Log.i("PadCursor", "Volante a ${Math.toDegrees(angle.toDouble()).toInt()} grados, giro $gz, abajo hace ${n - downAt}") }
         val full = Math.toRadians(Prefs.wheelRange.toDouble()).toFloat()
         var t = (angle / full).coerceIn(-1f, 1f) * (if (Prefs.wheelFlip) -1 else 1)
         t = if (abs(t) < 0.04f) 0f else (abs(t) - 0.04f) / 0.96f * Math.signum(t)
