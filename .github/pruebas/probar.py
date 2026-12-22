@@ -91,11 +91,9 @@ class Ds4:
     def lights(s):
         """Últimos colores que Android le mandó al mando."""
         s.out.flush(); c = []
-        for l in open(f'{OUT}/ds4_salida.txt'):
-            m = re.search(r'"(?:reportData|data)"\s*:\s*\[([^\]]*)', l)
-            if m:
-                d = [int(x, 0) for x in m.group(1).split(',') if x.strip()]
-                if len(d) > 9 and d[0] == 5: c.append((tuple(d[6:9]), tuple(d[4:6])))
+        for m in re.finditer(r'"reportData"\s*:\s*\[([^\]]*)', open(f'{OUT}/ds4_salida.txt').read()):
+            d = [int(x) for x in m.group(1).split(',') if x.strip()]
+            if len(d) > 9 and d[0] == 5: c.append((tuple(d[6:9]), tuple(d[4:6])))
         return c
     def off(s): s.on = False; time.sleep(.1); s.p.stdin.close(); s.p.terminate(); subprocess.run(['adb', 'shell', 'pkill', '-f', 'Hid']); time.sleep(2.5)
 
@@ -150,14 +148,18 @@ def escribir():
     start(5); pad.tap('R3')
     sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
     sh('am', 'start', '-a', 'android.settings.SETTINGS', '-f', '0x10008000'); time.sleep(2.5); pad.tap('R3')
-    for _ in range(8): pad.dpad(0, -1)
-    pad.dpad(0, 1); shot('campo_senalado'); pad.tap('A'); time.sleep(2.2); shot('teclado_automatico')
+    for _ in range(3): pad.dpad(0, -1)
+    shot('campo_senalado'); pad.tap('A'); time.sleep(2.2); shot('teclado_automatico')
     def go(dx, dy, n=1):
         for _ in range(n): pad.dpad(dx, dy)
     go(1, 0, 2); pad.tap('A'); go(0, -1); pad.tap('A'); time.sleep(.6); shot('escribiendo')
     pad.down('A'); time.sleep(.7); shot('acentos'); pad.up('A'); pad.axis(lt=1); time.sleep(.2); pad.axis(lt=0); time.sleep(.5); shot('simbolos'); pad.tap('SELECT'); shot('editar'); pad.tap('SELECT')
     pad.down('R3'); time.sleep(.7); pad.up('R3'); time.sleep(.3); shot('acomodar'); pad.stick('l', 0, .8, .5); pad.axis(lt=1); time.sleep(1); pad.axis(lt=0); pad.tap('A'); shot('acomodado_transparente')
     pad.tap('B')
+    # Un campo en la parte baja de la pantalla: el teclado debe quedar sin taparlo
+    start(3); pad.tap('R3'); pad.stick('l', 0, .9, 5); time.sleep(.5); pad.tap('R3'); shot('campos_abajo')
+    for _ in range(2): pad.dpad(0, 1)
+    shot('campo_bajo'); pad.tap('A'); time.sleep(2); shot('teclado_no_tapa'); pad.tap('B')
 
 def temblor():
     def ajustes(): sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(2.5); pad.tap('R3'); time.sleep(.3)
@@ -188,6 +190,7 @@ def playstation():
     # Pad táctil: mover, presionar y dos dedos
     sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3'); shot('pad_antes')
     pad.swipe(400, 300, 1300, 600); pad.swipe(400, 300, 1000, 500); shot('pad_movio')
+    pad.swipe(900, 500, 620, 420); shot('pad_regresa')
     a0 = act(); pad.touch(0, 900, 500, True); time.sleep(.1); pad.tap('PAD'); pad.touch(0); time.sleep(1.8); shot('pad_clic'); check('presionar el pad hace clic', 'Clic con el pad' in notes() and act() != a0)
     pad.tap('B'); time.sleep(1); shot('dos_dedos_antes'); pad.swipe(500, 800, 500, 150, .7, two=True); time.sleep(.6); shot('dos_dedos_despues')
     start(2); pad.tap('Y'); time.sleep(.6); shot('ps4_teclado'); pad.tap('B'); pad.tap('START'); shot('ps4_rueda'); pad.tap('B')
@@ -195,18 +198,16 @@ def playstation():
 def juego():
     prefs('<set name="pausedApps"><string>com.android.settings</string></set>' + S('kbTheme', 'GLASS') + S('wheelStyle', 'BAR') + S('wheelPlace', 'BOTTOM') + S('gyro', 'ALWAYS') + S('dpad', 'APPS') + S('lightEffect', 'RAINBOW') + S('backdrop', 'GRAPE') + '<int name="color" value="-14771231" />')
     sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(2); shot('modo_juego'); time.sleep(1)
-    w = lambda: 'motionEventSources' in sh('dumpsys', 'accessibility')
     pad.down('SELECT'); time.sleep(.1); pad.tap('Y'); pad.up('SELECT'); time.sleep(.8); shot('teclado_en_juego_por_atajo'); pad.tap('B'); time.sleep(.6)
     n = notes(); check('el atajo abre el teclado en un juego', 'Teclado dentro del juego' in n); check('al cerrarlo, el control vuelve al juego', 'El control vuelve al juego' in n)
     k = n.count('Teclado dentro del juego'); pad.tap('A'); time.sleep(.3)
-    x = sh('uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml'); m = re.search(r'text="Search settings"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]', x)
-    if m: a = list(map(int, m.groups())); pad.tap('L3'); sh('input', 'tap', str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); time.sleep(3)
+    sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('L3'); sh('input', 'tap', '540', '669'); time.sleep(3)
     shot('teclado_solo_en_juego'); check('el teclado sale solo cuando el juego pide texto', notes().count('Teclado dentro del juego') > k); pad.tap('B'); time.sleep(1); shot('juego_sigue')
     start(3); time.sleep(1); shot('otro_tono_teclado'); start(4); shot('otro_tono_rueda')
     pad.gyro = (0, 2500, 0); time.sleep(.5); pad.gyro = (0, 0, 0); shot('giro_uno'); pad.gyro = (0, -2500, 0); time.sleep(.9); pad.gyro = (0, 0, 0); time.sleep(.3); shot('giro_dos')
     c = {x for x, _ in pad.lights()[-60:]}; say('arcoíris', len(c)); check('la luz cambia de colores sola', len(c) > 8)
     pad.tap('START'); time.sleep(.4); shot('rueda_barra'); pad.dpad(1, 0); shot('rueda_barra_mueve'); pad.tap('B')
-    a0 = act(); pad.dpad(1, 0); shot('cruceta_apps'); time.sleep(2.5); check('la cruceta pasa de app sin otro botón', act() != a0)
+    k = notes().count('Abrir '); pad.dpad(1, 0); shot('cruceta_apps'); time.sleep(2.5); check('la cruceta pasa de app sin otro botón', notes().count('Abrir ') > k)
 
 def pantallas():
     prefs(S('kbTheme', 'COLOR') + S('kbShape', 'ROUND') + S('wheelStyle', 'RING') + S('wheelPlace', 'CENTER') + S('style', 'HALO'))
@@ -226,6 +227,6 @@ finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout
     keep = [l for l in lc.splitlines() if 'PadCursor' in l or PKG in l or 'AndroidRuntime' in l or 'MotionEventInjector' in l or 'FATAL' in l]
     open(f'{OUT}/logcat.txt', 'w').write('\n'.join(keep[-2500:]))
-    check('ningún cierre inesperado', not any('FATAL' in l for l in lc.splitlines() if 'AndroidRuntime' in l and PKG in lc))
+    check('ningún cierre inesperado', f'Process: {PKG}' not in lc)
     say(sh('dumpsys', 'accessibility')[:3000])
     say('RESUMEN'); [say(' ', 'BIEN ' if b else 'FALLA', a) for a, b in ok]

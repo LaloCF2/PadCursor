@@ -427,6 +427,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             kb.open -> kb.press(b)
             else -> begin(b, Prefs.action(b))
         }
+        wake()
     }
     private fun release(b: PadButton) {
         started.remove(b)?.let { if (it.action.held) run(it, false) }
@@ -653,7 +654,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     /** Hubo actividad en el control: muestra el cursor, evita que se apague la pantalla y arranca la animación. */
     private fun wake() {
         val s = stage ?: return
-        s.cursor.shown = true
+        s.cursor.shown = !s.wheel.open && !s.switcher.open   // El cursor taparía el centro de la rueda
         s.keepOn(true)
         h.removeCallbacks(letSleep); h.postDelayed(letSleep, 45_000)
         h.removeCallbacks(hideCursor); if (Prefs.hideSeconds > 0) h.postDelayed(hideCursor, Prefs.hideSeconds * 1000L)
