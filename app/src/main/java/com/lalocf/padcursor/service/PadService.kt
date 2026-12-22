@@ -614,8 +614,9 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (systemPointer || s == null) Motor.mouse(0, 0, 0) else Motor.pointer(if (cancel) MotorServer.CANCEL else MotorServer.UP, s.display.displayId, s.screenX, s.screenY, 1, proTouch)
     }
     /** Avisa a las apps por dónde anda el cursor: así salen la barra de tareas, los botones de la ventana y las ayudas. */
-    private fun hover(s: Stage) {
-        if (!pro || systemPointer || (s.screenX == hoverX && s.screenY == hoverY)) return
+    private fun hover(s: Stage, pushing: Boolean) {
+        // Al empujar contra la orilla se sigue avisando aunque ya no avance, como un mouse de verdad: con eso Android levanta las barras.
+        if (!pro || systemPointer || (!pushing && s.screenX == hoverX && s.screenY == hoverY)) return
         hoverX = s.screenX; hoverY = s.screenY
         if (proDown != 0) Motor.pointer(MotorServer.MOVE, s.display.displayId, hoverX, hoverY, proDown, proTouch) else if (!onKeys) Motor.pointer(MotorServer.HOVER, s.display.displayId, hoverX, hoverY)
     }
@@ -842,7 +843,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
                 moving = true
             }
             if (clicking && moving) dragged()
-            hover(s)
+            hover(s, mx != 0f || my != 0f)
 
             // Con el teclado abierto, el otro joystick y la cruceta recorren las teclas.
             if (kb.open) steps(false) { a, b -> kb.step(a, b) }

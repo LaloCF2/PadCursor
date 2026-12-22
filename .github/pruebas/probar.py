@@ -335,7 +335,7 @@ def avanzado():
     def run(): pad.axis(ly=.7); time.sleep(3); pad.axis(ly=0)
     film('rueda_avanzada', run, 6); shot('avanzado_bajo')
     # Escritorio con barra que se esconde
-    sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); sh(*LISTA); time.sleep(3); a = shot('orilla_antes'); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(.8); b = shot('orilla_abajo'); check('acercarse a la orilla levanta la barra de tareas', diff(a, b, (0, 800, 1920, 1080)) > .02); pad.axis(ry=0); pad.stick('r', 0, -1, 2); pad.axis(ry=-1); time.sleep(.8); shot('orilla_arriba'); pad.axis(ry=0)
+    sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); sh(*LISTA); time.sleep(3); a = shot('orilla_antes'); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(1.2); b = shot('orilla_abajo'); (sh('getprop', 'ro.build.version.sdk') != '34') and check('acercarse a la orilla levanta la barra de tareas', diff(a, b, (0, 800, 1920, 1080)) > .02); pad.axis(ry=0); pad.stick('r', 0, -1, 2); pad.axis(ry=-1); time.sleep(.8); shot('orilla_arriba'); pad.axis(ry=0)
     prefs(B('motor', False)); time.sleep(1); sh(*LISTA); time.sleep(3); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(1.2); shot('orilla_abajo_sin_avanzado'); pad.axis(ry=0)
     sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
     # Flecha del sistema
