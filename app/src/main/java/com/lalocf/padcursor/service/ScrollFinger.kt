@@ -31,7 +31,7 @@ class ScrollFinger(private val service: AccessibilityService) {
         if (active) return
         display = displayId; area.set(zone); this.ox = ox; this.oy = oy; this.slop = slop
         a = Finger(x.toInt().coerceIn(zone.left.toInt(), zone.right.toInt()), y.toInt().coerceIn(zone.top.toInt(), zone.bottom.toInt())); b = null
-        vx = 0f; vy = 0f; tx = 0f; ty = 0f; ending = false; first = true
+        vx = 0f; vy = 0f; tx = 0f; ty = 0f; ending = false; first = true; resting = false; main.removeCallbacks(rested)
         pump()
     }
     private var first = true
@@ -40,9 +40,11 @@ class ScrollFinger(private val service: AccessibilityService) {
     fun speed(x: Float, y: Float) { tx = x; ty = y; if (!ending) pump() }
     /** Suelta. Con inercia, la lista sigue sola como al aventarla. */
     fun stop(inertia: Boolean) { if (a == null || ending) return; ending = true; glideOut = inertia && hypot(vx, vy) > 500f; tx = 0f; ty = 0f; pump() }
-    fun reset() { epoch++; a = null; b = null; flying = 0; ending = false }
+    fun reset() { epoch++; a = null; b = null; flying = 0; ending = false; resting = false; main.removeCallbacks(rested) }
 
-    private fun pump() { while (flying < 2 && a != null) step() }
+    private var resting = false
+    private val rested = Runnable { resting = false; pump() }
+    private fun pump() { while (flying < 2 && a != null && !resting) step() }
 
     private fun step() {
         val f = a ?: return
@@ -54,20 +56,23 @@ class ScrollFinger(private val service: AccessibilityService) {
         if (!(ending && glideOut)) { vx += (tx - vx) * k; vy += (ty - vy) * k }
         val dt = T / 1000f
         var dx = vx * dt; var dy = vy * dt
-        if (first) { first = false; if (abs(tx) > abs(ty)) dx += Math.signum(tx) * slop else dy += Math.signum(ty) * slop }
+        if (first && (tx != 0f || ty != 0f)) { first = false; if (abs(tx) > abs(ty)) dx += Math.signum(tx) * slop else dy += Math.signum(ty) * slop }
         val done = ending && (glideOut || hypot(vx, vy) < 40f)
         val second = b
+        // Android rechaza un trazo que no mueve nada: si todavía no se junta un pixel, el dedo solo espera.
+        if (!done && second == null && (f.fx + dx).toInt() == 0 && (f.fy + dy).toInt() == 0) { f.fx += dx; f.fy += dy; resting = true; main.postDelayed(rested, T); return }
         if (second != null) {   // Ya van dos: el primero se despide sin moverse aparte
             advance(g, f, dx, dy, false); advance(g, second, dx, dy, !done); a = if (done) null else second; b = null
         } else {
             advance(g, f, dx, dy, !done)
             if (done) a = null
             else if (f.x + dx * 3 < area.left || f.x + dx * 3 > area.right || f.y + dy * 3 < area.top || f.y + dy * 3 > area.bottom) {
-                // El relevo entra por el lado contrario, corrido un poco para que no se confundan.
+                // El relevo entra por el lado contrario, corrido un poco para que no se confundan. Baja un milisegundo
+                // después: Android no admite un dedo nuevo en el mismo instante en que continúa otro.
                 val side = abs(dx) > abs(dy)
                 val nx = if (side) (if (dx < 0) area.right - 1 else area.left + 1) else (f.x + 90f).let { if (it > area.right) f.x - 90f else it }
                 val ny = if (side) (f.y + 90f).let { if (it > area.bottom) f.y - 90f else it } else (if (dy < 0) area.bottom - 1 else area.top + 1)
-                val n = Finger(nx.toInt(), ny.toInt()); val s = StrokeDescription(line(n, n.x + dx.toInt(), n.y + dy.toInt()), 0, T, true); n.x += dx.toInt(); n.y += dy.toInt(); n.stroke = s; g.addStroke(s); b = n
+                val n = Finger(nx.toInt(), ny.toInt()); val s = StrokeDescription(line(n, n.x + dx.toInt(), n.y + dy.toInt()), 1, T - 1, true); n.x += dx.toInt(); n.y += dy.toInt(); n.stroke = s; g.addStroke(s); b = n
             }
         }
         send(g)

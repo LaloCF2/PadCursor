@@ -69,7 +69,7 @@ class Ds4:
         s.p = subprocess.Popen(['adb', 'shell', 'hid', '-'], stdin=subprocess.PIPE, stdout=s.out, stderr=subprocess.STDOUT, text=True)
         s.p.stdin.write(reg + '\n'); s.p.stdin.flush()
         s.r = [0] * 64; s.r[0] = 1; s.r[1:5] = [128] * 4; s.r[5] = 8; s.r[30] = battery; s.r[33] = 1; s.r[35] = 0x80; s.r[39] = 0x80
-        s.n = 0; s.finger = 0; s.gyro = (0, 0, 0); time.sleep(2)
+        s.n = 0; s.finger = 0; s.gyro = (0, 0, 0); s.acc = (0, 8192, 0); time.sleep(2)
         s.on = True; s.t = threading.Thread(target=s.loop, daemon=True); s.t.start(); time.sleep(3)
     def loop(s):
         while s.on: s.send(); time.sleep(.012)
@@ -77,7 +77,7 @@ class Ds4:
         with s.lock:
             s.n += 1; r = list(s.r); r[7] = (r[7] & 3) | ((s.n & 63) << 2); ts = (s.n * 2250) & 0xffff; r[10] = ts & 255; r[11] = ts >> 8; r[34] = s.n & 255
             for i, g in enumerate(s.gyro): g &= 0xffff; r[13 + i * 2] = g & 255; r[14 + i * 2] = g >> 8
-            r[21] = 0; r[22] = 0x20
+            for i, g in enumerate(s.acc): g &= 0xffff; r[19 + i * 2] = g & 255; r[20 + i * 2] = g >> 8
             try: s.p.stdin.write(json.dumps(dict(id=1, command='report', report=r)) + '\n'); s.p.stdin.flush()
             except Exception: s.on = False
     def axis(s, **v):
@@ -281,10 +281,10 @@ def suave():
         say(w, 'procesador en 10 s quieto', {k: round(b[k] - a.get(k, 0), 2) for k in b}); say(w, 'procesador en 10 s moviendo', {k: round(c[k] - b.get(k, 0), 2) for k in c})
     sh(*LISTA); time.sleep(3); measure('nueva')
 
-def diff(a, b):
+def diff(a, b, box=None):
     """Qué parte de la pantalla cambió entre dos capturas."""
     from PIL import Image, ImageChops
-    d = ImageChops.difference(Image.open(a).convert('L').resize((270, 600)), Image.open(b).convert('L').resize((270, 600))); return sum(d.histogram()[25:]) / (270 * 600)
+    d = ImageChops.difference(*[(Image.open(f).convert('L').crop(box) if box else Image.open(f).convert('L')).resize((270, 600)) for f in (a, b)]); return sum(d.histogram()[25:]) / (270 * 600)
 
 def externa():
     """Pantalla aparte, como un monitor con DeX: ahí se desplaza con la banda de dedos y el empujón a la orilla."""
@@ -295,11 +295,11 @@ def externa():
     for name, v in (('externa_lenta', .55), ('externa_rapida', 1)):
         sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot(name + '_antes')
         def run(): pad.axis(ly=v); time.sleep(3); pad.axis(ly=0)
-        film(name, run, 6); b = shot(name); check(f'{name}: se desplaza', diff(a, b) > .01)
+        film(name, run, 6); b = shot(name); check(f'{name}: se desplaza', diff(a, b, (0, 40, 600, 350)) > .03)
     check('en la externa no se cortan los toques', notes().count('plan B') == k)
-    sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot('externa_clic_antes'); pad.tap('A'); time.sleep(2); b = shot('externa_clic'); check('clic en la externa', diff(a, b) > .01)
+    sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot('externa_clic_antes'); pad.tap('A'); time.sleep(2); b = shot('externa_clic'); check('clic en la externa', diff(a, b, (0, 40, 600, 350)) > .03)
     pad.stick('r', 0, 1, 1); pad.axis(ry=1); time.sleep(1); shot('externa_orilla'); pad.axis(ry=0)
-    prefs(S('clickAs', 'MOUSE')); time.sleep(4); sh(*LISTA, '--display', str(d)); time.sleep(3); pad.stick('r', .3, 0, .2); film('externa_avanzada', lambda: (pad.axis(ly=.8), time.sleep(3), pad.axis(ly=0)), 6); a = shot('externa_avanzada'); pad.tap('A'); time.sleep(2); b = shot('externa_avanzada_clic'); check('clic avanzado en la externa', diff(a, b) > .01)
+    prefs(S('clickAs', 'MOUSE')); time.sleep(4); sh(*LISTA, '--display', str(d)); time.sleep(3); pad.stick('r', .3, 0, .2); film('externa_avanzada', lambda: (pad.axis(ly=.8), time.sleep(3), pad.axis(ly=0)), 6); a = shot('externa_avanzada'); pad.tap('A'); time.sleep(2); b = shot('externa_avanzada_clic'); check('clic avanzado en la externa', diff(a, b, (0, 40, 600, 350)) > .03)
     sh('settings', 'delete', 'global', 'overlay_display_devices'); time.sleep(4)
 
 def equipos():
@@ -333,7 +333,7 @@ def avanzado():
     def run(): pad.axis(ly=.7); time.sleep(3); pad.axis(ly=0)
     film('rueda_avanzada', run, 6); shot('avanzado_bajo')
     # Escritorio con barra que se esconde
-    sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); sh(*LISTA); time.sleep(3); a = shot('orilla_antes'); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(.8); b = shot('orilla_abajo'); check('acercarse a la orilla levanta la barra de tareas', diff(a, b) > .005); pad.axis(ry=0); pad.stick('r', 0, -1, 2); pad.axis(ry=-1); time.sleep(.8); shot('orilla_arriba'); pad.axis(ry=0)
+    sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); sh(*LISTA); time.sleep(3); a = shot('orilla_antes'); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(.8); b = shot('orilla_abajo'); check('acercarse a la orilla levanta la barra de tareas', diff(a, b, (0, 800, 1920, 1080)) > .02); pad.axis(ry=0); pad.stick('r', 0, -1, 2); pad.axis(ry=-1); time.sleep(.8); shot('orilla_arriba'); pad.axis(ry=0)
     prefs(B('motor', False)); time.sleep(1); sh(*LISTA); time.sleep(3); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(1.2); shot('orilla_abajo_sin_avanzado'); pad.axis(ry=0)
     sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
     # Flecha del sistema
@@ -353,13 +353,13 @@ def puente():
         say('nodo', node); g = subprocess.Popen(['adb', 'shell', 'timeout', '6', 'getevent', '-l', node], stdout=subprocess.PIPE, text=True); time.sleep(1)
         pad.axis(ly=-1); time.sleep(.3); pad.axis(ly=0); pad.tap('A'); pad.gyro = (0, 0, 4000) if mode == 'WHEEL' else (0, 4000, 0)
         for i in range(60):
-            if mode == 'WHEEL': f = i / 60; import math; a = f * .8; pad.r[19:25] = [x for v in (8192 * math.sin(a), 8192 * math.cos(a), 0) for x in (int(v) & 255, (int(v) >> 8) & 255)]
+            if mode == 'WHEEL': f = i / 60; import math; a = f * .8; pad.acc = (int(8192 * math.sin(a)), int(8192 * math.cos(a)), 0)
             time.sleep(.02)
-        pad.gyro = (0, 0, 0); out = g.communicate(timeout=20)[0]; open(f'{OUT}/puente_{mode}.txt', 'w').write(out)
+        pad.gyro = (0, 0, 0); pad.acc = (0, 8192, 0); out = g.communicate(timeout=20)[0]; open(f'{OUT}/puente_{mode}.txt', 'w').write(out)
         def rng(code): v = [int(l.split()[-1], 16) for l in out.splitlines() if code in l.split()]; return (min(v), max(v)) if v else None
         say(mode, {c: rng(c) for c in ('ABS_X', 'ABS_Y', 'ABS_Z', 'ABS_RZ')}, [l for l in out.splitlines() if 'BTN' in l][:4]); r = rng('ABS_X' if mode == 'WHEEL' else 'ABS_Z')
         check(f'{mode}: el giro mueve el joystick del juego', r and r[1] - r[0] > 8000); check(f'{mode}: los botones siguen llegando', 'BTN' in out); shot('puente_' + mode)
-    sh('settings', 'put', 'system', 'vibrate_input_devices', '1'); time.sleep(1); k = len(pad.lights()); say(sh('cmd', 'vibrator_manager', 'synced', '-f', 'oneshot', '600')); time.sleep(1.5)
+    sh('settings', 'put', 'system', 'vibrate_input_devices', '1'); time.sleep(1); k = len(pad.lights()); say(sh('cmd', 'vibrator_manager', 'synced', '-f', 'oneshot', '600')); time.sleep(1.5); say(sh('dumpsys', 'vibrator_manager')[-1800:]); say(open(f'{OUT}/ds4_salida.txt').read()[-700:]); say([l for l in notes().splitlines() if 'ibra' in l][-4:])
     say('vibración del juego', [m for _, m in pad.lights()[k:]]); check('la vibración del teléfono llega al control', any(max(m) > 0 for _, m in pad.lights()[k:])); sh('settings', 'put', 'system', 'vibrate_input_devices', '0')
     pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(1.5); check('al salir del juego se quita el control virtual', 'PadCursor Gamepad' not in sh('dumpsys', 'input')); pad.tap('B')
     prefs(''); time.sleep(3)
