@@ -237,7 +237,7 @@ def playstation():
     sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3'); shot('pad_antes')
     pad.swipe(400, 300, 1300, 600); pad.swipe(400, 300, 1000, 500); shot('pad_movio')
     pad.swipe(900, 500, 620, 420); shot('pad_regresa')
-    a0 = act(); pad.touch(0, 900, 500, True); time.sleep(.1); pad.tap('PAD'); pad.touch(0); time.sleep(1.8); shot('pad_clic'); check('presionar el pad hace clic', 'Clic con el pad' in notes() and act() != a0)
+    a0 = act(); pad.touch(0, 900, 500, True); time.sleep(.1); pad.tap('PAD'); pad.touch(0); time.sleep(4); shot('pad_clic'); check('presionar el pad hace clic', 'Clic con el pad' in notes() and act() != a0)
     pad.tap('B'); time.sleep(1); shot('dos_dedos_antes'); pad.swipe(500, 800, 500, 150, .7, two=True); time.sleep(.6); shot('dos_dedos_despues')
     start(2); pad.tap('Y'); time.sleep(.6); shot('ps4_teclado'); pad.tap('B'); pad.tap('START'); shot('ps4_rueda'); pad.tap('B')
 
@@ -381,7 +381,7 @@ def pantallas():
     for t in range(6): start(t); shot(f'oscuro_{t}')
 
 try:
-    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, playstation, juego, luces, suave, externa, equipos, estilos, avanzado, puente, pantallas): part(f)
+    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout

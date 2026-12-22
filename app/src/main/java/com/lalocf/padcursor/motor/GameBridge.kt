@@ -20,7 +20,7 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
     @Volatile private var open = false
     private var thread: Thread? = null
 
-    private class Axis(val min: Int, val max: Int)
+    private class Axis(val min: Int, val max: Int, val now: Int)
     private val axes = HashMap<Int, Axis>()
     private val value = HashMap<Int, Int>()
     private var buttons = 0
@@ -57,12 +57,13 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
             val body = if (t.contains("):")) t.substringAfter("):").trim() else t
             if (section == 1 && body.split(Regex("\\s+")).any { it.trimEnd('*') == "0130" }) hasA = true
             if (section == 2) Regex("^([0-9a-f]{4})\\s*: value (-?\\d+), min (-?\\d+), max (-?\\d+)").find(body)?.let { m ->
-                val (c, v, a, b) = m.destructured; abs[c.toInt(16)] = Axis(a.toInt(), b.toInt()); value[c.toInt(16)] = v.toInt()
+                val (c, v, a, b) = m.destructured; abs[c.toInt(16)] = Axis(a.toInt(), b.toInt(), v.toInt())
             }
         }
         flush()
         val f = found.firstOrNull() ?: return null
-        axes.putAll(f.second); return f.first
+        // Un mando son varios aparatos (botones, pad, sensores): solo cuentan las posiciones del de los botones.
+        axes.putAll(f.second); f.second.forEach { (c, a) -> value[c] = a.now }; return f.first
     }
 
     private fun loop(f: FileDescriptor) {

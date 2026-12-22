@@ -253,7 +253,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (!next.attach()) return false
         closeKeyboard(); if (finger.busy) finger.up(); scroller.stop()
         val first = stage == null
-        stage?.detach(); stage = next; finder.invalidate()
+        stage?.detach(); stage = next; finder.invalidate(); scroller.newDisplay()
         if (Pad.connected && active) { wake(); if (!first) toast("${next.kind.title}: ${next.w} x ${next.h}", R.drawable.ic_screens) }
         changed()
         return true
@@ -929,7 +929,10 @@ class Scroller(private val sv: PadService, private val finger: VirtualFinger, pr
     }
 
     fun stop() { belt.stop(Prefs.glideScroll); sx = 0f; sy = 0f; since = 0L }
-    fun cancelled() { belt.reset(); waitUntil = SystemClock.uptimeMillis() + 90 }
+    /** Veces seguidas que Android rechazó el dedo casi sin moverlo: entonces en esta pantalla conviene pedirle a la lista que avance. */
+    private var refused = 0; private var movedAt = 0
+    fun newDisplay() { refused = 0 }
+    fun cancelled() { refused = if (belt.moved - movedAt < 3) refused + 1 else 0; movedAt = belt.moved; belt.reset(); waitUntil = SystemClock.uptimeMillis() + 90 }
 
     /** Regresa true mientras el joystick esté pidiendo desplazar. */
     fun frame(s: Stage, x: Float, y: Float, dt: Float, blocked: Boolean): Boolean {
@@ -942,7 +945,7 @@ class Scroller(private val sv: PadService, private val finger: VirtualFinger, pr
         val boost = 1f + ((now - since - 700) / 1400f).coerceIn(0f, 1f) * (hypot(x, y) - 0.75f).coerceIn(0f, 0.25f) * 4.8f
         val full = minOf(s.w, s.h) * 1.6f * Prefs.scrollSpeed * boost
         if (sv.pro) { wheel(s, x * full * dir, y * full * dir, dt); return true }
-        if (fragile()) { if (belt.active) belt.stop(false); byPages(s, x, y, now); return true }
+        if (fragile() || refused > 4) { if (belt.active) belt.stop(false); byPages(s, x, y, now); return true }
         val nowSide = abs(x) > abs(y)
         if (!belt.active) {
             if (finger.busy || now < waitUntil) return true

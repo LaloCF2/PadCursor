@@ -24,6 +24,8 @@ class ScrollFinger(private val service: AccessibilityService) {
     private var ending = false; private var glideOut = false
     private var display = 0; private val area = RectF(); private var ox = 0f; private var oy = 0f; private var slop = 0f
     var onCancelled: (() -> Unit)? = null
+    /** Trazos que Android sí ejecutó. */
+    var moved = 0; private set
     val active get() = a != null || flying > 0
 
     /** Empieza en (x, y), en coordenadas de la zona; ox y oy la llevan a coordenadas de pantalla. */
@@ -87,7 +89,7 @@ class ScrollFinger(private val service: AccessibilityService) {
     private fun send(g: GestureDescription.Builder) {
         val e = epoch; flying++; val n = ++sent; val t0 = android.os.SystemClock.uptimeMillis()
         val ok = service.dispatchGesture(g.build(), object : AccessibilityService.GestureResultCallback() {
-            override fun onCompleted(d: GestureDescription?) { if (e == epoch) { flying--; pump() } }
+            override fun onCompleted(d: GestureDescription?) { if (e == epoch) { flying--; moved++; pump() } }
             override fun onCancelled(d: GestureDescription?) { if (e == epoch) { cuts("trazo $n a los ${android.os.SystemClock.uptimeMillis() - t0} ms, pantalla $display"); reset(); onCancelled?.invoke() } }
         }, main)
         if (!ok) main.post { if (e == epoch) { reset(); onCancelled?.invoke() } }
