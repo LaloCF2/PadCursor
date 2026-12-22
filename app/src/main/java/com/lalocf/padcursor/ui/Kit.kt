@@ -213,7 +213,7 @@ class Slider(ctx: Context, private val pal: Pal, private val min: Float, private
 }
 
 /** Acomoda elementos en renglones según el ancho disponible. */
-class Flow(ctx: Context, private val gap: Int) : ViewGroup(ctx) {
+class Flow(ctx: Context, private val gap: Int, private val center: Boolean = false) : ViewGroup(ctx) {
     override fun onMeasure(ws: Int, hs: Int) {
         val w = MeasureSpec.getSize(ws); var x = 0; var y = 0; var line = 0
         for (i in 0 until childCount) {
@@ -226,9 +226,12 @@ class Flow(ctx: Context, private val gap: Int) : ViewGroup(ctx) {
     }
     override fun onLayout(ch: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val w = r - l; var x = 0; var y = 0; var line = 0
+        /** Dónde empieza la fila que abre el elemento i. */
+        fun left(i: Int): Int { if (!center) return 0; var sum = 0; for (j in i until childCount) { val m = getChildAt(j).measuredWidth; if (sum > 0 && sum + gap + m > w) break; sum += (if (sum > 0) gap else 0) + m }; return (w - sum) / 2 }
+        x = left(0)
         for (i in 0 until childCount) {
             val v = getChildAt(i); if (v.visibility == GONE) continue
-            if (x > 0 && x + v.measuredWidth > w) { x = 0; y += line + gap; line = 0 }
+            if (line > 0 && x + v.measuredWidth > w) { x = left(i); y += line + gap; line = 0 }
             v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight); x += v.measuredWidth + gap; line = maxOf(line, v.measuredHeight)
         }
     }

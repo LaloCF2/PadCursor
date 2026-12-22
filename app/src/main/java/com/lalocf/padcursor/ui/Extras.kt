@@ -112,7 +112,8 @@ fun MainActivity.kbStyles(redo: () -> Unit): View {
     val sc = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(line) }
     KbStyle.values().forEachIndexed { i, s ->
         val sel = on(s)
-        val v = k.col(KbThumb(this, s).apply { layoutParams = LinearLayout.LayoutParams(k.dp(142), k.dp(78)) }, k.text(s.title, 14.5, if (sel) pal.accentText else pal.ink, Fonts.bold).apply { setPadding(k.dp(3), k.dp(9), 0, 0) }).apply {
+        val v = k.col().apply {
+            addView(KbThumb(this@kbStyles, s), LinearLayout.LayoutParams(k.dp(142), k.dp(78))); addView(k.text(s.title, 14.5, if (sel) pal.accentText else pal.ink, Fonts.bold).apply { setPadding(k.dp(3), k.dp(9), 0, 0) })
             setPadding(k.dp(9), k.dp(9), k.dp(9), k.dp(11)); background = k.pressable(k.shape(pal.panel, 20, if (sel) pal.accent else pal.panel, 2), 20); isClickable = true; isFocusable = true; contentDescription = "Estilo ${s.title}"; isSelected = sel
             setOnClickListener { Prefs.kbTheme = s.theme; Prefs.kbShape = s.shape; Prefs.kbKeys = s.keys; Prefs.kbLayout = s.layout; redo() }
         }

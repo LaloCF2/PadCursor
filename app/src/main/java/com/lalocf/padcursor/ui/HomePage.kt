@@ -64,7 +64,7 @@ class HomePage(private val a: MainActivity) {
         val dark = Pal(true, pal.accent, Prefs.backdrop); a.mouseArt = null
         val pad: View = when { !other -> ControllerView(a, dark); g!!.type == GearType.KEYBOARD -> KeyboardArt(a, dark); else -> MouseArt(a, dark).also { a.mouseArt = it } }.apply { contentDescription = "Dibujo en vivo" }
 
-        val chip = if (gears.size > 1) Flow(a, k.dp(8)).apply {
+        val chip = if (gears.size > 1) Flow(a, k.dp(8), !a.wide).apply {
             gears.forEach { x ->
                 val on = x === g; val fg = if (on) pal.accent else ink
                 addView(k.row(k.icon(x.type.icon, fg, 20), k.text(x.batteryText ?: x.type.title, 14.5, fg, Fonts.bold).apply { setPadding(k.dp(8), 0, 0, 0) }).apply {

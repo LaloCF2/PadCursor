@@ -93,8 +93,9 @@ class MouseArt(ctx: Context, pal: Pal) : LiveArt(ctx, pal, 400f, 272f) {
         for ((y, h) in listOf(118f to s1, 90f to s2)) { fill(mix(pal.part, pal.accent, h)); c.drawRoundRect(124f, y, 142f, y + 24f, 6f, 6f, p) }
         p.style = Paint.Style.FILL; p.shader = body; p.color = -1; c.drawPath(shape, p); p.shader = null
         c.save(); c.clipPath(shape)
-        if (l > 0.01f) { fill(withAlpha(pal.accent, l)); c.drawRect(120f, 0f, 199f, 106f, p) }
-        if (r > 0.01f) { fill(withAlpha(pal.accent, r)); c.drawRect(201f, 0f, 280f, 106f, p) }
+        val hot = mix(pal.accent, -1, 0.62f)
+        if (l > 0.01f) { fill(withAlpha(hot, l)); c.drawRect(120f, 0f, 199f, 106f, p) }
+        if (r > 0.01f) { fill(withAlpha(hot, r)); c.drawRect(201f, 0f, 280f, 106f, p) }
         p.style = Paint.Style.STROKE; p.strokeWidth = 2.4f; p.color = pal.well; c.drawLine(200f, 10f, 200f, 106f, p); c.drawPath(Path().apply { moveTo(124f, 108f); quadTo(200f, 128f, 276f, 108f) }, p)
         c.restore()
         p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = pal.shellEdge; c.drawPath(shape, p)

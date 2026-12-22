@@ -4,6 +4,10 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.PorterDuff
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
 import android.os.SystemClock
 import android.view.Choreographer
 import android.view.SurfaceControl
@@ -44,7 +48,9 @@ class CursorSurface(service: AccessibilityService, displayId: Int, private val c
 
     init {
         service.attachAccessibilityOverlayToDisplay(displayId, base)
-        tx.setLayer(base, 1).setVisibility(base, true)
+        // Android crea estas capas escondidas: hay que mostrarlas una por una.
+        (tail + ring + main + base).forEach { tx.setVisibility(it, true) }
+        tx.setLayer(base, 1)
         tail.forEachIndexed { i, s -> tx.setLayer(s, TAIL - i).setAlpha(s, 0f) }
         tx.setLayer(ring, TAIL + 1).setAlpha(ring, 0f).setLayer(main, TAIL + 2).setAlpha(main, 0f)
         restyle(); tx.apply()
@@ -52,7 +58,15 @@ class CursorSurface(service: AccessibilityService, displayId: Int, private val c
     private fun layer(n: String) = SurfaceControl.Builder().setName("PadCursor $n").setParent(base).build()
 
     private fun image(half: Int, draw: (Canvas, Float) -> Unit): Bitmap { val b = Bitmap.createBitmap(half * 2, half * 2, Bitmap.Config.ARGB_8888); draw(Canvas(b), half.toFloat()); return b }
-    private fun put(s: SurfaceControl, b: Bitmap) { val hw = b.copy(Bitmap.Config.HARDWARE, false) ?: return; val buf = hw.hardwareBuffer; tx.setBuffer(s, buf); buf.close(); b.recycle() }
+    private fun put(s: SurfaceControl, b: Bitmap) { val buf = runCatching { overlay(b) }.getOrNull() ?: b.copy(Bitmap.Config.HARDWARE, false)?.hardwareBuffer ?: return; tx.setBuffer(s, buf); buf.close(); b.recycle() }
+    /** Copia la imagen a una memoria que el procesador de pantalla puede usar directo, sin pasar por el gráfico. */
+    private fun overlay(b: Bitmap): HardwareBuffer? {
+        val r = ImageReader.newInstance(b.width, b.height, PixelFormat.RGBA_8888, 1, HardwareBuffer.USAGE_COMPOSER_OVERLAY or HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE)
+        try {
+            val c = r.surface.lockCanvas(null); c.drawColor(0, PorterDuff.Mode.CLEAR); c.drawBitmap(b, 0f, 0f, null); r.surface.unlockCanvasAndPost(c)
+            return r.acquireNextImage()?.use { it.hardwareBuffer }
+        } finally { r.close() }
+    }
 
     override fun restyle() {
         val key = "${Prefs.style}${Prefs.color}$radius"

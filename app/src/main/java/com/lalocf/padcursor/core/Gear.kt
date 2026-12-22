@@ -49,7 +49,7 @@ class Gear(val type: GearType, val device: InputDevice) {
             devs.filter { Pad.isPad(it) }.forEach { out.add(Gear(GearType.PAD, it)) }
             val mice = devs.filter { it.isExternal && Pad.pointer(it) && !Pad.isPadTouch(it) }
             mice.distinctBy { Pad.idOf(it) + it.name }.forEach { out.add(Gear(GearType.MOUSE, it)) }
-            devs.filter { alphabetic(it) && !Pad.isPad(it) && (it.isExternal || KEYS.containsMatchIn(it.name)) }.distinctBy { Pad.idOf(it) + it.name }.forEach { d ->
+            devs.filter { alphabetic(it) && !Pad.isPad(it) && (it.isExternal || (KEYS.containsMatchIn(it.name) && !it.name.startsWith("AT Translated"))) }.distinctBy { Pad.idOf(it) + it.name }.forEach { d ->
                 // Muchos ratones y receptores dicen que también son teclado. Se cree cuando el nombre lo dice, cuando no hay
                 // ratón en ese mismo aparato, o cuando de verdad se presionó una letra en él.
                 val shared = mice.any { Pad.idOf(it) == Pad.idOf(d) }

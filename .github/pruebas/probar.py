@@ -7,17 +7,21 @@ def say(*a): print(*a, flush=True); print(*a, file=log, flush=True)
 def sh(*a, **k): return subprocess.run(['adb', 'shell', *a], capture_output=True, text=True, timeout=60, **k).stdout.strip()
 n = 0
 def shot(name, display=None):
-    global n; n += 1
+    global n, last_shot; n += 1
     f = f'{OUT}/{n:02d}_{name}.png'
     with open(f, 'wb') as o: subprocess.run(['adb', 'exec-out', 'screencap', '-p'] + (['-d', display] if display else []), stdout=o, timeout=60)
-    say('captura', f)
+    last_shot = f; say('captura', f)
 
 # Shizuku se instala antes que la app (define su permiso) y arranca con el permiso normal de adb, como en un teléfono.
 SHZ = 'moe.shizuku.privileged.api'
 if os.path.exists('shizuku.apk'): say('shizuku', subprocess.run(['adb', 'install', '-r', 'shizuku.apk'], capture_output=True, text=True).stdout)
 say(subprocess.run(['adb', 'install', '-r', 'capturas/app.apk'], capture_output=True, text=True).stdout)
 say(sh('pm', 'grant', PKG, 'moe.shizuku.manager.permission.API_V23'))
-lib = sh('pm', 'path', SHZ).replace('package:', '').replace('base.apk', 'lib/x86_64/libshizuku.so'); say('shizuku arranca', lib, sh(lib)[-700:]); time.sleep(3); say(sh('ps -A -o USER,PID,NAME | grep -i shizuku'))
+lib = sh('pm', 'path', SHZ).replace('package:', '').replace('base.apk', 'lib/x86_64/libshizuku.so'); 
+for _ in range(3):
+    r = subprocess.run(['adb', 'shell', lib], capture_output=True, text=True, timeout=60); say('shizuku arranca', r.returncode, r.stdout[-900:], r.stderr[-500:]); time.sleep(4)
+    p = sh('ps -A -o USER,PID,NAME | grep -i shizuku'); say(p)
+    if 'server' in p: break
 subprocess.run(['adb', 'root']); time.sleep(3); subprocess.run(['adb', 'wait-for-device'])
 sh('settings', 'put', 'system', 'screen_off_timeout', '1800000'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1')
 time.sleep(45); sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS'); sh('input', 'keyevent', 'HOME'); time.sleep(3)
@@ -125,7 +129,7 @@ def cpu():
     t = {}
     for l in sh('for p in /proc/[0-9]*; do cat $p/stat 2>/dev/null; done').splitlines():
         m = re.match(r'(\d+) \((.*)\) \S (.*)', l)
-        if m and m.group(2) in ('lalocf.padcursor', 'surfaceflinger', 'system_server', 'padcursor:motor'): f = m.group(3).split(); t[m.group(2)] = (int(f[10]) + int(f[11])) / 100
+        if m and (m.group(2).endswith('padcursor') or m.group(2).endswith('motor') or m.group(2) in ('surfaceflinger', 'system_server')): f = m.group(3).split(); t[m.group(2)] = (int(f[10]) + int(f[11])) / 100
     return t
 
 def start(tab=0, section=0, sheet=''):
@@ -149,6 +153,10 @@ FL = lambda k, v: f'<float name="{k}" value="{v}" />'
 def notes(): return subprocess.run(['adb', 'logcat', '-d', '-s', 'PadCursor:*'], capture_output=True, text=True, errors='replace').stdout
 act = lambda: ' '.join(l.strip()[:130] for l in sh('dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l)
 
+def orange(f):
+    """Cuántos puntos hay del color del cursor."""
+    from PIL import Image
+    return sum(1 for r, g, b in Image.open(f).convert('RGB').resize((540, 1200)).getdata() if r > 215 and 95 < g < 175 and b < 90)
 ok = []
 def check(name, cond): ok.append((name, bool(cond))); say(('BIEN  ' if cond else 'FALLA ') + name)
 def part(f):
@@ -166,6 +174,11 @@ def xbox():
     for i in range(7): start(1, i); shot(f'control_{i}')
     for i in (2, 3, 4, 5): start(i); shot(f'pagina_{i}')
     start(0); pad.stick('l', 0, .9, 1.6); shot('inicio_abajo')
+
+def cursor():
+    sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(9); shot('cursor_escondido'); a = orange(last_shot)
+    pad.stick('r', .4, .3, .4); shot('cursor'); b = orange(last_shot); say('puntos naranjas', a, b); check('el cursor se ve', b > a + 80)
+    pad.axis(rx=-.8, ry=.6); time.sleep(.25); shot('cursor_estela'); pad.axis(rx=0, ry=0); pad.tap('Y'); time.sleep(.8); pad.stick('r', 0, .9, .8); shot('cursor_sobre_teclado'); pad.tap('B')
 
 def rueda():
     sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3')
@@ -251,18 +264,22 @@ def suave():
         sh(*LISTA); time.sleep(3); pad.stick('r', 0, .2, .2)
         def run(): pad.axis(**d); time.sleep(3); pad.axis(lx=0, ly=0)
         k = notes().count('plan B'); film(name, run, 6); shot(name)
-    pad.gyro = (0, 0, 0)
     def giro():
         for i in range(60): pad.gyro = (int(1800 * (1 if i < 30 else -1)), int(1500 * (1 if i % 30 < 15 else -1)), 0); time.sleep(.05)
         pad.gyro = (0, 0, 0)
-    pad.down('L3'); pad.up('L3'); prefs(B('motor', False) + S('gyro', 'ALWAYS')); start(4); film('giro', giro, 5)
+    if isinstance(pad, Ds4): prefs(B('motor', False) + S('gyro', 'ALWAYS')); start(4); film('giro', giro, 5)
     # Cuánto trabaja el equipo mientras el cursor se mueve diez segundos
     prefs(B('motor', False)); start(4)
     def move():
         for i in range(10): pad.axis(rx=.5 if i % 2 else -.5, ry=.1); time.sleep(1)
         pad.axis(rx=0, ry=0)
-    a = cpu(); time.sleep(10); b = cpu(); move(); c = cpu()
-    say('procesador en 10 s quieto', {k: round(b[k] - a.get(k, 0), 2) for k in b}); say('procesador en 10 s moviendo', {k: round(c[k] - b.get(k, 0), 2) for k in c})
+    def measure(w):
+        a = cpu(); time.sleep(10); b = cpu(); move(); c = cpu()
+        say(w, 'procesador en 10 s quieto', {k: round(b[k] - a.get(k, 0), 2) for k in b}); say(w, 'procesador en 10 s moviendo', {k: round(c[k] - b.get(k, 0), 2) for k in c})
+    sh(*LISTA); time.sleep(3); measure('nueva')
+    if os.path.exists('vieja.apk'):   # La misma prueba con la versión publicada, para comparar.
+        sh('pm', 'uninstall', PKG); say(subprocess.run(['adb', 'install', 'vieja.apk'], capture_output=True, text=True).stdout); service(True); time.sleep(3); sh(*LISTA); time.sleep(3); measure('0.2.0')
+        sh('pm', 'uninstall', PKG); subprocess.run(['adb', 'install', 'capturas/app.apk'], capture_output=True); sh('pm', 'grant', PKG, 'moe.shizuku.manager.permission.API_V23')
 
 def equipos():
     global pad
@@ -341,7 +358,7 @@ def pantallas():
     for t in range(6): start(t); shot(f'oscuro_{t}')
 
 try:
-    for f in (xbox, rueda, apps, escribir, temblor, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
+    for f in (xbox, cursor, suave, playstation, equipos, avanzado, puente) if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout

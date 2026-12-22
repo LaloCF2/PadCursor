@@ -12,6 +12,12 @@ permissions:
 jobs:
   probar:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 34, rama: capturas, corta: '' }
+          - { api: 36, rama: capturas36, corta: '1' }
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -29,8 +35,12 @@ jobs:
       - name: Traer Shizuku y la versión anterior
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release download v13.5.4 -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk || gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk || true
+          gh release download v13.6.0 -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk || true
           ls -l shizuku.apk || true
+          python3 -m pip install -q --break-system-packages pillow || python3 -m pip install -q pillow
+          if [ -z "${{ matrix.corta }}" ]; then
+            git fetch -q --depth 1 origin 4fcf95664720f2acc3bda7e4679c4c7f820ede40 && git worktree add -q /tmp/vieja FETCH_HEAD && (cd /tmp/vieja && gradle :app:assembleRelease --no-daemon -q) && cp /tmp/vieja/app/build/outputs/apk/release/app-release.apk vieja.apk || true
+          fi
       - name: Activar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -38,7 +48,7 @@ jobs:
       - name: Emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
@@ -46,10 +56,10 @@ jobs:
           ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 .github/pruebas/probar.py
+          script: CORTA=${{ matrix.corta }} python3 .github/pruebas/probar.py
       - name: Guardar capturas
         if: always()
         run: |
-          cd capturas && git init -q -b capturas && git add -A
+          cd capturas && git init -q -b ${{ matrix.rama }} && git add -A
           git -c user.name=pruebas -c user.email=pruebas@users.noreply.github.com commit -qm "Capturas de ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" capturas
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ${{ matrix.rama }}
