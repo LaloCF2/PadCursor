@@ -312,7 +312,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (a.inputType == 0 || a.packageName == "com.android.systemui" || !Pad.connected) return
         val now = SystemClock.uptimeMillis()
         // En apps solo se abre si el campo se activó con un clic del control; en juegos, si se venía usando el control.
-        if (active) { if (Prefs.autoKeyboard && now - lastClick < 1500) openKeyboard() }
+        if (active) { if (Prefs.autoKeyboard && now - lastClick < 3500) openKeyboard() }
         else if (inGame && Prefs.gameKeyboard && !restarting && now - lastKey < 4000) openKeyboard()
     }
     fun openKeyboard() {

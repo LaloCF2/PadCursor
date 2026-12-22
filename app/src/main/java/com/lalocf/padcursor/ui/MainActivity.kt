@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     /** Apartado abierto dentro de Control. */
     var padSection = PadSection.BUTTONS
     private lateinit var marker: View
+    private lateinit var shade: View
     private val refresh: () -> Unit = { root.removeCallbacks(redo); root.postDelayed(redo, 60) }
     private val redo = Runnable { if (!isDestroyed && sheet == null && (tab == Tab.HOME || (tab == Tab.PAD && lastPad != shownPad))) show(tab) }
     private var shownPad: Int? = null
@@ -77,9 +78,11 @@ class MainActivity : Activity() {
             val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
             // Arriba no se recorta: el color de Inicio llega hasta la orilla.
             v.setPadding(s.left, if (wide) s.top else 0, s.right, s.bottom)
-            val t = if (wide) 0 else s.top; if (t != topInset) { topInset = t; root.post { show(tab) } }
+            val t = if (wide) 0 else s.top; if (t != topInset) { topInset = t; shade.layoutParams = shade.layoutParams.apply { height = t }; root.post { show(tab) } }
             WindowInsets.CONSUMED
         }
+        // Tapa lo que pasa por debajo de la hora y los avisos al bajar la página.
+        shade = View(this).apply { setBackgroundColor(withAlpha(pal.bg, 0.94f)) }; root.addView(shade, FrameLayout.LayoutParams(-1, topInset, Gravity.TOP))
         setContentView(root)
         val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
         window.insetsController?.setSystemBarsAppearance(if (pal.dark) 0 else light, light)
@@ -137,6 +140,7 @@ class MainActivity : Activity() {
             Tab.HOME -> scroll(HomePage(this).build(), true); Tab.PAD -> scroll(PadPage(this).build()); Tab.CURSOR -> scroll(CursorPage(this).build())
             Tab.KEYBOARD -> scroll(KeyboardPage(this).build()); Tab.WHEEL -> scroll(WheelPage(this).build()); Tab.APPS -> AppsPage(this).build()
         }
+        if (t == Tab.HOME && !wide) { val far = kit.dp(330); shade.alpha = 0f; page.setOnScrollChangeListener { _, _, y, _, _ -> val a = if (y > far) 1f else 0f; if (shade.alpha != a) shade.alpha = a } } else shade.alpha = 1f
         content.removeAllViews(); content.addView(page, FrameLayout.LayoutParams(-1, -1))
         if (same) (page as? ScrollView)?.let { s -> s.post { s.scrollTo(0, scrolls[t] ?: 0) } }
         else { page.alpha = 0f; page.translationY = kit.dp(10).toFloat(); page.animate().alpha(1f).translationY(0f).setDuration(200).start() }

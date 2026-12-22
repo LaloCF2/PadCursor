@@ -149,17 +149,14 @@ def escribir():
     sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
     sh('am', 'start', '-a', 'android.settings.SETTINGS', '-f', '0x10008000'); time.sleep(2.5); pad.tap('R3')
     for _ in range(3): pad.dpad(0, -1)
-    shot('campo_senalado'); pad.tap('A'); time.sleep(2.2); shot('teclado_automatico')
+    shot('campo_senalado'); pad.tap('A'); time.sleep(3.5); shot('teclado_automatico')
     def go(dx, dy, n=1):
         for _ in range(n): pad.dpad(dx, dy)
     go(1, 0, 2); pad.tap('A'); go(0, -1); pad.tap('A'); time.sleep(.6); shot('escribiendo')
     pad.down('A'); time.sleep(.7); shot('acentos'); pad.up('A'); pad.axis(lt=1); time.sleep(.2); pad.axis(lt=0); time.sleep(.5); shot('simbolos'); pad.tap('SELECT'); shot('editar'); pad.tap('SELECT')
     pad.down('R3'); time.sleep(.7); pad.up('R3'); time.sleep(.3); shot('acomodar'); pad.stick('l', 0, .8, .5); pad.axis(lt=1); time.sleep(1); pad.axis(lt=0); pad.tap('A'); shot('acomodado_transparente')
     pad.tap('B')
-    # Un campo en la parte baja de la pantalla: el teclado debe quedar sin taparlo
-    start(3); pad.tap('R3'); pad.stick('l', 0, .9, 5); time.sleep(.5); pad.tap('R3'); shot('campos_abajo')
-    for _ in range(2): pad.dpad(0, 1)
-    shot('campo_bajo'); pad.tap('A'); time.sleep(2); shot('teclado_no_tapa'); pad.tap('B')
+    start(3); pad.stick('l', 0, .9, 3); shot('teclado_abajo')
 
 def temblor():
     def ajustes(): sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(2.5); pad.tap('R3'); time.sleep(.3)
@@ -214,6 +211,9 @@ def pantallas():
     for name, size, dens, tabs in [('tablet', '1600x2560', 320, (0, 1, 3)), ('tablet_horizontal', '2560x1600', 320, (0, 1, 3, 4)), ('monitor', '1920x1080', 160, (0, 1, 2, 3, 4, 5)), ('tv', '3840x2160', 640, (0, 3))]:
         sh('wm', 'size', size); sh('wm', 'density', str(dens)); time.sleep(4)
         for t in tabs: start(t); shot(f'{name}_{t}')
+        if name == 'monitor':
+            # El campo de búsqueda queda bajo: el teclado no debe taparlo
+            start(5); pad.tap('R3'); pad.dpad(0, 1); shot('campo_bajo'); pad.tap('A'); time.sleep(2); shot('teclado_no_tapa'); pad.tap('A'); time.sleep(.6); shot('teclado_no_tapa_escribe'); pad.tap('B')
         pad.tap('Y'); time.sleep(.7); shot(f'{name}_teclado'); pad.tap('B'); pad.tap('START'); time.sleep(.3); shot(f'{name}_rueda'); pad.tap('B')
         pad.down('LB'); time.sleep(.4); shot(f'{name}_cambiador'); pad.up('LB'); pad.tap('B')
     sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
