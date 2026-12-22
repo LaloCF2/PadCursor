@@ -1,0 +1,114 @@
+package com.lalocf.padcursor.service
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.os.Handler
+import android.os.Looper
+
+/**
+ * Un dedo virtual: baja, se mueve y sube como un toque real.
+ * Android solo acepta gestos completos, así que se van encadenando trazos cortos con continueStroke;
+ * cada trazo sale cuando termina el anterior. Las coordenadas van en enteros porque el sistema exige
+ * que un trazo empiece exactamente donde acabó el otro.
+ */
+class VirtualFinger(private val service: AccessibilityService) {
+    private val main = Handler(Looper.getMainLooper())
+    private var stroke: GestureDescription.StrokeDescription? = null
+    private var inFlight = false
+    private var wantDown = false
+    private var wantUp = false
+    private var queued: (() -> Unit)? = null
+    private var curX = 0; private var curY = 0
+    private var toX = 0; private var toY = 0
+    private var display = 0
+    private var token = 0
+
+    /** Se llama si Android corta el toque (por ejemplo, porque alguien tocó la pantalla). */
+    var onCancelled: (() -> Unit)? = null
+
+    val busy get() = inFlight || stroke != null || wantDown
+
+    fun down(displayId: Int, x: Float, y: Float) {
+        if (busy) { up(); queued = { down(displayId, x, y) }; return }
+        display = displayId
+        curX = px(x); curY = px(y); toX = curX; toY = curY
+        wantDown = true; wantUp = false
+        pump()
+    }
+
+    fun move(x: Float, y: Float) { toX = px(x); toY = px(y); pump() }
+
+    fun up() {
+        val q = queued
+        if (q != null && !wantUp) queued = null
+        wantUp = true
+        // Si soltaron antes de que el toque en cola empezara, se hace bajar y subir.
+        if (q != null) queued = { q(); wantUp = true; pump() }
+        pump()
+    }
+
+    /** Gesto de una sola pieza (doble clic, clic largo, zoom). */
+    fun play(displayId: Int, vararg strokes: GestureDescription.StrokeDescription) {
+        if (busy) { up(); queued = { play(displayId, *strokes) }; return }
+        val b = GestureDescription.Builder().setDisplayId(displayId)
+        strokes.forEach { b.addStroke(it) }
+        inFlight = true
+        send(b.build()) { finish() }
+    }
+
+    fun reset() { token++; stroke = null; inFlight = false; wantDown = false; wantUp = false; queued = null }
+
+    private fun px(v: Float) = Math.round(v).coerceAtLeast(0)
+
+    private fun pump() {
+        if (inFlight) return
+        val path = Path().apply { moveTo(curX.toFloat(), curY.toFloat()) }
+        val s = stroke
+        val next = if (s == null) {
+            if (!wantDown) return
+            wantDown = false
+            GestureDescription.StrokeDescription(path, 0, 12, true)
+        } else {
+            val moved = toX != curX || toY != curY
+            if (!moved && !wantUp) return
+            if (moved) path.lineTo(toX.toFloat(), toY.toFloat())
+            // Mover y soltar van en trazos distintos: así no sale disparado como un "aventón".
+            val last = wantUp && !moved
+            curX = toX; curY = toY
+            s.continueStroke(path, 0, if (last) 20 else 12, !last)
+        }
+        val closing = s != null && !next.willContinue()
+        stroke = next
+        inFlight = true
+        send(GestureDescription.Builder().setDisplayId(display).addStroke(next).build()) {
+            if (closing) { stroke = null; wantUp = false; finish() } else { inFlight = false; pump() }
+        }
+    }
+
+    private fun finish() {
+        inFlight = false
+        val q = queued; queued = null
+        q?.invoke()
+    }
+
+    private fun send(g: GestureDescription, done: () -> Unit) {
+        val mine = ++token
+        val ok = service.dispatchGesture(g, object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(d: GestureDescription?) { if (mine == token) done() }
+            override fun onCancelled(d: GestureDescription?) { if (mine == token) abort() }
+        }, main)
+        if (!ok) main.post { if (mine == token) abort() }
+    }
+
+    private fun abort() { reset(); onCancelled?.invoke() }
+
+    companion object {
+        fun tap(x: Float, y: Float, start: Long, duration: Long) =
+            GestureDescription.StrokeDescription(Path().apply { moveTo(x.coerceAtLeast(0f), y.coerceAtLeast(0f)) }, start, duration)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float, duration: Long) =
+            GestureDescription.StrokeDescription(Path().apply {
+                moveTo(x1.coerceAtLeast(0f), y1.coerceAtLeast(0f)); lineTo(x2.coerceAtLeast(0f), y2.coerceAtLeast(0f))
+            }, 0, duration)
+    }
+}

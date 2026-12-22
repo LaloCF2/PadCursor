@@ -1,0 +1,46 @@
+package com.lalocf.padcursor.core
+
+import android.content.Context
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.view.InputDevice
+import android.view.MotionEvent
+import java.io.File
+import java.io.PrintWriter
+import java.io.StringWriter
+
+/** Informe para copiar y mandar cuando algo falle. No incluye nada de lo que se escribe. */
+object Report {
+    private val notes = ArrayDeque<String>()
+    fun note(s: String) {
+        android.util.Log.i("PadCursor", s)
+        synchronized(notes) { notes.addLast(s); while (notes.size > 40) notes.removeFirst() }
+    }
+
+    fun installCrashHandler(ctx: Context) {
+        val file = File(ctx.filesDir, "crash.txt")
+        val prev = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching { val w = StringWriter(); e.printStackTrace(PrintWriter(w)); file.writeText(w.toString().take(6000)) }
+            prev?.uncaughtException(t, e)
+        }
+    }
+
+    fun build(ctx: Context): String = buildString {
+        val v = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+        appendLine("PadCursor $v en ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        appendLine("Pantallas:")
+        ctx.getSystemService(DisplayManager::class.java).displays.forEach { d ->
+            appendLine("  ${d.displayId}: ${d.name}, ${d.mode.physicalWidth}x${d.mode.physicalHeight}, ${d.refreshRate.toInt()} Hz, estado ${d.state}, flags ${d.flags}")
+        }
+        appendLine("Controles:")
+        InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.filter { Pad.isPad(it) }.forEach { d ->
+            appendLine("  ${d.name} (${"%04x:%04x".format(d.vendorId, d.productId)})")
+            appendLine("  ejes: " + d.motionRanges.joinToString { MotionEvent.axisToString(it.axis) })
+        }
+        appendLine("Notas:")
+        synchronized(notes) { notes.forEach { appendLine("  $it") } }
+        val crash = File(ctx.filesDir, "crash.txt")
+        if (crash.exists()) { appendLine("Último cierre inesperado:"); appendLine(crash.readText()) }
+    }
+}

@@ -1,0 +1,13 @@
+package com.lalocf.padcursor
+
+import android.app.Application
+import com.lalocf.padcursor.core.Prefs
+import com.lalocf.padcursor.core.Report
+
+class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Prefs.init(this)
+        Report.installCrashHandler(this)
+    }
+}

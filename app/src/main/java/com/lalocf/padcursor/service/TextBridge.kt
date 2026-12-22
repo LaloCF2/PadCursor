@@ -1,0 +1,114 @@
+package com.lalocf.padcursor.service
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.InputMethod
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.InputType
+import android.view.KeyEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.EditorInfo
+import java.util.concurrent.Executors
+
+/** Escribe en el campo de texto que esté activo, en cualquier app. */
+class TextBridge(private val service: AccessibilityService) {
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    private val ic: InputMethod.AccessibilityInputConnection? get() = service.inputMethod?.currentInputConnection
+    private val info: EditorInfo? get() = service.inputMethod?.currentInputEditorInfo
+    private val inputType get() = info?.inputType ?: InputType.TYPE_NULL
+
+    val ready get() = service.inputMethod?.currentInputStarted == true && ic != null && inputType != InputType.TYPE_NULL
+    fun close() { worker.shutdownNow() }
+
+    val isPassword: Boolean get() {
+        val c = inputType and InputType.TYPE_MASK_CLASS; val v = inputType and InputType.TYPE_MASK_VARIATION
+        return (c == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD || v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)) ||
+            (c == InputType.TYPE_CLASS_NUMBER && v == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+    }
+    /** Correos, enlaces y contraseñas: sin mayúscula automática ni sugerencias. */
+    val isPlainField: Boolean get() {
+        val v = inputType and InputType.TYPE_MASK_VARIATION
+        return isPassword || v == InputType.TYPE_TEXT_VARIATION_URI || v == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+    }
+    val isNumber: Boolean get() = (inputType and InputType.TYPE_MASK_CLASS).let { it == InputType.TYPE_CLASS_NUMBER || it == InputType.TYPE_CLASS_PHONE }
+    val wantsCaps: Boolean get() = (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT && !isPlainField &&
+        inputType and (InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_CAP_WORDS) != 0
+
+    val enterLabel: String get() = when (editorAction()) {
+        EditorInfo.IME_ACTION_SEARCH -> "Buscar"
+        EditorInfo.IME_ACTION_SEND -> "Enviar"
+        EditorInfo.IME_ACTION_GO -> "Ir"
+        EditorInfo.IME_ACTION_NEXT -> "Siguiente"
+        EditorInfo.IME_ACTION_DONE -> "Listo"
+        else -> "Intro"
+    }
+
+    private fun editorAction(): Int {
+        val o = info?.imeOptions ?: return EditorInfo.IME_ACTION_NONE
+        if (o and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0) return EditorInfo.IME_ACTION_NONE
+        return o and EditorInfo.IME_MASK_ACTION
+    }
+
+    fun insert(text: String): Boolean {
+        val c = ic
+        if (c != null && inputType != InputType.TYPE_NULL) { c.commitText(text, 1, null); return true }
+        return editNode { t, a, b -> t.replaceRange(a, b, text) to a + text.length }
+    }
+
+    fun replaceBefore(count: Int, text: String): Boolean {
+        val c = ic
+        if (c != null && inputType != InputType.TYPE_NULL) { if (count > 0) c.deleteSurroundingText(count, 0); c.commitText(text, 1, null); return true }
+        return editNode { t, a, b -> val s = (a - count).coerceAtLeast(0); t.replaceRange(s, b, text) to s + text.length }
+    }
+
+    fun backspace() {
+        if (ic != null) key(KeyEvent.KEYCODE_DEL)
+        else editNode { t, a, b -> val s = if (a == b) (a - 1).coerceAtLeast(0) else a; t.removeRange(s, b) to s }
+    }
+
+    /** Regresa true si la acción cierra el campo (buscar, enviar, listo). */
+    fun enter(): Boolean {
+        val c = ic ?: return false
+        val a = editorAction()
+        return if (a != EditorInfo.IME_ACTION_NONE && a != EditorInfo.IME_ACTION_UNSPECIFIED) {
+            c.performEditorAction(a); a != EditorInfo.IME_ACTION_NEXT
+        } else { key(KeyEvent.KEYCODE_ENTER); false }
+    }
+
+    fun key(code: Int, meta: Int = 0) {
+        val c = ic ?: return
+        val t = SystemClock.uptimeMillis()
+        c.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0, meta))
+        c.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0, meta))
+    }
+
+    fun menu(id: Int) { ic?.performContextMenuAction(id) }
+
+    /** Lee el texto alrededor del cursor para mostrarlo arriba del teclado. */
+    fun read(result: (before: String, after: String) -> Unit) {
+        val c = ic ?: return
+        worker.execute {
+            val s = runCatching { c.getSurroundingText(80, 40, 0) }.getOrNull() ?: return@execute
+            val t = s.text.toString(); val i = s.selectionStart.coerceIn(0, t.length); val j = s.selectionEnd.coerceIn(i, t.length)
+            main.post { result(t.substring(0, i), t.substring(j)) }
+        }
+    }
+
+    /** Plan B para apps sin conexión de texto: se cambia el contenido del campo completo. */
+    private fun editNode(edit: (String, Int, Int) -> Pair<String, Int>): Boolean {
+        val n = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable } ?: return false
+        val t = if (n.isShowingHintText) "" else n.text?.toString().orEmpty()
+        val a = n.textSelectionStart.let { if (it in 0..t.length) it else t.length }
+        val b = n.textSelectionEnd.let { if (it in a..t.length) it else a }
+        val (out, pos) = edit(t, a, b)
+        val ok = n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, out) })
+        if (ok) n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, pos); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, pos)
+        })
+        return ok
+    }
+}

@@ -1,0 +1,59 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar en Releases
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+
+      - name: Preparar firma
+        env:
+          LLAVE: ${{ secrets.ANDROID_KEYSTORE }}
+          CLAVE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$LLAVE" ]; then
+            echo "$LLAVE" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/llave.p12"
+            echo "PADCURSOR_KEYSTORE=$RUNNER_TEMP/llave.p12" >> "$GITHUB_ENV"
+            echo "PADCURSOR_PASSWORD=$CLAVE" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Faltan los secretos ANDROID_KEYSTORE y ANDROID_KEYSTORE_PASSWORD. Este APK no podrá instalarse encima de los firmados con tu llave."
+          fi
+
+      - name: Compilar
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon 2>&1 | tee salida.txt || {
+            grep -E "^e: |error:|What went wrong" -A2 salida.txt | head -20 | while read -r l; do echo "::error::$l"; done; exit 1; }
+          V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          echo "V=$V" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk "PadCursor-v$V.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PadCursor-v${{ env.V }}-prueba
+          path: PadCursor-v${{ env.V }}.apk
+
+      - name: Publicar en Releases
+        if: inputs.publicar
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release create "v$V" "PadCursor-v$V.apk" --title "PadCursor v$V" --notes-file .github/release-notes.md --target "$GITHUB_SHA" \
+            || { gh release upload "v$V" "PadCursor-v$V.apk" --clobber; gh release edit "v$V" --notes-file .github/release-notes.md; }
