@@ -13,7 +13,7 @@ def shot(name, display=None):
     global n, last_shot; n += 1
     f = f'{OUT}/{n:02d}_{name}.png'
     with open(f, 'wb') as o: subprocess.run(['adb', 'exec-out', 'screencap', '-p'] + (['-d', display] if display else []), stdout=o, timeout=60)
-    last_shot = f; say('captura', f)
+    last_shot = f; say('captura', f); return f
 
 # Shizuku se instala antes que la app (define su permiso) y arranca con el permiso normal de adb, como en un teléfono.
 SHZ = 'moe.shizuku.privileged.api'
@@ -280,9 +280,27 @@ def suave():
         a = cpu(); time.sleep(10); b = cpu(); move(); c = cpu()
         say(w, 'procesador en 10 s quieto', {k: round(b[k] - a.get(k, 0), 2) for k in b}); say(w, 'procesador en 10 s moviendo', {k: round(c[k] - b.get(k, 0), 2) for k in c})
     sh(*LISTA); time.sleep(3); measure('nueva')
-    if os.path.exists('vieja.apk'):   # La misma prueba con la versión publicada, para comparar.
-        sh('pm', 'uninstall', PKG); say(subprocess.run(['adb', 'install', 'vieja.apk'], capture_output=True, text=True).stdout); service(True); time.sleep(3); sh(*LISTA); time.sleep(3); measure('0.2.0')
-        sh('pm', 'uninstall', PKG); subprocess.run(['adb', 'install', 'capturas/app.apk'], capture_output=True); sh('pm', 'grant', PKG, 'moe.shizuku.manager.permission.API_V23'); service(True)
+
+def diff(a, b):
+    """Qué parte de la pantalla cambió entre dos capturas."""
+    from PIL import Image, ImageChops
+    d = ImageChops.difference(Image.open(a).convert('L').resize((270, 600)), Image.open(b).convert('L').resize((270, 600))); return sum(d.histogram()[25:]) / (270 * 600)
+
+def externa():
+    """Pantalla aparte, como un monitor con DeX: ahí se desplaza con la banda de dedos y el empujón a la orilla."""
+    prefs(B('motor', False)); sh('settings', 'put', 'global', 'overlay_display_devices', '1280x720/160'); time.sleep(6)
+    ids = [int(x) for x in re.findall(r'mDisplayId=(\d+)', sh('dumpsys', 'display'))]; d = max(ids); say('pantallas', sorted(set(ids)))
+    sh(*LISTA, '--display', str(d)); time.sleep(4); pad.stick('r', .3, 0, .2); shot('externa'); check('pasa solo a la pantalla externa', f'Pantalla {d} lista' in notes())
+    k = notes().count('plan B')
+    for name, v in (('externa_lenta', .55), ('externa_rapida', 1)):
+        sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot(name + '_antes')
+        def run(): pad.axis(ly=v); time.sleep(3); pad.axis(ly=0)
+        film(name, run, 6); b = shot(name); check(f'{name}: se desplaza', diff(a, b) > .01)
+    check('en la externa no se cortan los toques', notes().count('plan B') == k)
+    sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot('externa_clic_antes'); pad.tap('A'); time.sleep(2); b = shot('externa_clic'); check('clic en la externa', diff(a, b) > .01)
+    pad.stick('r', 0, 1, 1); pad.axis(ry=1); time.sleep(1); shot('externa_orilla'); pad.axis(ry=0)
+    prefs(S('clickAs', 'MOUSE')); time.sleep(4); sh(*LISTA, '--display', str(d)); time.sleep(3); pad.stick('r', .3, 0, .2); film('externa_avanzada', lambda: (pad.axis(ly=.8), time.sleep(3), pad.axis(ly=0)), 6); a = shot('externa_avanzada'); pad.tap('A'); time.sleep(2); b = shot('externa_avanzada_clic'); check('clic avanzado en la externa', diff(a, b) > .01)
+    sh('settings', 'delete', 'global', 'overlay_display_devices'); time.sleep(4)
 
 def equipos():
     global pad
@@ -310,17 +328,17 @@ def avanzado():
     start(0, 0, 'motor'); shot('hoja_motor')
     prefs(S('clickAs', 'MOUSE')); time.sleep(4); start(2); shot('avanzado_cursor'); check('el modo avanzado se conecta', 'Motor avanzado listo' in notes())
     start(0, 0, 'motor'); shot('hoja_motor_lista')
-    sh(*LISTA); time.sleep(3); a0 = act(); pad.tap('R3'); pad.dpad(0, 1); pad.dpad(0, 1); time.sleep(.8); shot('avanzado_encima'); pad.tap('A'); time.sleep(2); shot('avanzado_clic'); check('el mouse de verdad hace clic', act() != a0)
+    sh(*LISTA); time.sleep(3); pad.tap('R3'); pad.dpad(0, 1); pad.dpad(0, 1); time.sleep(.8); a = shot('avanzado_encima'); pad.tap('A'); time.sleep(2); b = shot('avanzado_clic'); check('el mouse de verdad hace clic', diff(a, b) > .02)
     sh(*LISTA); time.sleep(3); pad.tap('R3')
     def run(): pad.axis(ly=.7); time.sleep(3); pad.axis(ly=0)
     film('rueda_avanzada', run, 6); shot('avanzado_bajo')
     # Escritorio con barra que se esconde
-    sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); sh(*LISTA); time.sleep(3); shot('orilla_antes'); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(.8); shot('orilla_abajo'); pad.axis(ry=0); pad.stick('r', 0, -1, 2); pad.axis(ry=-1); time.sleep(.8); shot('orilla_arriba'); pad.axis(ry=0)
+    sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); sh(*LISTA); time.sleep(3); a = shot('orilla_antes'); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(.8); b = shot('orilla_abajo'); check('acercarse a la orilla levanta la barra de tareas', diff(a, b) > .005); pad.axis(ry=0); pad.stick('r', 0, -1, 2); pad.axis(ry=-1); time.sleep(.8); shot('orilla_arriba'); pad.axis(ry=0)
     prefs(B('motor', False)); time.sleep(1); sh(*LISTA); time.sleep(3); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(1.2); shot('orilla_abajo_sin_avanzado'); pad.axis(ry=0)
     sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
     # Flecha del sistema
     prefs(S('pointer', 'SYSTEM')); time.sleep(4); sh(*LISTA); time.sleep(3); d = sh('dumpsys', 'input'); check('aparece el mouse del sistema', 'PadCursor Mouse' in d)
-    say('\n'.join(l for l in d.splitlines() if 'ointer' in l)[:3000]); pad.stick('r', .6, .6, .5); shot('flecha_sistema'); a0 = act(); pad.tap('A'); time.sleep(2); shot('flecha_clic'); check('la flecha del sistema hace clic', act() != a0)
+    say('\n'.join(l for l in d.splitlines() if 'ointer' in l)[:3000]); pad.stick('r', .6, .6, .5); a = shot('flecha_sistema'); pad.tap('A'); time.sleep(2); b = shot('flecha_clic'); check('la flecha del sistema hace clic', diff(a, b) > .02)
     sh(*LISTA); time.sleep(3); film('flecha_rueda', run, 6); shot('flecha_bajo')
 
 def puente():
@@ -361,7 +379,7 @@ def pantallas():
     for t in range(6): start(t); shot(f'oscuro_{t}')
 
 try:
-    for f in (xbox, cursor, suave, playstation, equipos, avanzado, puente) if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
+    for f in (xbox, cursor, suave, externa, equipos, avanzado) if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, playstation, juego, luces, suave, externa, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout
