@@ -13,7 +13,7 @@ import com.lalocf.padcursor.core.ThemeMode
 class Pal(val dark: Boolean, val accent: Int, private val drop: Backdrop = Backdrop.BLUE) {
     val bg = c(if (dark) 0xFF0E1435 else 0xFFE4E9FA)
     val panel = c(if (dark) 0xFF19214E else 0xFFFFFFFF)
-    val raised = c(if (dark) 0xFF28326E else 0xFFE7ECFC)
+    val raised = c(if (dark) 0xFF28326E else 0xFFD9E1F9)
     val ink = c(if (dark) 0xFFF3F5FF else 0xFF131A40)
     val soft = c(if (dark) 0xFFACB6E4 else 0xFF545E8C)
     val line = c(if (dark) 0xFF28326A else 0xFFE1E7F9)

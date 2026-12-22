@@ -20,6 +20,8 @@ object Pad {
         private set
     var all: List<InputDevice> = emptyList(); private set
     val connected get() = device != null
+    /** Linux separa el mando en varias partes y a veces Android usa el nombre de una de ellas. */
+    fun nameOf(d: InputDevice) = d.name.removeSuffix(" Touchpad").removeSuffix(" Motion Sensors")
     private var detected = PadKind.XBOX
     /** Familia del mando, detectada o elegida a mano. */
     val kind: PadKind get() = Prefs.look ?: detected

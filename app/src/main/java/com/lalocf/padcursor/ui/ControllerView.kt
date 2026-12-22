@@ -121,7 +121,7 @@ class ControllerView(ctx: Context, private val pal: Pal) : View(ctx) {
         }
         p.style = Paint.Style.FILL; p.shader = skin; p.color = -1; c.drawPath(body, p); p.shader = null
         // Empuñaduras más oscuras
-        c.save(); c.clipPath(body); fill(withAlpha(if (pal.dark) 0xFF000000.toInt() else pal.shellEdge, if (pal.dark) 0.20f else 0.35f))
+        c.save(); c.clipPath(body); fill(withAlpha(if (pal.dark) 0xFF000000.toInt() else pal.shellEdge, if (pal.dark) 0.10f else 0.25f))
         c.drawOval(-26f, 128f, 74f, 292f, p); c.drawOval(326f, 128f, 426f, 292f, p); c.restore()
         p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = pal.shellEdge; c.drawPath(body, p)
 

@@ -204,7 +204,7 @@ class PadPage(private val a: MainActivity) {
     private fun fix(): View {
         val out = k.col(); val d = Pad.device
         out.addView(k.panel(
-            k.padded(k.col(k.text(d?.name ?: "Ningún control conectado", 16.5, face = Fonts.bold)).apply {
+            k.padded(k.col(k.text(d?.let { Pad.nameOf(it) } ?: "Ningún control conectado", 16.5, face = Fonts.bold)).apply {
                 if (d != null) {
                     addView(k.note("Detectado como ${Pad.detectedKind.title}"), k.lp(top = 3))
                     val has = listOf("vibración" to Pad.hasRumble, "luz de color" to Pad.hasLight, "pad táctil" to Pad.hasTouchpad, "giroscopio" to Pad.hasGyro, "batería" to (Pad.battery >= 0))
@@ -220,7 +220,7 @@ class PadPage(private val a: MainActivity) {
         out.addView(k.panel(*rows.toTypedArray()), k.lp(top = 12))
         if (Pad.all.size > 1) {
             out.addView(k.section("Controles conectados"), k.lp(top = 26))
-            out.addView(k.panel(*Pad.all.map { x -> k.link(x.name, if (x.id == d?.id) "En uso" else "Toca para usarlo, o solo presiona uno de sus botones", R.drawable.ic_gamepad) { Pad.use(x); a.show(Tab.PAD) } }.toTypedArray()), k.lp(top = 12))
+            out.addView(k.panel(*Pad.all.map { x -> k.link(Pad.nameOf(x), if (x.id == d?.id) "En uso" else "Toca para usarlo, o solo presiona uno de sus botones", R.drawable.ic_gamepad) { Pad.use(x); a.show(Tab.PAD) } }.toTypedArray()), k.lp(top = 12))
         }
         out.addView(k.section("Qué esperar de cada uno"), k.lp(top = 26))
         fun info(t: String, s: String) = k.padded(k.col(k.text(t, 16.5, face = Fonts.bold)).apply { addView(k.note(s), k.lp(top = 4)) })

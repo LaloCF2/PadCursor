@@ -107,12 +107,14 @@ class PadExtras(private val s: PadService) {
                 }
                 if (any) session!!.requestLights(r.build())
                 sent = c; sentPlayer = Prefs.player
-                if (Pad.hasLight) { Pad.lightNow = c; Pad.notifyChange() }
+                if (Pad.hasLight) { Pad.lightNow = shown(c); Pad.notifyChange() }
             }
         }.onFailure { Report.note("Luz: $it"); endLight(); return }
         val moving = !Pad.saving && Pad.hasLight && Prefs.lightMode != LightMode.OFF && (Prefs.lightEffect == LightEffect.BREATH || Prefs.lightEffect == LightEffect.RAINBOW || (Prefs.lightEffect == LightEffect.CLICK && now - flashAt < 300))
         if (moving) h.postDelayed(tick, 90) else if (Pad.saving && now - lastUse <= IDLE) h.postDelayed(tick, IDLE + 200)
     }
+    /** Para el dibujo: el tono de la luz, sin que se vea café cuando está baja. */
+    private fun shown(c: Int): Int { val h = FloatArray(3); Color.colorToHSV(c, h); if (h[2] < 0.03f) return Color.BLACK; h[2] = 0.72f + 0.28f * h[2]; return Color.HSVToColor(h) }
     private fun endLight() { runCatching { session?.close() }; session = null; sessionFor = -1; sent = 1; sentPlayer = -1; Pad.lightNow = 0 }
 
     fun nextColor(): Int {

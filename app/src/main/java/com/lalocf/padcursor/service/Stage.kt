@@ -37,7 +37,7 @@ class Stage(service: PadService, val display: Display) {
     var h = 0; private set
     private val origin = IntArray(2)
     val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
-    val kind: ScreenKind = Screens.kind(ctx, display)
+    var kind: ScreenKind = Screens.kind(ctx, display); private set
     /** Unidad de dibujo: 1 en una pantalla de 1080 de lado corto. */
     val unit get() = minOf(w, h).coerceAtLeast(1) / 1080f
     var x = 0f; private set
@@ -79,7 +79,7 @@ class Stage(service: PadService, val display: Display) {
     private fun resized(nw: Int, nh: Int) {
         if (nw <= 0 || nh <= 0) return
         val fx = x / w.coerceAtLeast(1); val fy = y / h.coerceAtLeast(1)
-        w = nw; h = nh
+        w = nw; h = nh; kind = Screens.kind(ctx, display)
         root.getLocationOnScreen(origin)
         applyStyle(); cursor.jumped(); moveTo(fx * w, fy * h)
         kb?.let { v -> v.post { layoutKeyboard() } }
@@ -108,7 +108,7 @@ class Stage(service: PadService, val display: Display) {
     fun pill(msg: String, icon: Int) = pill.show(msg, icon)
 
     // --- Rueda y cambiador de apps ---
-    fun openWheel() = wheel.show(x, y)
+    fun openWheel() = wheel.show(x, y, w.toFloat(), h.toFloat())
 
     // --- Teclado ---
     private val kbParams = LayoutParams(

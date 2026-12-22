@@ -41,7 +41,7 @@ class Skin(val bg: Int, val key: Int, val fn: Int, val ink: Int, val soft: Int, 
             return when (t) {
                 KbTheme.NIGHT -> Skin(d.bg, d.raised, d.panel, d.ink, d.soft, d.shellEdge, d)
                 KbTheme.LIGHT -> Skin(0xFFDDE3F6.toInt(), 0xFFFFFFFF.toInt(), 0xFFC9D2EF.toInt(), l.ink, l.soft, 0xFFAEB9E0.toInt(), l)
-                KbTheme.GLASS -> Skin(0x6B0A1030, 0x33FFFFFF, 0x1FFFFFFF, -1, 0xD0FFFFFF.toInt(), 0x66FFFFFF, d)
+                KbTheme.GLASS -> Skin(0xC40A1030.toInt(), 0x3DFFFFFF, 0x26FFFFFF, -1, 0xD0FFFFFF.toInt(), 0x66FFFFFF, d)
                 KbTheme.COLOR -> Skin(mix(accent, 0xFF070A1C.toInt(), 0.80f), mix(accent, 0xFF070A1C.toInt(), 0.58f), mix(accent, 0xFF070A1C.toInt(), 0.70f), -1, mix(accent, -1, 0.66f), mix(accent, 0xFF070A1C.toInt(), 0.3f), d)
                 KbTheme.CONTRAST -> Skin(0xFF000000.toInt(), 0xFF1C1C1C.toInt(), 0xFF000000.toInt(), -1, 0xFFE0E0E0.toInt(), -1, d)
             }
@@ -129,7 +129,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
         /** Alto y ancho del teclado según la pantalla y los renglones que lleve. */
         fun measure(w: Int, h: Int, scale: Float): Pair<Int, Int> {
             val wide = w > h
-            val kw = (if (wide) minOf(w * 0.96f, h * 1.02f * scale) else w * 0.985f * scale.coerceAtMost(1f)).coerceAtMost(w.toFloat())
+            val kw = (if (wide) minOf(w * 0.96f, h * 0.93f * scale) else w * 0.985f * scale.coerceAtMost(1f)).coerceAtMost(w.toFloat())
             return kw.toInt() to heightFor(kw, !wide, if (wide) 1f else scale.coerceAtLeast(0.8f)).coerceAtMost(h * (if (wide) 0.66f else 0.5f)).toInt()
         }
         fun heightFor(kw: Float, tall: Boolean, scale: Float = 1f): Float {
@@ -163,7 +163,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
         val side = w * 0.018f; val t = headH * 0.16f; val b = headH * 0.84f; val s = b - t
         close.set(w - side - s, t, w - side, b); grip.set(close.left - gap - s, t, close.left - gap, b)
         val end = grip.left - gap
-        val showSug = Prefs.suggestions && !password
+        val showSug = Prefs.suggestions && !password && suggestions.isNotEmpty()
         val x0 = if (!Prefs.kbPreview) side else if (showSug) side + (end - side) * 0.46f + gap else end
         box.set(side, t, if (Prefs.kbPreview) (if (showSug) x0 - gap else end) else side, b)
         val n = if (Prefs.kbPreview) 3 else 4

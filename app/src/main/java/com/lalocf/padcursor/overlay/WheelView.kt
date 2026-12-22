@@ -52,9 +52,10 @@ class WheelView(ctx: Context) : View(ctx) {
     private val halfW get() = if (linear) radius * 1.62f else radius * 1.06f
     private val halfH get() = if (linear) radius * 0.42f else radius * 1.06f
 
-    fun show(x: Float, y: Float) {
+    /** w y hh: tamaño de la pantalla; esta vista mide cero mientras está escondida. */
+    fun show(x: Float, y: Float, w: Float, hh: Float) {
         open = true; page = 0; selected = if (linear) 0 else -1; glow.fill(0f); load()
-        val m = radius * 0.08f; val w = width.toFloat(); val hh = height.toFloat()
+        val m = radius * 0.08f
         val (wx, wy) = when (Prefs.wheelPlace) {
             WheelPlace.CURSOR -> if (linear) x to (if (y > hh * 0.6f) y - radius * 0.75f else y + radius * 0.75f) else x to y
             WheelPlace.CENTER -> w / 2 to hh / 2
