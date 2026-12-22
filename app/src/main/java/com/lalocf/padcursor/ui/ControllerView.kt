@@ -69,13 +69,13 @@ class ControllerView(ctx: Context, private val pal: Pal) : View(ctx) {
         // Gatillos, por detrás de la carcasa
         for ((b, v) in listOf(PadButton.LT to lt, PadButton.RT to rt)) {
             val r = spots.getValue(b); val push = maxOf(v, heat[b.ordinal])
-            fill(mix(mix(pal.shell, pal.ink, 0.12f), pal.accent, push)); c.drawRoundRect(r.left, r.top + push * 6f, r.right, r.bottom + 14f, 13f, 13f, p)
+            fill(mix(mix(pal.part, pal.shell, if (pal.dark) 0.35f else 0.42f), pal.accent, push)); c.drawRoundRect(r.left, r.top + push * 6f, r.right, r.bottom + 14f, 13f, 13f, p)
             ring(b, r, 13f, c)
             label(c, b.glyph, r.centerX(), r.centerY() + 5f + push * 6f, 12f, mix(pal.ink, pal.onAccent, push))
         }
         for (b in listOf(PadButton.LB, PadButton.RB)) {
             val r = spots.getValue(b); val push = heat[b.ordinal]
-            fill(mix(mix(pal.shell, pal.ink, 0.07f), pal.accent, push)); c.drawRoundRect(r.left, r.top + push * 2f, r.right, r.bottom + 14f, 11f, 11f, p)
+            fill(mix(mix(pal.part, pal.shell, if (pal.dark) 0.6f else 0.66f), pal.accent, push)); c.drawRoundRect(r.left, r.top + push * 2f, r.right, r.bottom + 14f, 11f, 11f, p)
             ring(b, r, 9f, c)
             label(c, b.glyph, r.centerX(), r.centerY() + 4f + push * 2f, 11f, mix(pal.ink, pal.onAccent, push))
         }
@@ -90,7 +90,7 @@ class ControllerView(ctx: Context, private val pal: Pal) : View(ctx) {
         // Cruceta
         val x = dpadC[0]; val y = dpadC[1]
         fill(pal.well); c.drawCircle(x, y, 26f, p)
-        fill(mix(pal.shell, pal.ink, 0.16f)); c.drawRoundRect(x - 7f, y - 21f, x + 7f, y + 21f, 3.5f, 3.5f, p); c.drawRoundRect(x - 21f, y - 7f, x + 21f, y + 7f, 3.5f, 3.5f, p)
+        fill(pal.part); c.drawRoundRect(x - 7f, y - 21f, x + 7f, y + 21f, 3.5f, 3.5f, p); c.drawRoundRect(x - 21f, y - 7f, x + 21f, y + 7f, 3.5f, 3.5f, p)
         fill(pal.accent)
         if (Pad.hatX < 0) c.drawRoundRect(x - 21f, y - 7f, x - 7f, y + 7f, 3.5f, 3.5f, p)
         if (Pad.hatX > 0) c.drawRoundRect(x + 7f, y - 7f, x + 21f, y + 7f, 3.5f, 3.5f, p)
@@ -121,7 +121,7 @@ class ControllerView(ctx: Context, private val pal: Pal) : View(ctx) {
         val far = Math.hypot(x.toDouble(), y.toDouble()).toFloat().coerceAtMost(1f)
         val pointer = (b == PadButton.R3) != Prefs.swapSticks
         val ox = cx + x * 8f; val oy = cy + y * 8f
-        fill(mix(pal.shell, pal.ink, 0.22f)); c.drawCircle(ox, oy, 18f - h * 1.5f, p)
+        fill(pal.part); c.drawCircle(ox, oy, 18f - h * 1.5f, p)
         // El joystick que mueve el cursor lleva su color
         p.style = Paint.Style.STROKE; p.strokeWidth = 2.6f
         p.color = if (pointer) mix(withAlpha(pal.accent, 0.75f), pal.accent, far) else mix(pal.shellEdge, pal.accent, far)

@@ -16,6 +16,7 @@ class Pal(val dark: Boolean, val accent: Int) {
     val ink = c(if (dark) 0xFFEDF4F6 else 0xFF10242D)
     val soft = c(if (dark) 0xFFA3B9C1 else 0xFF4B646E)
     val line = c(if (dark) 0xFF2C4956 else 0xFFCBD8DC)
+    val part = c(if (dark) 0xFF4A6876 else 0xFF8FA6AE)
     val shell = c(if (dark) 0xFF2B4A57 else 0xFFFBFDFD)
     val shellEdge = c(if (dark) 0xFF3D6373 else 0xFFB4C6CC)
     val well = c(if (dark) 0xFF16282F else 0xFFD3DFE3)
@@ -25,7 +26,11 @@ class Pal(val dark: Boolean, val accent: Int) {
     /** Acento legible como texto sobre los paneles. */
     val accentText: Int = run {
         val h = FloatArray(3); Color.colorToHSV(accent, h)
-        if (dark) { h[2] = 1f; h[1] = h[1].coerceAtMost(0.62f) } else { h[2] = h[2].coerceAtMost(0.58f); if (h[1] > 0.1f) h[1] = h[1].coerceAtLeast(0.8f) }
+        if (dark) { h[2] = 1f; h[1] = h[1].coerceAtMost(0.62f) } else {
+            // Se oscurece solo lo necesario para leerse bien (contraste 4.6 a 1).
+            if (h[1] > 0.1f) h[1] = h[1].coerceAtLeast(0.85f)
+            while (h[2] > 0.1f && (Color.luminance(panel) + 0.05f) / (Color.luminance(Color.HSVToColor(h)) + 0.05f) < 4.6f) h[2] -= 0.02f
+        }
         Color.HSVToColor(h)
     }
     private fun c(v: Long) = v.toInt()

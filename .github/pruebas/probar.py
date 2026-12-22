@@ -84,20 +84,24 @@ try:
     pad.tap('R3'); 
     sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
     start_y = None
-    for _ in range(3): pad.dpad(0, -1)
+    for _ in range(2): pad.dpad(0, -1)
     shot('buscando_campo'); pad.tap('A'); time.sleep(1.4); shot('teclado_abierto_solo')
-    if True:
-        pad.tap('Y') if False else None
-        for m in [(1, 0), (0, 0)]:
-            pad.tap('A'); 
-            if m != (0, 0): pad.stick('l', m[0], m[1], .1)
-        time.sleep(.5); shot('escribiendo')
-        pad.down('A'); time.sleep(.6); shot('acentos'); pad.up('A'); time.sleep(.4)
-        pad.tap('X'); pad.tap('L3'); shot('mayusculas'); pad.axis(lt=1); time.sleep(.2); pad.axis(lt=0); time.sleep(.5); shot('simbolos'); pad.tap('SELECT'); time.sleep(.4); shot('editar'); pad.tap('B'); time.sleep(.6); shot('teclado_cerrado')
+    # j-u-e: escribir con el joystick izquierdo, aceptar la sugerencia y poner un acento
+    def go(dx, dy, times=1):
+        for _ in range(times): pad.dpad(dx, dy)
+    go(1, 0, 2); pad.tap('A'); go(0, -1); pad.tap('A'); time.sleep(.5); shot('escribiendo')
+    go(0, -1, 2); shot('en_sugerencias'); pad.tap('A'); time.sleep(.5); shot('sugerencia_puesta')
+    go(0, 1, 2); pad.down('A'); time.sleep(.7); shot('acentos'); pad.up('A'); time.sleep(.5); shot('acento_puesto')
+    pad.tap('X'); pad.tap('L3'); shot('mayusculas'); pad.axis(lt=1); time.sleep(.2); pad.axis(lt=0); time.sleep(.5); shot('simbolos')
+    pad.tap('SELECT'); time.sleep(.4); shot('editar'); pad.tap('B'); time.sleep(.6); shot('teclado_cerrado')
+
+    # Pausa automática en una app marcada
+    sh('am', 'force-stop', 'com.google.android.calendar'); start(4); pad.tap('R3'); pad.dpad(0, -1); pad.tap('A'); shot('calendario_marcado')
+    sh('monkey', '-p', 'com.google.android.calendar', '1'); time.sleep(3); shot('pausa_automatica'); sh('input', 'keyevent', 'HOME'); time.sleep(1.5); pad.stick('r', .4, 0, .3); shot('regresa_solo')
 
     # En otra app: Ajustes del sistema
     sh('am', 'start', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3'); before = sh('dumpsys', 'window', 'displays')
-    pad.stick('l', 0, .9, 1.5); shot('ajustes_desplazado'); pad.tap('A'); time.sleep(1.5); shot('ajustes_clic'); pad.tap('B'); time.sleep(1); shot('ajustes_atras')
+    pad.stick('l', 0, .9, 1.5); shot('ajustes_desplazado'); time.sleep(1); pad.tap('A'); time.sleep(1.5); shot('ajustes_clic'); pad.tap('B'); time.sleep(1); shot('ajustes_atras')
 
     # Pausa con Menú + Ver
     pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6); shot('pausa'); start(); shot('inicio_pausado')
@@ -116,6 +120,9 @@ try:
     say(subprocess.run(['adb', 'emu', 'multidisplay', 'add', '1', '1920', '1080', '160', '0'], capture_output=True, text=True).stdout); time.sleep(6)
     start(0); shot('con_segunda_pantalla'); say(sh('dumpsys', 'SurfaceFlinger', '--display-id'))
     ids = re.findall(r'Display (\d+)', sh('dumpsys', 'SurfaceFlinger', '--display-id'))
+    top = lambda: [l.strip()[:150] for l in sh('dumpsys', 'activity', 'activities').splitlines() if 'ResumedActivity' in l]
+    sh('am', 'start', '--display', '2', '-f', '0x18000000', '-a', 'android.settings.SETTINGS'); time.sleep(4); t0 = top(); say(t0)
+    pad.stick('r', -.7, 0, .7); pad.tap('A'); time.sleep(2.5); say(top())
     pad.stick('r', .5, .3, .4)
     for i in ids[1:]: shot('segunda_' + i[-4:], i)
     pid2, bound = alive(); check('sigue vivo al final', bound and pid2 == pid)

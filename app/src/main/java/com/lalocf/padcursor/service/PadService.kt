@@ -221,7 +221,6 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
 
     // ---------------------------------------------------------------- Botones
     private val held: EnumSet<PadButton> = EnumSet.noneOf(PadButton::class.java)
-    private var comboUsed = false
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
         if (!Pad.isPad(e.device)) return false
@@ -248,16 +247,18 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     }
 
     private fun button(b: PadButton, down: Boolean) {
-        if (down) { held.add(b); Pad.pressed.add(b) } else { held.remove(b); Pad.pressed.remove(b) }
+        // Al pausar o seguir, Android reinicia su filtro y puede no avisar cuando se sueltan los botones:
+        // por eso solo cuenta soltar lo que aquí se vio presionar.
+        val known = if (down) held.add(b) else held.remove(b)
+        if (down) Pad.pressed.add(b) else Pad.pressed.remove(b)
         Pad.notifyChange()
-        // Menú + Ver: pausa o sigue, funcione lo que funcione en pantalla.
-        if (down && PadButton.START in held && PadButton.SELECT in held) { comboUsed = true; togglePause(); return }
-        if (!active) { if (held.isEmpty()) comboUsed = false; return }
+        if (down && PadButton.START in held && PadButton.SELECT in held) { togglePause(); held.clear(); Pad.pressed.clear(); Pad.notifyChange(); return }
+        if (!active || !known) return
         wake()
         val dual = b == PadButton.START || b == PadButton.SELECT
         if (dual) {
             // Actúan al soltar, para poder usarlos juntos.
-            if (!down) { if (!comboUsed) { press(b); release(b) }; if (PadButton.START !in held && PadButton.SELECT !in held) comboUsed = false }
+            if (!down) { press(b); release(b) }
             return
         }
         if (down) press(b) else release(b)

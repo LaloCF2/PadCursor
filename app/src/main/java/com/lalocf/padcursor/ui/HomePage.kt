@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.lalocf.padcursor.R
 import com.lalocf.padcursor.core.Pad
@@ -77,8 +78,8 @@ class HomePage(private val a: MainActivity) {
         }
     }
 
-    private fun buttons(): View = Grid(a, k.dp(250), k.dp(10), 3).apply {
-        fun cell(g: View, t: String) = addView(k.row(g, k.ellipsized(k.text(t, 16, face = Fonts.medium), 2).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(12) } }).apply { background = k.shape(pal.panel, 16); setPadding(k.dp(14), k.dp(11), k.dp(12), k.dp(11)); minimumHeight = k.dp(56) })
+    private fun buttons(): View = Grid(a, k.dp(250), k.dp(10), 4).apply {
+        fun cell(g: View, t: String) = addView(k.row(FrameLayout(a).apply { val s = g.layoutParams; addView(g, FrameLayout.LayoutParams(s.width, s.height, Gravity.CENTER)); layoutParams = LinearLayout.LayoutParams(k.dp(50), k.dp(34)) }, k.ellipsized(k.text(t, 16, face = Fonts.medium), 2).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(10) } }).apply { background = k.shape(pal.panel, 16); setPadding(k.dp(10), k.dp(11), k.dp(12), k.dp(11)); minimumHeight = k.dp(56) })
         fun ic(r: Int) = k.icon(r, pal.accentText, 30)
         cell(ic(R.drawable.ic_stick), if (Prefs.swapSticks) "Joystick izquierdo: cursor" else "Joystick derecho: cursor")
         cell(ic(R.drawable.ic_scroll), if (Prefs.swapSticks) "Joystick derecho: desplazar" else "Joystick izquierdo: desplazar")
@@ -93,7 +94,7 @@ class HomePage(private val a: MainActivity) {
             k.row().apply {
                 setPadding(k.dp(18), k.dp(14), k.dp(18), k.dp(14))
                 addView(k.icon(when (kind) { com.lalocf.padcursor.core.ScreenKind.BIG -> R.drawable.ic_monitor; com.lalocf.padcursor.core.ScreenKind.TABLET -> R.drawable.ic_tablet; else -> R.drawable.ic_phone }, if (here) pal.accentText else pal.soft, 28))
-                addView(k.col(k.text(kind.title, 16.5, face = Fonts.bold)).apply { addView(k.note("${d.mode.physicalWidth} x ${d.mode.physicalHeight}, ${Math.round(d.refreshRate)} Hz"), k.lp(top = 3)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(14) })
+                addView(k.col(k.text(kind.title, 16.5, face = Fonts.bold)).apply { addView(k.note("${Screens.size(a, d).let { "${it.width()} x ${it.height()}" }}, ${Math.round(d.refreshRate)} Hz"), k.lp(top = 3)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(14) })
                 addView(if (here) k.text("Cursor aquí", 15, pal.accentText, Fonts.bold) else k.button("Traer cursor") { s.useDisplay(d.displayId) })
             }
         }

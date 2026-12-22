@@ -267,7 +267,7 @@ class GamesPage(private val a: MainActivity) {
         val side = k.dp(if (a.widthDp >= 900) 36 else if (a.wide) 24 else 18)
         return ListView(a).apply {
             divider = null; selector = android.graphics.drawable.ColorDrawable(0); isVerticalScrollBarEnabled = false; clipToPadding = false; itemsCanFocus = true; descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-            setPadding(side, k.dp(if (a.wide) 26 else 18), side + (if (a.widthDp > 1300) k.dp(a.widthDp - 1240) else 0), k.dp(32))
+            setPadding(side, k.dp(if (a.wide) 26 else 18), side + (if (a.widthDp > 1660) k.dp(a.widthDp - 1630) else 0), k.dp(32))
             addHeaderView(head, null, false); this.adapter = adapter
         }
     }

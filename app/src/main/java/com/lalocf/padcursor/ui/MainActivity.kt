@@ -107,6 +107,8 @@ class MainActivity : Activity() {
             item.background = kit.pressable(if (on) kit.shape(if (wide) pal.panel else pal.raised, 16) else null, 16)
             v.first.imageTintList = ColorStateList.valueOf(if (on) pal.accentText else pal.soft); v.second.setTextColor(if (on) pal.ink else pal.soft)
         }
+        // Al navegar sin tocar la pantalla, el foco acompaña a la sección abierta.
+        if (!root.isInTouchMode && !same) (navItems[t]?.first?.parent as? View)?.requestFocus()
         val page: View = when (t) {
             Tab.HOME -> scroll(HomePage(this).build()); Tab.CURSOR -> scroll(CursorPage(this).build()); Tab.BUTTONS -> scroll(ButtonsPage(this).build())
             Tab.KEYBOARD -> scroll(KeyboardPage(this).build()); Tab.GAMES -> GamesPage(this).build()
@@ -120,7 +122,7 @@ class MainActivity : Activity() {
     fun pageBox(v: View): View {
         val side = kit.dp(if (widthDp >= 900) 36 else if (wide) 24 else 18)
         val avail = resources.displayMetrics.widthPixels
-        val max = kit.dp(1060)
+        val max = kit.dp(1420)
         return FrameLayout(this).apply { setPadding(side, kit.dp(if (wide) 26 else 18), side, kit.dp(32)); addView(v, FrameLayout.LayoutParams(if (avail > max + side * 2 + kit.dp(210)) max else -1, -2)) }
     }
     private fun scroll(v: View) = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; clipToPadding = false; addView(pageBox(v)) }
@@ -169,7 +171,7 @@ class MainActivity : Activity() {
         return super.dispatchGenericMotionEvent(e)
     }
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (direct && Pad.isPad(e.device)) Pad.buttonOf(e.keyCode)?.let { b: PadButton -> if (e.action == KeyEvent.ACTION_DOWN) Pad.pressed.add(b) else Pad.pressed.remove(b); Pad.notifyChange() }
+        if (Pad.isPad(e.device)) Pad.buttonOf(e.keyCode)?.let { b: PadButton -> if (e.action == KeyEvent.ACTION_DOWN && direct) Pad.pressed.add(b) else Pad.pressed.remove(b); Pad.notifyChange() }
         return super.dispatchKeyEvent(e)
     }
 
