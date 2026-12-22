@@ -22,7 +22,7 @@ class Pal(val dark: Boolean, val accent: Int, private val drop: Backdrop = Backd
     val shellEdge = c(if (dark) 0xFF4654A3 else 0xFFB9C4EA)
     val well = c(if (dark) 0xFF0B1029 else 0xFFD6DEF7)
     /** Fondo oscuro de las vistas previas, igual en claro y oscuro. */
-    val deep = c(0xFF0B1030)
+    val deep = c(if (dark) 0xFF161E4B else 0xFF0B1030)
     val good = if (dark) 0xFF63D98A.toInt() else 0xFF1D7F42.toInt()
     val warn = if (dark) 0xFFFFC857.toInt() else 0xFF8F6300.toInt()
     val onAccent = onColor(accent)

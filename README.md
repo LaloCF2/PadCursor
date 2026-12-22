@@ -8,31 +8,43 @@ Usa tu control como mouse y teclado en Android, encima de cualquier app. Pensado
 
 ## Qué hace
 
-- **Cursor** con el joystick derecho: 5 formas, 10 colores, estela, onda al hacer clic, y tamaño y velocidad guardados por pantalla.
-- **Clic, arrastrar, clic largo, doble clic y zoom.**
-- **Cruceta** que salta de botón en botón.
-- **Teclado para el control** en español: acentos, ñ, símbolos, copiar y pegar, y sugerencias que aprenden de ti. Se abre solo al tocar un campo de texto.
-- **Rueda de herramientas** con 24 acciones: inicio, recientes, captura, volumen, música, pantalla dividida y más.
+- **Cualquier control:** reconoce Xbox, PlayStation 3, 4 y 5, Nintendo Switch, Stadia y genéricos, y muestra su dibujo y sus símbolos. Si Android lee mal alguno, *Enseñarle los botones* lo aprende.
+- **Cursor** con el joystick derecho, el pad táctil de PlayStation o inclinando el control. 6 formas, colores, estela, y tamaño y velocidad por pantalla.
+- **Teclado para el control** en español, con acentos, símbolos, emojis, frases rápidas y sugerencias. Cinco temas, transparencia, y se acomoda solo para no tapar lo que escribes.
+- **Rueda de herramientas** en tres estilos, con el tamaño, el lugar y el contenido que quieras, también apps.
+- **Cambiar de app** con la cruceta.
+- **Modo juego:** el control queda libre para jugar y el teclado sale solo cuando el juego pide texto.
+- **Luz, vibración y batería:** color y efectos de la luz en PlayStation 4 y 5, vibración a tu gusto, nivel de batería y modo ahorro.
 - **Pantallas externas:** al conectar un monitor o una TV, el cursor se pasa solo.
-- **Pausa automática en juegos**, para que el control quede libre.
-- **Todos los botones se pueden cambiar.**
+- **Cada botón** puede tener una acción al presionarlo y otra al mantenerlo, y cada app puede tener sus propios ajustes.
 
 ## Botones de inicio
 
-| Botón | Normal | Con el teclado abierto |
-|---|---|---|
-| Joystick derecho | Mover el cursor | Mover el cursor |
-| Joystick izquierdo | Desplazar | Elegir tecla |
-| Cruceta | Saltar entre botones | Elegir tecla |
-| A | Clic, mantén para arrastrar | Escribir, mantén para acentos |
-| B | Atrás | Cerrar |
-| X | Clic largo | Borrar |
-| Y | Abrir teclado | Espacio |
-| LB / RB | Recientes / Notificaciones | Mover dentro del texto |
-| LT / RT | Cursor lento / rápido | Símbolos / Clic |
-| Presionar joystick izq. / der. | Doble clic / Centrar cursor | Mayúsculas / Mover el teclado |
-| Ver / Menú | Inicio / Rueda | Editar / Intro |
-| **Menú + Ver** | **Pausar o seguir** | **Pausar o seguir** |
+| Xbox | PlayStation | Normal | Con el teclado abierto |
+|---|---|---|---|
+| Joystick derecho | Igual | Mover el cursor | Mover el cursor |
+| Joystick izquierdo | Igual | Desplazar | Elegir tecla |
+| Cruceta | Igual | Saltar entre botones | Elegir tecla |
+| A | Cruz | Clic, mantén para arrastrar | Escribir, mantén para acentos |
+| B | Círculo | Atrás | Cerrar |
+| X | Cuadrado | Clic largo | Borrar |
+| Y | Triángulo | Abrir teclado | Espacio |
+| LB / RB | L1 / R1 | Cambiar de app / Notificaciones | Mover dentro del texto |
+| LT / RT | L2 / R2 | Cursor lento / rápido | Símbolos / Clic |
+| Joystick izq. / der. | L3 / R3 | Doble clic / Centrar cursor | Mayúsculas / Acomodar el teclado |
+| Ver / Menú | Share / Options | Inicio / Rueda | Editar / Intro |
+| **Menú + Ver** | **Options + Share** | **Pausar o seguir** | **Pausar o seguir** |
+
+En los juegos: **Ver + Y** abre el teclado y **Ver + X** trae el cursor.
+
+## Qué puede hacer cada control
+
+| | Xbox | PlayStation 4 y 5 | PlayStation 3 |
+|---|---|---|---|
+| Conexión | Bluetooth o cable | Bluetooth o cable | Cable |
+| Vibración | Sí | Sí | Sí |
+| Luz de color | No la abre a las apps | Sí | No tiene |
+| Pad táctil y giroscopio | No tiene | Sí | Solo si Android lo lee |
 
 ## Activarla
 
@@ -48,7 +60,7 @@ Cada cambio en `main` compila un APK de prueba en **Actions → Compilar APK →
 
 La firma usa los secretos `ANDROID_KEYSTORE` y `ANDROID_KEYSTORE_PASSWORD`.
 
-La rama `desarrollo` prueba la app en un Android virtual con un control simulado y deja las capturas en la rama `capturas`.
+La rama `desarrollo` prueba la app en un Android virtual con controles de Xbox y de PlayStation 4 simulados y deja las capturas en la rama `capturas`.
 
 ---
 
