@@ -1,0 +1,11 @@
+name: Verificar firma
+on: { push: { branches: [verificar-firma] } }
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          T=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $T/apksigner verify -v --print-certs --min-sdk-version 34 a.apk | grep -E "Verif|v2|SHA-256" | while read -r l; do echo "::notice::$l"; done
+          $T/zipalign -c -p 4 a.apk && echo "::notice::zipalign bien"
