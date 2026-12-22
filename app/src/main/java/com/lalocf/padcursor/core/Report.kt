@@ -5,6 +5,8 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.view.InputDevice
 import android.view.MotionEvent
+import com.lalocf.padcursor.motor.Motor
+import com.lalocf.padcursor.service.PadService
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -38,6 +40,8 @@ object Report {
             appendLine("  ${d.name} (${"%04x:%04x".format(d.vendorId, d.productId)})")
             appendLine("  ejes: " + d.motionRanges.joinToString { MotionEvent.axisToString(it.axis) })
         }
+        appendLine("Equipos: " + Gear.all.joinToString { "${it.type.title} ${it.name}" + (it.batteryText?.let { b -> " $b" } ?: "") + if (it.on) "" else " (apagado)" }.ifEmpty { "ninguno" })
+        PadService.instance?.let { s -> appendLine("Modo avanzado: ${Motor.state}, cursor ${Prefs.pointer}, clic ${Prefs.clickAs}, puente ${if (s.bridging) "activo" else s.bridgeError ?: "apagado"}. Rendimiento ${Prefs.perf}, fresco ${s.cool}") }
         if (Pad.connected) appendLine("  en uso: ${Pad.detectedKind}, ${Pad.abilities()}")
         appendLine("Notas:")
         synchronized(notes) { notes.forEach { appendLine("  $it") } }

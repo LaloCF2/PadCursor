@@ -16,17 +16,22 @@ import com.lalocf.padcursor.core.Report
 import com.lalocf.padcursor.core.ScreenKind
 import com.lalocf.padcursor.core.Screens
 import com.lalocf.padcursor.overlay.CursorLayer
+import com.lalocf.padcursor.overlay.CursorSurface
+import com.lalocf.padcursor.overlay.CursorView
 import com.lalocf.padcursor.overlay.KeyboardView
 import com.lalocf.padcursor.overlay.PillView
 import com.lalocf.padcursor.overlay.SwitcherView
 import com.lalocf.padcursor.overlay.WheelView
 
 /** Todo lo que PadCursor dibuja encima de una pantalla. Si la pantalla cambia de tamaño o gira, se vuelve a medir solo. */
-class Stage(service: PadService, val display: Display) {
+class Stage(private val service: PadService, val display: Display) {
     private val ctx: Context = service.createWindowContext(display, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null)
     private val wm = ctx.getSystemService(WindowManager::class.java)
     private val root = FrameLayout(ctx)
-    val cursor = CursorLayer(ctx)
+    lateinit var cursor: CursorView; private set
+    private var layer: CursorLayer? = null
+    /** Ventana de un punto que solo sirve para que la pantalla no se apague mientras se usa el control. */
+    private val awake = View(ctx)
     val wheel = WheelView(ctx)
     val switcher = SwitcherView(ctx)
     private val pill = PillView(ctx)
@@ -37,6 +42,8 @@ class Stage(service: PadService, val display: Display) {
     var h = 0; private set
     private val origin = IntArray(2)
     val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
+    /** Lo que avanza una muesca de la rueda del mouse en esta pantalla. */
+    val notch = android.view.ViewConfiguration.get(ctx).scaledVerticalScrollFactor.coerceAtLeast(1f)
     var kind: ScreenKind = Screens.kind(ctx, display); private set
     /** Unidad de dibujo: 1 en una pantalla de 1080 de lado corto. */
     val unit get() = minOf(w, h).coerceAtLeast(1) / 1080f
@@ -56,13 +63,19 @@ class Stage(service: PadService, val display: Display) {
         title = "PadCursor"
     }
 
+    private val awakeParams = LayoutParams(1, 1, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START; fitInsetsTypes = 0; title = "PadCursor despierto" }
+
     fun attach(): Boolean = try {
         val b = wm.maximumWindowMetrics.bounds
         w = b.width(); h = b.height(); x = w / 2f; y = h / 2f
-        listOf<View>(wheel, switcher, cursor, pill).forEach { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        cursor = runCatching { CursorSurface(service, display.displayId) { service.cool } }.getOrElse { Report.note("Cursor en capa completa: $it"); CursorLayer(ctx).also { layer = it } }
+        listOfNotNull<View>(wheel, switcher, layer, pill).forEach { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        root.addOnLayoutChangeListener { _, l, t, r, bot, ol, ot, or, ob -> if (r - l != or - ol || bot - t != ob - ot) resized(r - l, bot - t) }
-        wm.addView(root, params); attached = true
+        // Mientras no hay rueda ni avisos, esta ventana se esconde por completo para no gastar nada.
+        root.viewTreeObserver.addOnGlobalLayoutListener { if (layer == null && root.visibility == View.VISIBLE && !wheel.isShown && !switcher.isShown && !pill.isShown) root.visibility = View.GONE }
+        ctx.registerComponentCallbacks(configs)
+        wm.addView(root, params); wm.addView(awake, awakeParams); attached = true
+        if (layer == null) root.visibility = View.GONE
         applyStyle()
         Report.note("Pantalla ${display.displayId} lista: ${w}x$h, $kind")
         true
@@ -72,15 +85,21 @@ class Stage(service: PadService, val display: Display) {
 
     fun detach() {
         hideKeyboard(false)
-        if (attached) runCatching { wm.removeViewImmediate(root) }
+        if (::cursor.isInitialized) cursor.close()
+        ctx.unregisterComponentCallbacks(configs)
+        if (attached) { runCatching { wm.removeViewImmediate(root) }; runCatching { wm.removeViewImmediate(awake) } }
         attached = false
     }
+
+    private val configs = object : android.content.ComponentCallbacks { override fun onConfigurationChanged(c: android.content.res.Configuration) = measure(); override fun onLowMemory() {} }
+    /** La pantalla pudo girar o cambiar de resolución. */
+    fun measure() { if (!attached) return; val b = wm.maximumWindowMetrics.bounds; if (b.width() != w || b.height() != h) resized(b.width(), b.height()) }
+    private fun raise() { if (root.visibility != View.VISIBLE) root.visibility = View.VISIBLE }
 
     private fun resized(nw: Int, nh: Int) {
         if (nw <= 0 || nh <= 0) return
         val fx = x / w.coerceAtLeast(1); val fy = y / h.coerceAtLeast(1)
         w = nw; h = nh; kind = Screens.kind(ctx, display)
-        root.getLocationOnScreen(origin)
         applyStyle(); cursor.jumped(); moveTo(fx * w, fy * h)
         kb?.let { v -> v.post { layoutKeyboard() } }
     }
@@ -91,7 +110,7 @@ class Stage(service: PadService, val display: Display) {
         // En pantallas grandes todo se ve de más lejos o más cerca según el tamaño real: la rueda ocupa menos.
         wheel.radius = unit * (if (kind == ScreenKind.PHONE) 285f else 215f) * Prefs.wheelSize
         switcher.unit = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f
-        cursor.postInvalidateOnAnimation()
+        cursor.restyle()
         kb?.let { it.glass = if (gameGlass) Prefs.kbGameOpacity else Prefs.kbOpacity; it.restyle(); layoutKeyboard() }
     }
 
@@ -101,14 +120,14 @@ class Stage(service: PadService, val display: Display) {
     }
 
     fun keepOn(on: Boolean) {
-        val f = if (on) params.flags or LayoutParams.FLAG_KEEP_SCREEN_ON else params.flags and LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
-        if (f != params.flags && attached) { params.flags = f; runCatching { wm.updateViewLayout(root, params) } }
+        if (awake.keepScreenOn != on && attached) awake.keepScreenOn = on
     }
 
-    fun pill(msg: String, icon: Int) = pill.show(msg, icon)
+    fun pill(msg: String, icon: Int) { raise(); pill.show(msg, icon) }
 
     // --- Rueda y cambiador de apps ---
-    fun openWheel() = wheel.show(x, y, w.toFloat(), h.toFloat())
+    fun openSwitcher(l: List<String>, start: Int) { raise(); switcher.show(l, start) }
+    fun openWheel() { raise(); wheel.show(x, y, w.toFloat(), h.toFloat()) }
 
     // --- Teclado ---
     private val kbParams = LayoutParams(
@@ -131,7 +150,7 @@ class Stage(service: PadService, val display: Display) {
         return try {
             wm.addView(v, kbParams); kb = v
             // El cursor debe quedar por encima del teclado.
-            wm.removeViewImmediate(root); wm.addView(root, params)
+            if (layer != null) { wm.removeViewImmediate(root); wm.addView(root, params) }
             v.alpha = 0f; v.translationY = 60f * unit
             v.animate().alpha(1f).translationY(0f).setDuration(190).start()
             v

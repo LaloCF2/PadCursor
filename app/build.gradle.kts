@@ -11,8 +11,8 @@ android {
         applicationId = "com.lalocf.padcursor"
         minSdk = 34          // Android 14: primera versión que entrega los joysticks a un servicio en segundo plano
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     val store = System.getenv("PADCURSOR_KEYSTORE")
@@ -35,5 +35,12 @@ android {
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
+    buildFeatures { buildConfig = false }
     lint { abortOnError = false; checkReleaseBuilds = false }
+}
+
+dependencies {
+    // Permiso avanzado opcional: cursor del sistema y giro dentro de los juegos
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 }

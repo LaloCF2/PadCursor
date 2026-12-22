@@ -1,0 +1,158 @@
+package com.lalocf.padcursor.motor
+
+import android.os.Binder
+import android.os.IBinder
+import android.os.Parcel
+import android.os.SystemClock
+import android.system.Os
+import android.system.OsConstants
+import android.system.StructPollfd
+import android.view.InputDevice
+import android.view.InputEvent
+import android.view.KeyEvent
+import android.view.MotionEvent
+import java.io.FileDescriptor
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.system.exitProcess
+
+/**
+ * La parte que corre con el permiso de Shizuku (el mismo que tiene una computadora por USB), en su propio proceso.
+ * Solo hace lo que una app normal no puede: mandar eventos de mouse de verdad, crear un mouse y un control
+ * virtuales, y cambiar el ajuste que pasa la vibración al control. Se cierra junto con PadCursor.
+ */
+class MotorServer : Binder() {
+    override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+        try {
+            when (code) {
+                POINTER -> pointer(data.readInt(), data.readInt(), data.readFloat(), data.readFloat(), data.readInt(), data.readInt(), data.readFloat(), data.readFloat())
+                KEY -> key(data.readInt(), data.readInt())
+                MOUSE_ON -> { if (data.readInt() == 1) mouse = mouse ?: Uhid("PadCursor Mouse", 0x1209, 0x5061, Uhid.BUS_VIRTUAL, MOUSE_MAP) {} else { mouse?.close(); mouse = null }; reply?.writeInt(1) }
+                MOUSE -> moveMouse(data.readInt(), data.readInt(), data.readInt(), data.readInt(), data.readInt())
+                GAME_ON -> { val v = data.readInt(); val p = data.readInt(); val cb = data.readStrongBinder(); game?.close(); val g = GameBridge(v, p, cb); game = g; reply?.writeString(g.start()) }
+                GAME_OFF -> { game?.close(); game = null; reply?.writeInt(1) }
+                TILT -> game?.tilt(data.readFloat(), data.readFloat(), data.readFloat())
+                VIBRATE_PADS -> { val on = data.readInt(); reply?.writeString(shell("settings", "put", "system", "vibrate_input_devices", "$on")) }
+                VERSION_ASK -> reply?.writeInt(VERSION)
+                DESTROY -> { mouse?.close(); game?.close(); exitProcess(0) }
+                else -> return super.onTransact(code, data, reply, flags)
+            }
+        } catch (e: Throwable) {
+            android.util.Log.w("PadCursor", "Motor, orden $code: $e")
+            if (flags and IBinder.FLAG_ONEWAY == 0) reply?.writeString("error: $e")
+        }
+        return true
+    }
+
+    // ---- Eventos en una posición exacta
+    private val inputManager by lazy { Class.forName("android.hardware.input.InputManagerGlobal").getMethod("getInstance").invoke(null)!! }
+    private val inject by lazy { inputManager.javaClass.getMethod("injectInputEvent", InputEvent::class.java, Int::class.javaPrimitiveType) }
+    private val setDisplay by lazy { InputEvent::class.java.getMethod("setDisplayId", Int::class.javaPrimitiveType) }
+    private val setButton by lazy { MotionEvent::class.java.getMethod("setActionButton", Int::class.javaPrimitiveType) }
+    private var downAt = 0L; private var buttons = 0; private var hovering = false
+    private val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0 })
+    private val coords = arrayOf(MotionEvent.PointerCoords())
+
+    private fun send(action: Int, x: Float, y: Float, display: Int, touch: Boolean, h: Float = 0f, v: Float = 0f, button: Int = 0) {
+        val now = SystemClock.uptimeMillis()
+        props[0].toolType = if (touch) MotionEvent.TOOL_TYPE_FINGER else MotionEvent.TOOL_TYPE_MOUSE
+        coords[0].apply { clear(); this.x = x; this.y = y; pressure = if (buttons != 0 || (touch && action != MotionEvent.ACTION_UP)) 1f else 0f; size = if (touch) 1f else 0f; setAxisValue(MotionEvent.AXIS_HSCROLL, h); setAxisValue(MotionEvent.AXIS_VSCROLL, v) }
+        val e = MotionEvent.obtain(if (downAt == 0L) now else downAt, now, action, 1, props, coords, 0, if (touch) 0 else buttons, 1f, 1f, 0, 0, if (touch) InputDevice.SOURCE_TOUCHSCREEN else InputDevice.SOURCE_MOUSE, 0)
+        setDisplay.invoke(e, display); if (button != 0) setButton.invoke(e, button)
+        inject.invoke(inputManager, e, 0); e.recycle()
+    }
+    private fun pointer(kind: Int, display: Int, x: Float, y: Float, button: Int, tool: Int, h: Float, v: Float) {
+        val touch = tool == 1
+        when (kind) {
+            HOVER -> { send(if (hovering) MotionEvent.ACTION_HOVER_MOVE else MotionEvent.ACTION_HOVER_ENTER, x, y, display, false); hovering = true }
+            LEAVE -> if (hovering) { send(MotionEvent.ACTION_HOVER_EXIT, x, y, display, false); hovering = false }
+            DOWN -> {
+                if (hovering) { send(MotionEvent.ACTION_HOVER_EXIT, x, y, display, false); hovering = false }
+                downAt = SystemClock.uptimeMillis(); buttons = if (touch) 0 else button
+                send(MotionEvent.ACTION_DOWN, x, y, display, touch); if (!touch) send(MotionEvent.ACTION_BUTTON_PRESS, x, y, display, false, button = button)
+            }
+            MOVE -> if (downAt != 0L) send(MotionEvent.ACTION_MOVE, x, y, display, touch)
+            UP -> if (downAt != 0L) { val b = buttons; buttons = 0; if (!touch) send(MotionEvent.ACTION_BUTTON_RELEASE, x, y, display, false, button = b); send(MotionEvent.ACTION_UP, x, y, display, touch); downAt = 0L }
+            CANCEL -> if (downAt != 0L) { buttons = 0; send(MotionEvent.ACTION_CANCEL, x, y, display, touch); downAt = 0L }
+            SCROLL -> send(MotionEvent.ACTION_SCROLL, x, y, display, false, h, v)
+        }
+    }
+    private fun key(code: Int, display: Int) {
+        val t = SystemClock.uptimeMillis()
+        for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val e = KeyEvent(t, SystemClock.uptimeMillis(), a, code, 0, 0, -1, 0, 0, InputDevice.SOURCE_KEYBOARD); setDisplay.invoke(e, display); inject.invoke(inputManager, e, 0)
+        }
+    }
+
+    // ---- Mouse del sistema
+    private var mouse: Uhid? = null
+    private fun moveMouse(dx: Int, dy: Int, b: Int, wheel: Int, side: Int) {
+        mouse?.report(ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN).put(1).put(b.toByte()).putShort(dx.toShort()).putShort(dy.toShort()).putShort(wheel.toShort()).putShort(side.toShort()).array())
+    }
+
+    private var game: GameBridge? = null
+
+    companion object {
+        const val VERSION = 3
+        const val POINTER = 1; const val KEY = 2; const val MOUSE_ON = 3; const val MOUSE = 4; const val GAME_ON = 5; const val GAME_OFF = 6; const val TILT = 7; const val VIBRATE_PADS = 8; const val VERSION_ASK = 9
+        /** Código con el que Shizuku pide cerrar el proceso. */
+        const val DESTROY = 16777115
+        const val HOVER = 0; const val DOWN = 1; const val MOVE = 2; const val UP = 3; const val SCROLL = 4; const val LEAVE = 5; const val CANCEL = 6
+
+        fun shell(vararg c: String): String = ProcessBuilder(*c).redirectErrorStream(true).start().let { p -> val s = p.inputStream.bufferedReader().readText(); p.waitFor(); s.trim() }
+        fun hex(s: String): ByteArray = s.filter { !it.isWhitespace() }.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+        /** Mouse de 5 botones, movimiento de 16 bits y rueda vertical y horizontal de alta resolución (120 = una muesca). */
+        private val MOUSE_MAP = hex("""
+            05 01 09 02 A1 01 85 01 09 01 A1 00
+            05 09 19 01 29 05 15 00 25 01 75 01 95 05 81 02 75 03 95 01 81 03
+            05 01 09 30 09 31 16 01 80 26 FF 7F 75 10 95 02 81 06
+            A1 02 85 02 09 48 15 00 25 01 35 01 45 78 75 02 95 01 A4 B1 02
+            85 01 09 38 16 01 80 26 FF 7F 35 00 45 00 75 10 81 06 C0
+            A1 02 85 02 09 48 B4 B1 02 35 00 45 00 75 04 B1 03
+            85 01 05 0C 0A 38 02 16 01 80 26 FF 7F 75 10 95 01 81 06 C0
+            C0 C0""")
+    }
+}
+
+/** Un aparato virtual creado con uhid, la misma puerta que usa Android para los controles Bluetooth. */
+class Uhid(name: String, vendor: Int, product: Int, bus: Int, map: ByteArray, private val onOutput: (ByteArray) -> Unit) {
+    private val fd: FileDescriptor = Os.open("/dev/uhid", OsConstants.O_RDWR, 0)
+    @Volatile private var open = true
+    private val reader: Thread
+
+    init {
+        val b = ByteBuffer.allocate(280 + map.size).order(ByteOrder.nativeOrder())
+        b.putInt(CREATE2); b.put(name.toByteArray().copyOf(127)); b.position(4 + 256)
+        b.putShort(map.size.toShort()).putShort(bus.toShort()).putInt(vendor).putInt(product).putInt(1).putInt(0).put(map)
+        Os.write(fd, b.array(), 0, b.capacity())
+        reader = Thread({ listen() }, "uhid").apply { isDaemon = true; start() }
+    }
+
+    fun report(d: ByteArray) {
+        if (!open) return
+        val b = ByteBuffer.allocate(6 + d.size).order(ByteOrder.nativeOrder()); b.putInt(INPUT2).putShort(d.size.toShort()).put(d)
+        synchronized(this) { if (open) Os.write(fd, b.array(), 0, b.capacity()) }
+    }
+
+    /** El kernel hace preguntas al crear el aparato; si nadie contesta se queda esperando. */
+    private fun listen() {
+        val buf = ByteBuffer.allocate(4380).order(ByteOrder.nativeOrder()); val poll = StructPollfd().apply { fd = this@Uhid.fd; events = OsConstants.POLLIN.toShort() }
+        while (open) try {
+            if (Os.poll(arrayOf(poll), 300) <= 0 || !open) continue
+            buf.clear(); val n = Os.read(fd, buf); if (n <= 0) continue
+            when (buf.getInt(0)) {
+                OUTPUT -> { val size = buf.getShort(4 + 4096).toInt() and 0xFFFF; onOutput(buf.array().copyOfRange(4, 4 + size.coerceAtMost(4096))) }
+                GET_REPORT -> write(ByteBuffer.allocate(12 + 4).order(ByteOrder.nativeOrder()).putInt(GET_REPLY).putInt(buf.getInt(4)).putShort(0).putShort(2).put(buf.get(8)).put(1))
+                SET_REPORT -> write(ByteBuffer.allocate(10).order(ByteOrder.nativeOrder()).putInt(SET_REPLY).putInt(buf.getInt(4)).putShort(0))
+            }
+        } catch (e: Exception) { if (open) Thread.sleep(50) }
+    }
+    private fun write(b: ByteBuffer) = synchronized(this) { if (open) Os.write(fd, b.array(), 0, b.capacity()) }
+    fun close() { synchronized(this) { if (!open) return; open = false }; if (Thread.currentThread() !== reader) reader.join(500); runCatching { Os.close(fd) } }
+
+    companion object {
+        const val BUS_VIRTUAL = 6; const val BUS_BLUETOOTH = 5
+        private const val OUTPUT = 6; private const val GET_REPORT = 9; private const val GET_REPLY = 10; private const val CREATE2 = 11; private const val INPUT2 = 12; private const val SET_REPORT = 13; private const val SET_REPLY = 14
+    }
+}

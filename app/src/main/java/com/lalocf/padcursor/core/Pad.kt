@@ -32,6 +32,8 @@ object Pad {
     // --- Qué trae el mando conectado
     var hasLight = false; private set
     var hasPlayers = false; private set
+    /** Solo se le puede cambiar el brillo, no el color. */
+    var hasDimmer = false; private set
     var hasTouchpad = false; private set
     var hasGyro = false; private set
     var hasRumble = false; private set
@@ -54,25 +56,28 @@ object Pad {
 
     fun idOf(d: InputDevice?) = "%04x_%04x".format(d?.vendorId ?: 0, d?.productId ?: 0)
 
+    /** Los que crea el motor avanzado (mouse y control virtuales): no son equipos del usuario. */
+    fun isOurs(d: InputDevice?) = d != null && d.name.startsWith("PadCursor")
     fun isPad(d: InputDevice?): Boolean {
-        if (d == null || d.isVirtual) return false
+        if (d == null || d.isVirtual || isOurs(d)) return false
         if (d.supportsSource(InputDevice.SOURCE_JOYSTICK) && d.getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_JOYSTICK) != null) return true
         return d.supportsSource(InputDevice.SOURCE_GAMEPAD) && d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)[0]
     }
-    private fun pointer(d: InputDevice) = d.sources and (InputDevice.SOURCE_MOUSE or InputDevice.SOURCE_TOUCHPAD) and InputDevice.SOURCE_CLASS_MASK.inv() != 0
+    fun pointer(d: InputDevice) = d.sources and (InputDevice.SOURCE_MOUSE or InputDevice.SOURCE_TOUCHPAD) and InputDevice.SOURCE_CLASS_MASK.inv() != 0
     /** El pad táctil de un mando de PlayStation; según el sistema llega junto con el mando o como aparato aparte. */
     fun isPadTouch(d: InputDevice?) = d != null && !d.isVirtual && pointer(d) && (isPad(d) || (d.vendorId == 0x054c && device?.vendorId == 0x054c))
     /** Hay un mouse de verdad conectado: entonces no se toca nada del mouse. */
-    fun realMouse() = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.any { !it.isVirtual && it.isExternal && pointer(it) && !isPadTouch(it) }
+    fun realMouse() = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.any { !it.isVirtual && !isOurs(it) && it.isExternal && pointer(it) && !isPadTouch(it) }
 
     /** Vuelve a buscar el control. Regresa true si cambió. */
     fun refreshDevices(): Boolean {
         axes.clear(); maps.clear()
         val every = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }
-        all = every.filter { isPad(it) }
+        all = every.filter { isPad(it) && usable(it) }
         return choose(all.firstOrNull { it.id == device?.id } ?: all.firstOrNull())
     }
     /** Pasa a otro control (por ejemplo, el que se acaba de tocar). */
+    fun usable(d: InputDevice) = "${GearType.PAD.name}_${idOf(d)}_${d.name}" !in Prefs.gearOff
     fun use(d: InputDevice?) { if (d != null && d.id != device?.id && isPad(d)) choose(d) }
 
     private fun choose(next: InputDevice?): Boolean {
@@ -81,7 +86,7 @@ object Pad {
         if (next == null) reset()
         detected = PadKind.detect(next)
         val lights = runCatching { next?.lightsManager?.lights }.getOrNull().orEmpty()
-        hasLight = lights.any { it.hasRgbControl() }; hasPlayers = lights.any { it.type == Light.LIGHT_TYPE_PLAYER_ID }
+        hasLight = lights.any { it.hasRgbControl() }; hasDimmer = !hasLight && lights.any { it.type == Light.LIGHT_TYPE_INPUT && it.hasBrightnessControl() }; hasPlayers = lights.any { it.type == Light.LIGHT_TYPE_PLAYER_ID }
         hasGyro = runCatching { next?.sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) != null }.getOrDefault(false)
         hasRumble = runCatching { next?.vibratorManager?.vibratorIds?.isNotEmpty() == true }.getOrDefault(false)
         hasTouchpad = InputDevice.getDeviceIds().toList().any { isPadTouch(InputDevice.getDevice(it)) }
@@ -94,8 +99,7 @@ object Pad {
 
     fun readBattery() {
         val s = runCatching { device?.batteryState }.getOrNull()
-        val c = s?.takeIf { it.isPresent }?.capacity ?: -1f
-        battery = if (c in 0f..1f) c else -1f
+        battery = device?.let { Gear.level(it) } ?: -1f
         charging = s != null && (s.status == BatteryState.STATUS_CHARGING || s.status == BatteryState.STATUS_FULL)
     }
     val batteryText get() = if (battery < 0) null else "${Math.round(battery * 100)}%"

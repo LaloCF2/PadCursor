@@ -29,7 +29,10 @@ import com.lalocf.padcursor.core.KbKeys
 import com.lalocf.padcursor.core.KbLetters
 import com.lalocf.padcursor.core.KbPlace
 import com.lalocf.padcursor.core.KbShape
+import com.lalocf.padcursor.core.KbLayout
 import com.lalocf.padcursor.core.KbTheme
+import com.lalocf.padcursor.core.GameGyro
+import com.lalocf.padcursor.core.Perf
 import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.PadAction
 import com.lalocf.padcursor.core.PadButton
@@ -93,6 +96,7 @@ class CursorPage(private val a: MainActivity) {
         left.addView(k.section("Tamaño y velocidad"), k.lp(top = 26))
         left.addView(k.note("Cada pantalla guarda lo suyo y se aplica solo al cambiar."), k.lp(top = 4))
         left.addView(k.panel(k.padded(k.choices(ScreenKind.values().toList(), a.currentKind(), { it.title }) { sizes(it) }), per), k.lp(top = 12))
+        left.addView(k.section("Qué cursor usar"), k.lp(top = 28)); left.addView(a.pointerPanel { a.show(Tab.CURSOR) }, k.lp(top = 12))
         val right = k.col(k.section("Aspecto"))
         right.addView(k.panel(
             k.pick("Forma", CursorStyle.values().toList(), Prefs.style, { it.title }) { Prefs.style = it; prev.invalidate() },
@@ -102,6 +106,8 @@ class CursorPage(private val a: MainActivity) {
             k.toggle("Onda al hacer clic", null, Prefs.ripple) { Prefs.ripple = it },
             k.slider("Ocultar sin usarlo", 0f, 30f, Prefs.hideSeconds.toFloat(), { if (it < 1f) "Nunca" else "${it.toInt()} s" }) { Prefs.hideSeconds = it.toInt() },
         ), k.lp(top = 12))
+        right.addView(k.section("Rendimiento"), k.lp(top = 28))
+        right.addView(k.panel(k.pick("El equipo trabaja", Perf.values().toList(), Prefs.perf, { it.title }, "Automático baja el ritmo si Android avisa que se está calentando. Fresco usa la mitad de los cuadros y quita la estela.") { Prefs.perf = it }), k.lp(top = 12))
         return a.twoColumns("Cursor", left, right)
     }
 }
@@ -196,13 +202,15 @@ class KeyboardPage(private val a: MainActivity) {
         val paper = Paper(a, pal).apply { val m = k.dp(12); setPadding(m, m, m, m); addView(KeyboardHolder(a, kbv), FrameLayout.LayoutParams(-1, -2)) }
         val left = k.col(); left.addView(paper, k.lp())
         left.addView(k.note("Así se ve encima de una app clara y de una oscura. Toca las teclas para probarlo."), k.lp(top = 10))
-        left.addView(k.section("Diseño"), k.lp(top = 24))
+        left.addView(k.section("Estilos listos"), k.lp(top = 24)); left.addView(a.kbStyles { a.show(Tab.KEYBOARD) }, k.lp(top = 12))
+        left.addView(k.section("A tu gusto"), k.lp(top = 26))
         left.addView(k.panel(
             k.pick("Tema", KbTheme.values().toList(), Prefs.kbTheme, { it.title }) { Prefs.kbTheme = it; re() },
             k.slider("Opacidad", 0.15f, 1f, Prefs.kbOpacity, ::pct) { Prefs.kbOpacity = it; re() },
             k.pick("Teclas", KbKeys.values().toList(), Prefs.kbKeys, { it.title }) { Prefs.kbKeys = it; re() },
             k.pick("Esquinas", KbShape.values().toList(), Prefs.kbShape, { it.title }) { Prefs.kbShape = it; re() },
             k.slider("Tamaño de las letras", 0.8f, 1.4f, Prefs.kbFont, ::pct) { Prefs.kbFont = it; re() },
+            k.pick("Teclas de función", KbLayout.values().toList(), Prefs.kbLayout, { it.title }) { Prefs.kbLayout = it; re() },
             k.pick("Orden de las letras", KbLetters.values().toList(), Prefs.kbLetters, { it.title }) { Prefs.kbLetters = it; re() },
             k.toggle("Fila de números", "Sin ella el teclado tapa menos.", Prefs.kbNumbers) { Prefs.kbNumbers = it; re() },
             k.toggle("Mostrar lo que escribes arriba", null, Prefs.kbPreview) { Prefs.kbPreview = it; re() },
@@ -266,6 +274,7 @@ class AppsPage(private val a: MainActivity) {
             k.pick("En esta app", Mode.values().toList(), mode(r), { it.title }, if (r.game) "Android la marca como juego." else "En modo juego el control le llega directo a la app.") { set(r, it); done() },
             k.slider("Velocidad del cursor aquí", 0.3f, 2.5f, Prefs.appSpeed(r.pkg), ::pct) { Prefs.setAppSpeed(r.pkg, Math.round(it * 20) / 20f); done() },
             k.pick("Cruceta aquí", listOf<DpadMode?>(null) + DpadMode.values(), Prefs.appDpad(r.pkg), { it?.title ?: "Igual que siempre" }) { Prefs.setAppDpad(r.pkg, it); done() },
+            k.pick("Giro del control aquí", listOf<GameGyro?>(null) + GameGyro.values(), Prefs.appGyro(r.pkg), { it?.title ?: "Igual que siempre" }, "Solo en modo juego, con un control que tenga giroscopio y el modo avanzado.") { Prefs.setAppGyro(r.pkg, it); done() },
             k.toggle("Siempre en el cambiador de apps", null, r.pkg in Prefs.pinned) { Prefs.pinned = if (it) Prefs.pinned + r.pkg else Prefs.pinned - r.pkg; done() },
         )).apply { setPadding(0, 0, 0, k.dp(12)) }
         a.openSheet(r.name, body)

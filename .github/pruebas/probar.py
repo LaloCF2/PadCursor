@@ -12,8 +12,13 @@ def shot(name, display=None):
     with open(f, 'wb') as o: subprocess.run(['adb', 'exec-out', 'screencap', '-p'] + (['-d', display] if display else []), stdout=o, timeout=60)
     say('captura', f)
 
-subprocess.run(['adb', 'root']); time.sleep(3); subprocess.run(['adb', 'wait-for-device'])
+# Shizuku se instala antes que la app (define su permiso) y arranca con el permiso normal de adb, como en un teléfono.
+SHZ = 'moe.shizuku.privileged.api'
+if os.path.exists('shizuku.apk'): say('shizuku', subprocess.run(['adb', 'install', '-r', 'shizuku.apk'], capture_output=True, text=True).stdout)
 say(subprocess.run(['adb', 'install', '-r', 'capturas/app.apk'], capture_output=True, text=True).stdout)
+say(sh('pm', 'grant', PKG, 'moe.shizuku.manager.permission.API_V23'))
+lib = sh('pm', 'path', SHZ).replace('package:', '').replace('base.apk', 'lib/x86_64/libshizuku.so'); say('shizuku arranca', lib, sh(lib)[-700:]); time.sleep(3); say(sh('ps -A -o USER,PID,NAME | grep -i shizuku'))
+subprocess.run(['adb', 'root']); time.sleep(3); subprocess.run(['adb', 'wait-for-device'])
 sh('settings', 'put', 'system', 'screen_off_timeout', '1800000'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1')
 time.sleep(45); sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS'); sh('input', 'keyevent', 'HOME'); time.sleep(3)
 
@@ -97,8 +102,34 @@ class Ds4:
         return c
     def off(s): s.on = False; time.sleep(.1); s.p.stdin.close(); s.p.terminate(); subprocess.run(['adb', 'shell', 'pkill', '-f', 'Hid']); time.sleep(2.5)
 
-def start(tab=0, section=0):
-    r = subprocess.run(['adb', 'shell', f'am start -W -f 0x10008000 -n {PKG}/.ui.MainActivity --ei tab {tab} --ei section {section}'], capture_output=True, text=True, timeout=90)
+class Dev:
+    """Teclado o ratón virtual."""
+    n = 20
+    def __init__(s, name, vid, pid, keys, rel=(), bus='usb'):
+        Dev.n += 1; s.id = Dev.n; s.p = subprocess.Popen(['adb', 'shell', 'uinput', '-'], stdin=subprocess.PIPE, text=True)
+        c = [dict(type=100, data=[1] + ([2] if rel else [])), dict(type=101, data=list(keys))] + ([dict(type=102, data=list(rel))] if rel else [])
+        s.send(dict(id=s.id, command='register', name=name, vid=vid, pid=pid, bus=bus, configuration=c)); time.sleep(3)
+    def send(s, d): s.p.stdin.write(json.dumps(d) + '\n'); s.p.stdin.flush()
+    def ev(s, *e): s.send(dict(id=s.id, command='inject', events=[*e, 0, 0, 0]))
+    def tap(s, k, t=.1): s.ev(1, k, 1); time.sleep(t); s.ev(1, k, 0); time.sleep(.2)
+    def off(s): s.p.stdin.close(); s.p.terminate(); time.sleep(2)
+MOUSE = lambda n='Logitech M185', v=0x046d, p=0x4054, **k: Dev(n, v, p, range(272, 277), (0, 1, 8), **k)
+KEYB = lambda n='Teclado USB', v=0x1a2c, p=0x2124, **k: Dev(n, v, p, range(1, 112), **k)
+
+def film(name, act, secs):
+    """Graba la pantalla mientras pasa algo, para medir si va parejo."""
+    r = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', str(secs), '--bit-rate', '6000000', f'/sdcard/{name}.mp4']); time.sleep(1.2); act(); r.wait(timeout=60); time.sleep(.5)
+    subprocess.run(['adb', 'pull', f'/sdcard/{name}.mp4', f'{OUT}/{name}.mp4'], capture_output=True); say('video', name)
+def cpu():
+    """Segundos de procesador gastados por la app, el sistema y el que dibuja la pantalla."""
+    t = {}
+    for l in sh('for p in /proc/[0-9]*; do cat $p/stat 2>/dev/null; done').splitlines():
+        m = re.match(r'(\d+) \((.*)\) \S (.*)', l)
+        if m and m.group(2) in ('lalocf.padcursor', 'surfaceflinger', 'system_server', 'padcursor:motor'): f = m.group(3).split(); t[m.group(2)] = (int(f[10]) + int(f[11])) / 100
+    return t
+
+def start(tab=0, section=0, sheet=''):
+    r = subprocess.run(['adb', 'shell', f'am start -W -f 0x10008000 -n {PKG}/.ui.MainActivity --ei tab {tab} --ei section {section}' + (f' --es sheet {sheet}' if sheet else '')], capture_output=True, text=True, timeout=90)
     if 'Status: ok' not in r.stdout: say('am start:', r.stdout, r.stderr)
     time.sleep(1.6)
 def alive():
@@ -112,6 +143,8 @@ def prefs(text):
     subprocess.run(['adb', 'push', '/tmp/p.xml', '/data/local/tmp/p.xml'], capture_output=True)
     sh(f'mkdir -p {d}; cp /data/local/tmp/p.xml {d}/padcursor.xml; chown $(stat -c %u:%g /data/data/{PKG}) {d} {d}/padcursor.xml; chmod 771 {d}; chmod 660 {d}/padcursor.xml; restorecon -R {d}'); service(True)
 S = lambda k, v: f'<string name="{k}">{v}</string>'
+B = lambda k, v: f'<boolean name="{k}" value="{str(v).lower()}" />'
+IN = lambda k, v: f'<int name="{k}" value="{v}" />'
 FL = lambda k, v: f'<float name="{k}" value="{v}" />'
 def notes(): return subprocess.run(['adb', 'logcat', '-d', '-s', 'PadCursor:*'], capture_output=True, text=True, errors='replace').stdout
 act = lambda: ' '.join(l.strip()[:130] for l in sh('dumpsys', 'activity', 'activities').splitlines() if 'topResumedActivity' in l)
@@ -127,7 +160,7 @@ def part(f):
 pad = None
 def xbox():
     global pad
-    start(); shot('sin_activar'); service(True); pad = PadSim(); start()
+    prefs(B('motor', False)); service(False); start(); shot('sin_activar'); service(True); pad = PadSim(); start()
     pid, bound = alive(); check('el servicio queda conectado', bound); check('reconoce el mando de Xbox', ', XBOX.' in notes())
     pad.axis(rx=.6, ry=.5); time.sleep(.3); shot('inicio_xbox'); pad.axis(rx=0, ry=0)
     for i in range(7): start(1, i); shot(f'control_{i}')
@@ -193,7 +226,7 @@ def playstation():
     start(2); pad.tap('Y'); time.sleep(.6); shot('ps4_teclado'); pad.tap('B'); pad.tap('START'); shot('ps4_rueda'); pad.tap('B')
 
 def juego():
-    prefs('<set name="pausedApps"><string>com.android.settings</string></set>' + S('kbTheme', 'GLASS') + S('wheelStyle', 'BAR') + S('wheelPlace', 'BOTTOM') + S('gyro', 'ALWAYS') + S('dpad', 'APPS') + S('lightEffect', 'RAINBOW') + S('backdrop', 'GRAPE') + '<int name="color" value="-14771231" />')
+    prefs(B('motor', False) + '<set name="pausedApps"><string>com.android.settings</string></set>' + S('kbTheme', 'GLASS') + S('wheelStyle', 'BAR') + S('wheelPlace', 'BOTTOM') + S('gyro', 'ALWAYS') + S('dpad', 'APPS') + S('lightEffect', 'RAINBOW') + S('backdrop', 'GRAPE') + '<int name="color" value="-14771231" />')
     sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(2); shot('modo_juego'); time.sleep(1)
     pad.down('SELECT'); time.sleep(.1); pad.tap('Y'); pad.up('SELECT'); time.sleep(.8); shot('teclado_en_juego_por_atajo'); pad.tap('B'); time.sleep(.6)
     n = notes(); check('el atajo abre el teclado en un juego', 'Teclado dentro del juego' in n); check('al cerrarlo, el control vuelve al juego', 'El control vuelve al juego' in n)
@@ -206,8 +239,95 @@ def juego():
     pad.tap('START'); time.sleep(.4); shot('rueda_barra'); pad.dpad(1, 0); shot('rueda_barra_mueve'); pad.tap('B')
     k = notes().count('Abrir '); pad.dpad(1, 0); shot('cruceta_apps'); time.sleep(2.5); check('la cruceta pasa de app sin otro botón', notes().count('Abrir ') > k)
 
+LISTA = ('am', 'start', '-f', '0x10008000', '-a', 'android.settings.MANAGE_ALL_APPLICATIONS_SETTINGS')
+def luces():
+    """Los colores deben terminar exactos, aunque el control pierda avisos en el camino."""
+    for name, c, good in (('blanco', -1, lambda r, g, b: min(r, g, b) > 150 and max(r, g, b) - min(r, g, b) < 12), ('azul', -16776961, lambda r, g, b: b > 150 and r < 12 and g < 12), ('morado', -5242625, lambda r, g, b: b > 150 and r > 40 and g < 12)):
+        prefs(B('motor', False) + S('lightMode', 'FIXED') + IN('lightColor', c)); time.sleep(4); l = pad.lights(); say(name, l[-6:]); check(f'la luz termina en {name}', l and good(*l[-1][0]))
+    start(1, 3); shot('luz_fija')
+
+def suave():
+    for name, d in (('banda_vertical', dict(ly=.8)), ('banda_lenta', dict(ly=.35))):
+        sh(*LISTA); time.sleep(3); pad.stick('r', 0, .2, .2)
+        def run(): pad.axis(**d); time.sleep(3); pad.axis(lx=0, ly=0)
+        k = notes().count('plan B'); film(name, run, 6); shot(name)
+    pad.gyro = (0, 0, 0)
+    def giro():
+        for i in range(60): pad.gyro = (int(1800 * (1 if i < 30 else -1)), int(1500 * (1 if i % 30 < 15 else -1)), 0); time.sleep(.05)
+        pad.gyro = (0, 0, 0)
+    pad.down('L3'); pad.up('L3'); prefs(B('motor', False) + S('gyro', 'ALWAYS')); start(4); film('giro', giro, 5)
+    # Cuánto trabaja el equipo mientras el cursor se mueve diez segundos
+    prefs(B('motor', False)); start(4)
+    def move():
+        for i in range(10): pad.axis(rx=.5 if i % 2 else -.5, ry=.1); time.sleep(1)
+        pad.axis(rx=0, ry=0)
+    a = cpu(); time.sleep(10); b = cpu(); move(); c = cpu()
+    say('procesador en 10 s quieto', {k: round(b[k] - a.get(k, 0), 2) for k in b}); say('procesador en 10 s moviendo', {k: round(c[k] - b.get(k, 0), 2) for k in c})
+
+def equipos():
+    global pad
+    pad.off(); m = MOUSE(); start(0); shot('solo_raton'); n = notes(); g = [l for l in n.splitlines() if 'Equipos:' in l][-1]; say(g)
+    check('con solo el ratón, solo sale el ratón', 'Ratón' in g and 'Teclado' not in g and 'Control' not in g)
+    m.ev(2, 0, 30, 2, 1, 200); m.ev(1, 272, 1); time.sleep(.4); shot('raton_clic'); m.ev(1, 272, 0)
+    start(0, 0, 'gear'); shot('hoja_raton')
+    k = KEYB(); start(0); g = [l for l in notes().splitlines() if 'Equipos:' in l][-1]; say(g); check('teclado y ratón salen aparte', 'Teclado Teclado USB' in g and 'Ratón' in g); shot('teclado_y_raton')
+    m.off(); start(0); k.ev(1, 30, 1); k.ev(1, 57, 1); k.ev(1, 28, 1); time.sleep(.4); shot('solo_teclado'); k.ev(1, 30, 0); k.ev(1, 57, 0); k.ev(1, 28, 0)
+    c = Dev('2.4G Receiver', 0x3151, 0x3020, range(1, 112)); c2 = Dev('2.4G Receiver Mouse', 0x3151, 0x3020, range(272, 277), (0, 1, 8)); g = [l for l in notes().splitlines() if 'Equipos:' in l][-1]; say(g)
+    k.off(); g = [l for l in notes().splitlines() if 'Equipos:' in l][-1]; say(g); check('un receptor de puro ratón no inventa un teclado', 'Teclado' not in g)
+    c.tap(30); time.sleep(.5); start(0); say(sh('dumpsys', 'input')[:5000]); c.off(); c2.off()
+    pad = PadSim(); m = MOUSE(); k = KEYB(); start(0); shot('tres_equipos'); pad.stick('l', 0, .9, 1.2); shot('lista_equipos'); start(0, 0, 'gear'); shot('hoja_equipo'); m.off(); k.off()
+
+def estilos():
+    for i, (name, th, sh_, ke, la) in enumerate((('xbox', 'GREEN', 'SQUARE', 'SOLID', 'SIDES'), ('play', 'DEEP', 'SOFT', 'SOLID', 'ROWS'), ('switch', 'SNOW', 'SOFT', 'SOLID', 'ROWS'), ('retro', 'LCD', 'SQUARE', 'SOLID', 'ROWS'), ('neon', 'NEON', 'ROUND', 'OUTLINE', 'SPLIT'), ('caramelo', 'CANDY', 'ROUND', 'SOLID', 'ROWS'))):
+        prefs(B('motor', False) + S('kbTheme', th) + S('kbShape', sh_) + S('kbKeys', ke) + S('kbLayout', la)); start(5); pad.tap('R3'); pad.tap('Y'); time.sleep(.8); shot('estilo_' + name)
+        if i in (0, 4): pad.dpad(-1, 0); pad.dpad(0, 1); shot('estilo_' + name + '_mueve')
+        pad.tap('B')
+    start(3); shot('pagina_estilos')
+
+def avanzado():
+    """Con Shizuku: mouse de verdad, flecha del sistema y puente para los juegos."""
+    global pad
+    start(0, 0, 'motor'); shot('hoja_motor')
+    prefs(S('clickAs', 'MOUSE')); time.sleep(4); start(2); shot('avanzado_cursor'); check('el modo avanzado se conecta', 'Motor avanzado listo' in notes())
+    start(0, 0, 'motor'); shot('hoja_motor_lista')
+    sh(*LISTA); time.sleep(3); a0 = act(); pad.tap('R3'); pad.dpad(0, 1); pad.dpad(0, 1); time.sleep(.8); shot('avanzado_encima'); pad.tap('A'); time.sleep(2); shot('avanzado_clic'); check('el mouse de verdad hace clic', act() != a0)
+    sh(*LISTA); time.sleep(3); pad.tap('R3')
+    def run(): pad.axis(ly=.7); time.sleep(3); pad.axis(ly=0)
+    film('rueda_avanzada', run, 6); shot('avanzado_bajo')
+    # Escritorio con barra que se esconde
+    sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); sh(*LISTA); time.sleep(3); shot('orilla_antes'); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(.8); shot('orilla_abajo'); pad.axis(ry=0); pad.stick('r', 0, -1, 2); pad.axis(ry=-1); time.sleep(.8); shot('orilla_arriba'); pad.axis(ry=0)
+    prefs(B('motor', False)); time.sleep(1); sh(*LISTA); time.sleep(3); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(1.2); shot('orilla_abajo_sin_avanzado'); pad.axis(ry=0)
+    sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
+    # Flecha del sistema
+    prefs(S('pointer', 'SYSTEM')); time.sleep(4); sh(*LISTA); time.sleep(3); d = sh('dumpsys', 'input'); check('aparece el mouse del sistema', 'PadCursor Mouse' in d)
+    say('\n'.join(l for l in d.splitlines() if 'ointer' in l)[:3000]); pad.stick('r', .6, .6, .5); shot('flecha_sistema'); a0 = act(); pad.tap('A'); time.sleep(2); shot('flecha_clic'); check('la flecha del sistema hace clic', act() != a0)
+    sh(*LISTA); time.sleep(3); film('flecha_rueda', run, 6); shot('flecha_bajo')
+
+def puente():
+    global pad
+    pad.p.terminate(); time.sleep(2.5); pad = Ds4()
+    for mode in ('WHEEL', 'AIM'):
+        prefs('<set name="pausedApps"><string>com.android.settings</string></set>' + S('gameGyro', mode) + S('lightMode', 'OFF')); time.sleep(4)
+        sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(5)
+        d = sh('dumpsys', 'input'); check(f'{mode}: el juego recibe el control virtual', 'PadCursor Gamepad' in d)
+        if mode == 'WHEEL': i = d.find('PadCursor Gamepad'); say(d[max(0, i - 200):i + 1500])
+        node = next((x.split(':')[1].strip() for x in sh('getevent', '-i').split('add device')[1:] if 'PadCursor Gamepad' in x for x in [x.splitlines()[0]]), '')
+        say('nodo', node); g = subprocess.Popen(['adb', 'shell', 'timeout', '6', 'getevent', '-l', node], stdout=subprocess.PIPE, text=True); time.sleep(1)
+        pad.axis(ly=-1); time.sleep(.3); pad.axis(ly=0); pad.tap('A'); pad.gyro = (0, 0, 4000) if mode == 'WHEEL' else (0, 4000, 0)
+        for i in range(60):
+            if mode == 'WHEEL': f = i / 60; import math; a = f * .8; pad.r[19:25] = [x for v in (8192 * math.sin(a), 8192 * math.cos(a), 0) for x in (int(v) & 255, (int(v) >> 8) & 255)]
+            time.sleep(.02)
+        pad.gyro = (0, 0, 0); out = g.communicate(timeout=20)[0]; open(f'{OUT}/puente_{mode}.txt', 'w').write(out)
+        def rng(code): v = [int(l.split()[-1], 16) for l in out.splitlines() if code in l.split()]; return (min(v), max(v)) if v else None
+        say(mode, {c: rng(c) for c in ('ABS_X', 'ABS_Y', 'ABS_Z', 'ABS_RZ')}, [l for l in out.splitlines() if 'BTN' in l][:4]); r = rng('ABS_X' if mode == 'WHEEL' else 'ABS_Z')
+        check(f'{mode}: el giro mueve el joystick del juego', r and r[1] - r[0] > 8000); check(f'{mode}: los botones siguen llegando', 'BTN' in out); shot('puente_' + mode)
+    sh('settings', 'put', 'system', 'vibrate_input_devices', '1'); time.sleep(1); k = len(pad.lights()); say(sh('cmd', 'vibrator_manager', 'synced', '-f', 'oneshot', '600')); time.sleep(1.5)
+    say('vibración del juego', [m for _, m in pad.lights()[k:]]); check('la vibración del teléfono llega al control', any(max(m) > 0 for _, m in pad.lights()[k:])); sh('settings', 'put', 'system', 'vibrate_input_devices', '0')
+    pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(1.5); check('al salir del juego se quita el control virtual', 'PadCursor Gamepad' not in sh('dumpsys', 'input')); pad.tap('B')
+    prefs(''); time.sleep(3)
+
 def pantallas():
-    prefs(S('kbTheme', 'COLOR') + S('kbShape', 'ROUND') + S('wheelStyle', 'RING') + S('wheelPlace', 'CENTER') + S('style', 'HALO'))
+    prefs(B('motor', False) + S('kbTheme', 'COLOR') + S('kbShape', 'ROUND') + S('wheelStyle', 'RING') + S('wheelPlace', 'CENTER') + S('style', 'HALO'))
     for name, size, dens, tabs in [('tablet', '1600x2560', 320, (0, 1, 3)), ('tablet_horizontal', '2560x1600', 320, (0, 1, 3, 4)), ('monitor', '1920x1080', 160, (0, 1, 2, 3, 4, 5)), ('tv', '3840x2160', 640, (0, 3))]:
         sh('wm', 'size', size); sh('wm', 'density', str(dens)); time.sleep(4)
         for t in tabs: start(t); shot(f'{name}_{t}')
@@ -221,7 +341,7 @@ def pantallas():
     for t in range(6): start(t); shot(f'oscuro_{t}')
 
 try:
-    for f in (xbox, rueda, apps, escribir, temblor, playstation, juego, pantallas): part(f)
+    for f in (xbox, rueda, apps, escribir, temblor, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout

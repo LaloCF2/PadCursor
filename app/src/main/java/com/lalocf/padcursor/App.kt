@@ -9,5 +9,6 @@ class App : Application() {
         super.onCreate()
         Prefs.init(this)
         Report.installCrashHandler(this)
+        com.lalocf.padcursor.motor.Motor.init(this)
     }
 }

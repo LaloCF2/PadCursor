@@ -10,6 +10,7 @@ enum class ActionGroup(val title: String) {
 enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     CLICK("Clic (mantén para arrastrar)", R.drawable.ic_click, ActionGroup.MOUSE),
     LONG_PRESS("Clic largo", R.drawable.ic_long_press, ActionGroup.MOUSE),
+    RIGHT_CLICK("Clic derecho", R.drawable.ic_mouse_right, ActionGroup.MOUSE),
     DOUBLE_CLICK("Doble clic", R.drawable.ic_double_click, ActionGroup.MOUSE),
     SLOW("Cursor lento (mantén)", R.drawable.ic_slow, ActionGroup.MOUSE),
     FAST("Cursor rápido (mantén)", R.drawable.ic_fast, ActionGroup.MOUSE),
@@ -47,6 +48,7 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     WHEEL("Rueda de herramientas", R.drawable.ic_wheel, ActionGroup.PAD),
     BATTERY("Ver batería del control", R.drawable.ic_battery, ActionGroup.PAD),
     LIGHT("Cambiar color de la luz", R.drawable.ic_light, ActionGroup.PAD),
+    POINTER("Cambiar de cursor", R.drawable.ic_cursor, ActionGroup.PAD),
     NEXT_DISPLAY("Pasar a otra pantalla", R.drawable.ic_screens, ActionGroup.PAD),
     PAUSE("Pausar PadCursor", R.drawable.ic_pause, ActionGroup.PAD),
     OPEN_APP("Abrir PadCursor", R.drawable.ic_gamepad, ActionGroup.PAD),

@@ -8,18 +8,18 @@ import android.view.View
 import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.ui.withAlpha
 
-/** Capa que cubre toda la pantalla con el cursor, su estela y la onda del clic. No recibe toques. */
-class CursorLayer(ctx: Context) : View(ctx) {
+/** Repuesto de CursorSurface, por si algún equipo no la permite: una capa del tamaño de la pantalla. No recibe toques. */
+class CursorLayer(ctx: Context) : View(ctx), CursorView {
     private val painter = CursorPainter()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     var cx = 0f; private set
     var cy = 0f; private set
-    var radius = 20f
-    var pressed_ = false
+    override var radius = 20f
+    override var pressed_ = false
         set(v) { if (field != v) { field = v; if (v && Prefs.ripple) ripples.add(floatArrayOf(cx, cy, SystemClock.uptimeMillis().toFloat() - t0)); postInvalidateOnAnimation() } }
     private var press = 0f
     private var fade = 0f
-    var shown = false
+    override var shown = false
         set(v) { if (field != v) { field = v; postInvalidateOnAnimation() } }
     private val t0 = SystemClock.uptimeMillis().toFloat()
     private val ripples = ArrayList<FloatArray>()
@@ -29,8 +29,10 @@ class CursorLayer(ctx: Context) : View(ctx) {
 
     init { visibility = GONE }
 
-    fun place(x: Float, y: Float) { cx = x; cy = y; postInvalidateOnAnimation() }
-    fun jumped() { filled = 0 }
+    override fun restyle() = postInvalidateOnAnimation()
+    override fun close() {}
+    override fun place(x: Float, y: Float) { cx = x; cy = y; postInvalidateOnAnimation() }
+    override fun jumped() { filled = 0 }
 
     override fun postInvalidateOnAnimation() { if (visibility != VISIBLE && shown) visibility = VISIBLE; super.postInvalidateOnAnimation() }
 

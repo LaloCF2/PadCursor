@@ -19,6 +19,9 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import com.lalocf.padcursor.R
 import com.lalocf.padcursor.core.Feel
+import com.lalocf.padcursor.core.GameGyro
+import com.lalocf.padcursor.core.Gear
+import com.lalocf.padcursor.core.GyroUse
 import com.lalocf.padcursor.core.LightEffect
 import com.lalocf.padcursor.core.LightMode
 import com.lalocf.padcursor.core.Pad
@@ -26,7 +29,11 @@ import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.core.Report
 import com.lalocf.padcursor.core.VibMotor
 import com.lalocf.padcursor.core.VibStyle
+import com.lalocf.padcursor.motor.Motor
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sin
 
 /** Vibración del mando, con la fuerza, el estilo y el motor que se elijan. */
@@ -51,71 +58,108 @@ object Rumble {
             } else if (Prefs.vibPhone) phone(ctx)?.vibrate(VibrationEffect.createOneShot(base.coerceAtMost(40), amp))
         }.onFailure { if (SystemClock.uptimeMillis() - lastError > 60_000) { lastError = SystemClock.uptimeMillis(); Report.note("Vibración: $it") } }
     }
+    /** Vibración que pidió un juego, tal cual: motor grave y agudo de 0 a 100. */
+    fun raw(strong: Int, weak: Int, ms: Int) {
+        val m = Pad.device?.vibratorManager ?: return; val ids = m.vibratorIds; if (ids.isEmpty()) return
+        runCatching {
+            if (strong == 0 && weak == 0) { m.cancel(); return }
+            fun e(v: Int) = VibrationEffect.createOneShot(ms.coerceIn(20, 2500).toLong(), (v * 255 / 100).coerceIn(1, 255))
+            val c = CombinedVibration.startParallel(); if (ids.size > 1) { if (strong > 0) c.addVibrator(ids[0], e(strong)); if (weak > 0) c.addVibrator(ids[1], e(weak)) } else c.addVibrator(ids[0], e(maxOf(strong, weak)))
+            m.vibrate(c.combine())
+        }
+    }
     private fun phone(ctx: Context): Vibrator? = ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
 }
 
-/** Luz, batería y giroscopio del mando. */
+/** Luz, batería e inclinación del mando. */
 class PadExtras(private val s: PadService) {
     private val h = Handler(Looper.getMainLooper())
 
     // ---- Luz
+    // Android manda rojo, verde y azul en tres avisos seguidos y por Bluetooth el control suele quedarse solo con el primero.
+    // Por eso el color cambia en pasos separados y, al llegar, se repite unas veces hasta que los tres quedan bien puestos.
     private var session: LightsManager.LightsSession? = null
     private var sessionFor = -1
-    private var sent = 1; private var sentPlayer = -1
-    private var flashAt = 0L
-    private var lastUse = SystemClock.uptimeMillis()
+    private val now3 = FloatArray(3); private val goal = FloatArray(3)
+    private var settle = 0; private var nudge = 0; private var sentPlayer = -1
+    private var flashAt = 0L; private var lastUse = SystemClock.uptimeMillis(); private var energy = 0f
     private val tick = Runnable { light() }
 
-    fun used() { val now = SystemClock.uptimeMillis(); val asleep = now - lastUse > IDLE; lastUse = now; if (asleep) light() }
-    fun clicked() { if (Prefs.lightEffect == LightEffect.CLICK) { flashAt = SystemClock.uptimeMillis(); light() } }
+    fun used() {
+        val now = SystemClock.uptimeMillis(); val asleep = now - lastUse > IDLE; lastUse = now
+        if (asleep) light() else if (Prefs.lightEffect == LightEffect.MOVE && Pad.hasLight) { energy = maxOf(energy, Math.hypot(Pad.rx.toDouble(), Pad.ry.toDouble()).toFloat(), Math.hypot(Pad.lx.toDouble(), Pad.ly.toDouble()).toFloat()); if (!h.hasCallbacks(tick)) h.postDelayed(tick, STEP) }
+    }
+    fun clicked() { if (Prefs.lightEffect == LightEffect.CLICK && Pad.hasLight) { flashAt = SystemClock.uptimeMillis(); light() } }
 
-    /** Color que debería tener la luz ahora mismo. */
-    private fun wanted(now: Long): Int {
-        val base = when (Prefs.lightMode) {
+    /** Intensidad de cada LED (0 a 1) que corresponde a lo elegido. */
+    private fun aim(now: Long) {
+        var c = when (Prefs.lightMode) {
             LightMode.CURSOR -> Prefs.color
             LightMode.FIXED -> Prefs.lightColor
-            LightMode.BATTERY -> if (Pad.battery < 0) Prefs.color else Color.HSVToColor(floatArrayOf(4f + 126f * Pad.battery.coerceIn(0f, 1f), 0.95f, 1f))
-            LightMode.OFF, LightMode.SYSTEM -> return Color.BLACK
+            LightMode.BATTERY -> if (Pad.battery < 0) Prefs.color else Color.HSVToColor(floatArrayOf(4f + 126f * Pad.battery.coerceIn(0f, 1f), 1f, 1f))
+            LightMode.OFF, LightMode.SYSTEM -> Color.BLACK
         }
-        var c = base; var k = Prefs.lightPower
-        if (Pad.saving) k = minOf(k, if (now - lastUse > IDLE) 0f else 0.12f)
+        var k = Prefs.lightPower; val sp = Prefs.lightSpeed
+        if (Pad.saving) k = minOf(k, if (now - lastUse > IDLE) 0f else 0.35f)
         else when (Prefs.lightEffect) {
-            LightEffect.BREATH -> k *= 0.55f + 0.45f * sin(now / 900.0).toFloat()
-            LightEffect.RAINBOW -> c = Color.HSVToColor(floatArrayOf((now / 28f) % 360f, 1f, 1f))
-            LightEffect.CLICK -> { val f = (1f - (now - flashAt) / 260f).coerceIn(0f, 1f); k = k * 0.35f + (1f - k * 0.35f) * f }
+            LightEffect.BREATH -> k *= 0.6f + 0.4f * sin(now / 1100.0 * sp).toFloat()
+            LightEffect.RAINBOW -> if (Prefs.lightMode != LightMode.OFF) c = Color.HSVToColor(floatArrayOf((now / 32f * sp) % 360f, 1f, 1f))
+            LightEffect.MOVE -> { k *= 0.45f + 0.55f * energy; energy = (energy - 0.10f * sp).coerceAtLeast(0f) }
+            LightEffect.CLICK -> { val f = (1f - (now - flashAt) / (340f / sp)).coerceIn(0f, 1f); k = k * 0.6f + (1f - k * 0.6f) * f }
             LightEffect.STILL -> {}
         }
-        // Los LED se ven lavados con colores claros: se satura un poco.
-        val hsv = FloatArray(3); Color.colorToHSV(c, hsv); if (hsv[1] > 0.15f) hsv[1] = (hsv[1] * 1.25f).coerceAtMost(1f); hsv[2] = 1f
-        c = Color.HSVToColor(hsv); k = k.coerceIn(0f, 1f)
-        return Color.rgb((Color.red(c) * k).toInt(), (Color.green(c) * k).toInt(), (Color.blue(c) * k).toInt())
+        // Los LED son lineales y el ojo no: sin esta curva los colores se ven deslavados (el naranja casi amarillo, el azul casi blanco).
+        val gain = k.coerceIn(0f, 1f).pow(2.2f); val top = maxOf(Color.red(c), Color.green(c), Color.blue(c)).coerceAtLeast(1) / 255f
+        fun led(v: Int, trim: Float) = ((v / 255f / top).pow(2.2f) * trim * gain * (if (c and 0xFFFFFF == 0) 0f else 1f)).coerceIn(0f, 1f)
+        goal[0] = led(Color.red(c), Prefs.ledR); goal[1] = led(Color.green(c), Prefs.ledG); goal[2] = led(Color.blue(c), Prefs.ledB)
     }
 
     fun light() {
         h.removeCallbacks(tick)
         val d = Pad.device
-        if (d == null || Prefs.lightMode == LightMode.SYSTEM || (!Pad.hasLight && !Pad.hasPlayers)) { endLight(); return }
+        if (d == null || Prefs.lightMode == LightMode.SYSTEM || (!Pad.hasLight && !Pad.hasPlayers && !Pad.hasDimmer)) { endLight(); return }
         val now = SystemClock.uptimeMillis()
+        val effect = !Pad.saving && Pad.hasLight && Prefs.lightMode != LightMode.OFF && when (Prefs.lightEffect) {
+            LightEffect.BREATH, LightEffect.RAINBOW -> true; LightEffect.MOVE -> energy > 0f || now - lastUse < 300; LightEffect.CLICK -> now - flashAt < 420; else -> false }
         runCatching {
             if (sessionFor != d.id || session == null) { endLight(); session = d.lightsManager.openSession(); sessionFor = d.id }
-            val c = wanted(now)
-            if (c != sent || Prefs.player != sentPlayer) {
-                val r = LightsRequest.Builder(); var any = false
-                for (l in d.lightsManager.lights) when {
-                    l.hasRgbControl() -> { r.addLight(l, LightState.Builder().setColor(c or 0xFF000000.toInt()).build()); any = true }
-                    l.type == Light.LIGHT_TYPE_PLAYER_ID && Prefs.player != sentPlayer -> { r.addLight(l, LightState.Builder().setPlayerId(Prefs.player).build()); any = true }
-                }
-                if (any) session!!.requestLights(r.build())
-                sent = c; sentPlayer = Prefs.player
-                if (Pad.hasLight) { Pad.lightNow = shown(c); Pad.notifyChange() }
+            val before = goal.copyOf(); aim(now)
+            val far = (0..2).maxOf { abs(goal[it] - now3[it]) }
+            if (!before.contentEquals(goal)) settle = 0
+            // Se acerca al color nuevo en pocos pasos: se ve como un desvanecido.
+            val k = if (effect || far < 0.02f) 1f else 0.5f
+            for (i in 0..2) now3[i] += (goal[i] - now3[i]) * k
+            if (far >= 0.004f || settle < SETTLE.size || Prefs.player != sentPlayer) send(d)
+            when {
+                effect -> { settle = 0; h.postDelayed(tick, STEP) }
+                far * (1 - k) > 0.004f -> h.postDelayed(tick, STEP)
+                settle < SETTLE.size -> { h.postDelayed(tick, SETTLE[settle]); settle++ }
+                Pad.saving && now - lastUse <= IDLE -> h.postDelayed(tick, IDLE + 200)
             }
-        }.onFailure { Report.note("Luz: $it"); endLight(); return }
-        val moving = !Pad.saving && Pad.hasLight && Prefs.lightMode != LightMode.OFF && (Prefs.lightEffect == LightEffect.BREATH || Prefs.lightEffect == LightEffect.RAINBOW || (Prefs.lightEffect == LightEffect.CLICK && now - flashAt < 300))
-        if (moving) h.postDelayed(tick, 90) else if (Pad.saving && now - lastUse <= IDLE) h.postDelayed(tick, IDLE + 200)
+        }.onFailure { Report.note("Luz: $it"); endLight() }
     }
-    /** Para el dibujo: el tono de la luz, sin que se vea café cuando está baja. */
-    private fun shown(c: Int): Int { val h = FloatArray(3); Color.colorToHSV(c, h); if (h[2] < 0.03f) return Color.BLACK; h[2] = 0.72f + 0.28f * h[2]; return Color.HSVToColor(h) }
-    private fun endLight() { runCatching { session?.close() }; session = null; sessionFor = -1; sent = 1; sentPlayer = -1; Pad.lightNow = 0 }
+    private fun send(d: android.view.InputDevice) {
+        // El controlador ignora un valor repetido: se alterna una unidad, que no se nota, para que sí lo vuelva a mandar.
+        nudge = nudge xor 1
+        fun byte(v: Float): Int { val b = (v * 255f + 0.5f).toInt(); return if (b >= 255) 255 - nudge else if (b == 0) 0 + (if (settle > 0) nudge else 0) else b + nudge }
+        val c = Color.rgb(byte(now3[0]), byte(now3[1]), byte(now3[2]))
+        val r = LightsRequest.Builder(); var any = false
+        for (l in d.lightsManager.lights) when {
+            l.hasRgbControl() -> { r.addLight(l, LightState.Builder().setColor(c).build()); any = true }
+            l.type == Light.LIGHT_TYPE_PLAYER_ID -> if (Prefs.player != sentPlayer) { r.addLight(l, LightState.Builder().setPlayerId(Prefs.player).build()); any = true }
+            l.type == Light.LIGHT_TYPE_INPUT && l.hasBrightnessControl() -> { val b = (if (Prefs.lightMode == LightMode.OFF) 0f else Prefs.lightPower.pow(2.2f)) * 255; r.addLight(l, LightState.Builder().setColor(Color.argb(b.toInt().coerceIn(0, 255), 255, 255, 255)).build()); any = true }
+        }
+        if (any) session!!.requestLights(r.build())
+        sentPlayer = Prefs.player
+        if (Pad.hasLight) { val v = shown(); if (v != Pad.lightNow) { Pad.lightNow = v; Pad.notifyChange() } }
+    }
+    /** Para el dibujo: cómo ve el ojo esa luz. */
+    private fun shown(): Int {
+        val m = goal.max(); if (m < 0.002f) return Color.BLACK
+        fun v(i: Int) = ((now3[i] / m).coerceIn(0f, 1f).pow(1 / 2.2f) * 255 * (0.62f + 0.38f * m.pow(1 / 2.2f))).toInt().coerceIn(0, 255)
+        return Color.rgb(v(0), v(1), v(2))
+    }
+    private fun endLight() { runCatching { session?.close() }; session = null; sessionFor = -1; now3.fill(0f); settle = 0; sentPlayer = -1; Pad.lightNow = 0 }
 
     fun nextColor(): Int {
         val i = COLORS.indexOf(Prefs.lightColor)
@@ -126,11 +170,14 @@ class PadExtras(private val s: PadService) {
 
     // ---- Batería
     private var warned = false
-    private val watch = object : Runnable { override fun run() { battery(); h.postDelayed(this, 60_000) } }
+    private val reader = BluetoothBattery(s) { battery() }
+    private val watch = object : Runnable { override fun run() { battery(); reader.read(); h.postDelayed(this, 120_000) } }
+    fun readBluetooth() = reader.read(force = true)
     private fun battery() {
         val was = Pad.battery; val wasSaving = Pad.saving; val wasCharging = Pad.charging
         Pad.readBattery()
         if (was != Pad.battery || wasCharging != Pad.charging) { Pad.notifyChange(); light(); s.stateChanged() }
+        Gear.live()
         if (wasSaving != Pad.saving) gyro()
         if (Pad.charging || Pad.battery > 0.2f) warned = false
         else if (Pad.battery in 0f..0.15f && !warned && Prefs.batteryAlert) {
@@ -138,42 +185,92 @@ class PadExtras(private val s: PadService) {
         }
     }
 
-    // ---- Giroscopio
+    // ---- Inclinación
     private var sensors: SensorManager? = null
-    /** Movimiento acumulado desde el último cuadro, en radianes. */
-    var turnX = 0f; var turnY = 0f
-    private val gyroListener = object : SensorEventListener {
+    /** Giro que falta por aplicar al cursor, en radianes. Cada cuadro toma una parte: así no se nota el salto entre lecturas. */
+    private var turnX = 0f; private var turnY = 0f
+    val turning get() = abs(turnX) + abs(turnY) > 0.00004f
+    fun takeTurn(dt: Float, out: FloatArray) {
+        val k = 1f - Math.exp((-dt / (0.004f + 0.05f * Prefs.gyroSmooth)).toDouble()).toFloat()
+        out[0] = turnX * k; out[1] = turnY * k; turnX -= out[0]; turnY -= out[1]
+        if (!turning) { turnX = 0f; turnY = 0f }
+    }
+    private val bias = FloatArray(3); private val soft = FloatArray(3); private var calm = 0
+    private var angle = 0f; private var gz = 0f; private var up = false
+    private var game = GameGyro.OFF
+    private var tiltAt = 0L
+
+    private val listener = object : SensorEventListener {
         private var last = 0L
         override fun onAccuracyChanged(x: Sensor?, a: Int) {}
         override fun onSensorChanged(e: SensorEvent) {
+            if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) { wheel(e.values); return }
             val dt = if (last == 0L) 0f else ((e.timestamp - last) / 1e9f).coerceIn(0f, 0.05f); last = e.timestamp
-            // Eje Y: girar a los lados. Eje X: inclinar arriba y abajo. El temblor de la mano se ignora.
-            val yaw = -e.values[1]; val pitch = -e.values[0]
-            if (abs(yaw) + abs(pitch) < 0.045f) return
-            turnX += yaw * dt * (if (Prefs.gyroFlipX) -1 else 1); turnY += pitch * dt * (if (Prefs.gyroFlipY) -1 else 1)
-            s.tilted()
+            // En reposo el sensor marca un giro muy pequeño que no existe: se mide cuando está quieto y se resta.
+            val raw = abs(e.values[0] - bias[0]) + abs(e.values[1] - bias[1]) + abs(e.values[2] - bias[2])
+            if (raw < 0.06f) { if (++calm > 60) for (i in 0..2) bias[i] += (e.values[i] - bias[i]) * 0.02f } else calm = 0
+            // Filtro ligero, más firme al moverse despacio y casi nulo al moverse rápido.
+            val a = (0.35f + raw * 0.8f).coerceAtMost(1f)
+            for (i in 0..2) soft[i] += (e.values[i] - bias[i] - soft[i]) * a
+            val yaw = -soft[1]; val pitch = -soft[0]; gz = soft[2]
+            if (game == GameGyro.WHEEL) { angle += -gz * dt; return }
+            val m = hypot(yaw, pitch)
+            // Entrada gradual en vez de un umbral, y un poco de aceleración para giros amplios.
+            val g = ((m - 0.008f) / 0.05f).coerceIn(0f, 1f) * (1f + (m * 0.22f).coerceAtMost(1.1f))
+            val x = yaw * g * (if (Prefs.gyroFlipX) -1 else 1); val y = pitch * g * (if (Prefs.gyroFlipY) -1 else 1)
+            if (game == GameGyro.AIM) { look(x, y); return }
+            turnX += x * dt; turnY += y * dt
+            if (turning) s.tilted()
         }
     }
+    /** Volante: el ángulo sale de hacia dónde queda "abajo", que no se desvía con el tiempo; el giroscopio solo lo suaviza. */
+    private fun wheel(v: FloatArray) {
+        if (game != GameGyro.WHEEL) return
+        val real = atan2(-v[0], hypot(v[1], v[2]))
+        angle = if (up) angle * 0.92f + real * 0.08f else real; up = true
+        val full = Math.toRadians(Prefs.wheelRange.toDouble()).toFloat()
+        var t = (angle / full).coerceIn(-1f, 1f) * (if (Prefs.wheelFlip) -1 else 1)
+        t = if (abs(t) < 0.04f) 0f else (abs(t) - 0.04f) / 0.96f * Math.signum(t)
+        // Muchos juegos ignoran el primer tramo del joystick: se compensa para que responda desde el centro.
+        if (t != 0f) t = Math.signum(t) * (0.12f + 0.88f * abs(t))
+        push(t, 0f, 0f)
+    }
+    private fun lean(v: Float): Float {
+        if (abs(v) < 0.02f) return 0f
+        return (Math.signum(v) * 0.14f + v * 0.42f * Prefs.aimSpeed).coerceIn(-1f, 1f)
+    }
+    private fun look(x: Float, y: Float) = push(0f, lean(x), lean(y))
+    private fun push(s: Float, x: Float, y: Float) { val now = SystemClock.uptimeMillis(); if (now - tiltAt < 7) return; tiltAt = now; Motor.tilt(s, x, y) }
+
+    /** Giro para el juego abierto; OFF lo regresa al cursor. */
+    fun gameGyro(g: GameGyro) { if (game == g) return; game = g; angle = 0f; up = false; stopSensors(); gyro() }
+
     var gyroHeld = false; set(v) { if (field != v) { field = v; gyro() } }
     fun gyro() {
-        val want = s.active && Pad.hasGyro && !Pad.saving && (Prefs.gyro == com.lalocf.padcursor.core.GyroUse.ALWAYS || (gyroHeld && Prefs.gyro != com.lalocf.padcursor.core.GyroUse.OFF))
-        if (!want) { sensors?.unregisterListener(gyroListener); sensors = null; turnX = 0f; turnY = 0f; return }
+        val cursor = s.active && !Pad.saving && (Prefs.gyro == GyroUse.ALWAYS || (gyroHeld && Prefs.gyro != GyroUse.OFF))
+        if (!Pad.hasGyro || (!cursor && game == GameGyro.OFF)) { stopSensors(); return }
         if (sensors != null) return
         runCatching {
             val m = Pad.device!!.sensorManager
-            m.registerListener(gyroListener, m.getDefaultSensor(Sensor.TYPE_GYROSCOPE), SensorManager.SENSOR_DELAY_GAME, h); sensors = m
+            // A máxima velocidad: a 50 lecturas por segundo el cursor se veía a saltos.
+            m.registerListener(listener, m.getDefaultSensor(Sensor.TYPE_GYROSCOPE), SensorManager.SENSOR_DELAY_FASTEST, h)
+            if (game == GameGyro.WHEEL) m.registerListener(listener, m.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_FASTEST, h)
+            sensors = m
         }.onFailure { Report.note("Giroscopio: $it") }
     }
+    private fun stopSensors() { sensors?.unregisterListener(listener); sensors = null; turnX = 0f; turnY = 0f }
 
     /** Llamar al cambiar de control o de ajustes. */
     fun refresh(newPad: Boolean) {
-        if (newPad) { warned = false; sensors?.unregisterListener(gyroListener); sensors = null; endLight(); h.removeCallbacks(watch); if (Pad.connected) h.postDelayed(watch, 1500) }
+        if (newPad) { warned = false; bias.fill(0f); stopSensors(); endLight(); h.removeCallbacks(watch); h.postDelayed(watch, 1500) }
         light(); gyro()
     }
-    fun close() { h.removeCallbacksAndMessages(null); sensors?.unregisterListener(gyroListener); sensors = null; endLight() }
+    fun close() { h.removeCallbacksAndMessages(null); stopSensors(); endLight(); reader.close() }
 
     companion object {
         private const val IDLE = 20_000L
-        val COLORS = listOf(0xFFFF8A1F, 0xFFFFC928, 0xFF45C36A, 0xFF1FC7C1, 0xFF2F9BFF, 0xFF7C74FF, 0xFFFF5CA8, 0xFFF0483E, 0xFFFFFFFF).map { it.toInt() }
+        private const val STEP = 75L
+        private val SETTLE = longArrayOf(110, 160, 300, 700, 1600)
+        val COLORS = listOf(0xFFFF8A1F, 0xFFFFC928, 0xFF45C36A, 0xFF1FC7C1, 0xFF2F9BFF, 0xFF3D4BFF, 0xFF9A4DFF, 0xFFFF5CA8, 0xFFF0483E, 0xFFFFFFFF).map { it.toInt() }
     }
 }

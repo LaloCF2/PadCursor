@@ -20,9 +20,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.lalocf.padcursor.R
+import com.lalocf.padcursor.core.Gear
 import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.Prefs
+import com.lalocf.padcursor.motor.Motor
 import com.lalocf.padcursor.service.PadService
 
 enum class Tab(val title: String, val icon: Int) {
@@ -46,6 +48,17 @@ class MainActivity : Activity() {
 
     /** Apartado abierto dentro de Control. */
     var padSection = PadSection.BUTTONS
+    /** Equipo que se muestra en Inicio; null = el que haya. */
+    var heroGear: String? = null
+    /** Dibujo del ratón que está a la vista, para pasarle sus movimientos. */
+    var mouseArt: MouseArt? = null
+    private var lastGear = 0; private var lastMotor = com.lalocf.padcursor.motor.Motor.state
+    private val gearListener: () -> Unit = { val n = Gear.all.hashCode(); if (n != lastGear) { lastGear = n; refresh() } }
+    private val motorListener: () -> Unit = { root.post { val n = Motor.state; if (n != lastMotor) { lastMotor = n; if (sheet != null && sheetTitle == "Modo avanzado") { closeSheet(false); show(tab); motorSheet() } else if (sheet == null) show(tab) } } }
+    private var sheetTitle = ""
+    private fun gear(e: MotionEvent) { if (e.isFromSource(InputDevice.SOURCE_MOUSE) && !Pad.isPadTouch(e.device)) { mouseArt?.feel(e); if (Gear.buttons != e.buttonState) { Gear.buttons = e.buttonState; Gear.live() } } }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean { gear(e); return super.dispatchTouchEvent(e) }
+    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(code, p, r); PadService.instance?.readBattery(); show(tab) }
     private lateinit var marker: View
     private lateinit var shade: View
     private val refresh: () -> Unit = { root.removeCallbacks(redo); root.postDelayed(redo, 60) }
@@ -61,6 +74,8 @@ class MainActivity : Activity() {
         padSection = PadSection.values()[intent.getIntExtra("section", 0).coerceIn(0, PadSection.values().size - 1)]
         window.setDecorFitsSystemWindows(false)
         build()
+        // Abrir directo una hoja, por ejemplo desde un aviso.
+        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab.ordinal) }
 
@@ -157,7 +172,7 @@ class MainActivity : Activity() {
 
     // --- Hoja con opciones ---
     fun openSheet(title: String, body: View) {
-        closeSheet(false)
+        closeSheet(false); sheetTitle = title
         val panel = kit.col().apply { background = kit.shape(pal.bg, 30); isClickable = true; setPadding(kit.dp(20), kit.dp(20), kit.dp(20), kit.dp(12)) }
         panel.addView(kit.text(title, 23, face = Fonts.head))
         panel.addView(object : ScrollView(this) {
@@ -181,10 +196,10 @@ class MainActivity : Activity() {
 
     // --- Vida ---
     override fun onResume() {
-        super.onResume(); Pad.refreshDevices(); lastPad = Pad.device?.id
+        super.onResume(); Pad.refreshDevices(); Gear.refresh(); lastPad = Pad.device?.id; lastGear = Gear.all.hashCode(); Gear.listen(gearListener); Motor.listen(motorListener); Motor.check()
         PadService.listen(refresh); Pad.listen(padListener); if (tab == Tab.HOME) show(Tab.HOME)
     }
-    override fun onPause() { Pad.onRawKey = null; Pad.onRawMotion = null; PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
+    override fun onPause() { Gear.unlisten(gearListener); Gear.keys.clear(); Gear.buttons = 0; Motor.unlisten(motorListener); Pad.onRawKey = null; Pad.onRawMotion = null; PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
 
     fun openAccessibility() {
         val me = "$packageName/com.lalocf.padcursor.service.PadService"
@@ -196,6 +211,7 @@ class MainActivity : Activity() {
     // Con el servicio apagado o en pausa, la app lee el control directo para que se pueda probar.
     private val direct get() = PadService.instance?.active != true
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
+        gear(e)
         if (e.isFromSource(InputDevice.SOURCE_JOYSTICK)) Pad.onRawMotion?.let { it(e); return true }
         if (direct && e.isFromSource(InputDevice.SOURCE_JOYSTICK)) { Pad.readMotion(e); Pad.notifyChange() }
         return super.dispatchGenericMotionEvent(e)
@@ -203,6 +219,7 @@ class MainActivity : Activity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (Pad.isPad(e.device)) Pad.onRawKey?.let { it(e); return true }
         if (Pad.isPad(e.device)) Pad.buttonOf(e)?.let { b: PadButton -> if (e.action == KeyEvent.ACTION_DOWN && direct) Pad.pressed.add(b) else Pad.pressed.remove(b); Pad.notifyChange() }
+        else if (PadService.instance == null) Gear.key(e)
         return super.dispatchKeyEvent(e)
     }
 

@@ -1,0 +1,96 @@
+package com.lalocf.padcursor.motor
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.Binder
+import android.os.IBinder
+import android.os.Parcel
+import com.lalocf.padcursor.core.Prefs
+import com.lalocf.padcursor.core.Report
+import java.util.concurrent.CopyOnWriteArraySet
+import rikka.shizuku.Shizuku
+
+/** Enlace con el motor avanzado. Si Shizuku no está, todo lo demás de PadCursor sigue igual. */
+object Motor {
+    enum class State { MISSING, STOPPED, ASK, STARTING, READY }
+    var state = State.MISSING; private set
+    val ready get() = state == State.READY && Prefs.motor
+    private var ctx: Context? = null
+    private var server: IBinder? = null
+    private val listeners = CopyOnWriteArraySet<() -> Unit>()
+    fun listen(l: () -> Unit) { listeners.add(l) }
+    fun unlisten(l: () -> Unit) { listeners.remove(l) }
+    private fun set(s: State) { if (state != s) { state = s; listeners.forEach { it() } } }
+
+    const val SHIZUKU = "moe.shizuku.privileged.api"
+    private fun installed() = runCatching { ctx!!.packageManager.getApplicationInfo(SHIZUKU, 0) }.isSuccess
+
+    fun init(c: Context) {
+        ctx = c.applicationContext
+        runCatching {
+            Shizuku.addBinderReceivedListenerSticky { check() }
+            Shizuku.addBinderDeadListener { server = null; check() }
+            Shizuku.addRequestPermissionResultListener { _, _ -> check() }
+        }.onFailure { Report.note("Shizuku: $it") }
+        check()
+    }
+
+    /** Vuelve a ver en qué va y se conecta si ya puede. */
+    fun check() {
+        val alive = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+        when {
+            !alive -> { server = null; set(if (installed()) State.STOPPED else State.MISSING) }
+            runCatching { Shizuku.checkSelfPermission() }.getOrDefault(PackageManager.PERMISSION_DENIED) != PackageManager.PERMISSION_GRANTED -> set(State.ASK)
+            server?.isBinderAlive == true -> set(State.READY)
+            state != State.STARTING -> bind()
+        }
+    }
+    fun ask() { runCatching { Shizuku.requestPermission(7) }.onFailure { Report.note("Permiso de Shizuku: $it") } }
+
+    private val link = object : ServiceConnection {
+        override fun onServiceConnected(n: ComponentName?, b: IBinder?) {
+            if (b == null || !b.pingBinder()) return
+            server = b; Report.note("Motor avanzado listo"); set(State.READY)
+        }
+        override fun onServiceDisconnected(n: ComponentName?) { server = null; if (state == State.READY || state == State.STARTING) set(State.STOPPED); check() }
+    }
+    private fun bind() {
+        set(State.STARTING)
+        runCatching {
+            Shizuku.bindUserService(Shizuku.UserServiceArgs(ComponentName(ctx!!, MotorServer::class.java)).daemon(false).processNameSuffix("motor").tag("motor").version(MotorServer.VERSION), link)
+        }.onFailure { Report.note("Motor avanzado: $it"); set(State.STOPPED) }
+    }
+
+    /** Orden sin esperar respuesta: se usa en cada cuadro. */
+    private inline fun post(code: Int, fill: Parcel.() -> Unit) {
+        val s = server ?: return; val p = Parcel.obtain()
+        try { p.fill(); s.transact(code, p, null, IBinder.FLAG_ONEWAY) } catch (e: Exception) { server = null; check() } finally { p.recycle() }
+    }
+    private inline fun <T> call(code: Int, fill: Parcel.() -> Unit, read: Parcel.() -> T): T? {
+        val s = server ?: return null; val p = Parcel.obtain(); val r = Parcel.obtain()
+        return try { p.fill(); s.transact(code, p, r, 0); r.read() } catch (e: Exception) { Report.note("Motor: $e"); null } finally { p.recycle(); r.recycle() }
+    }
+
+    fun pointer(kind: Int, display: Int, x: Float, y: Float, button: Int = 1, touch: Boolean = false, h: Float = 0f, v: Float = 0f) =
+        post(MotorServer.POINTER) { writeInt(kind); writeInt(display); writeFloat(x); writeFloat(y); writeInt(button); writeInt(if (touch) 1 else 0); writeFloat(h); writeFloat(v) }
+    fun key(code: Int, display: Int) = post(MotorServer.KEY) { writeInt(code); writeInt(display) }
+
+    private var mouseOn = false
+    fun systemMouse(on: Boolean) { if (mouseOn == on && (!on || server != null)) return; mouseOn = on; post(MotorServer.MOUSE_ON) { writeInt(if (on) 1 else 0) } }
+    fun lost() { mouseOn = false }
+    fun mouse(dx: Int, dy: Int, buttons: Int, wheel: Int = 0, side: Int = 0) = post(MotorServer.MOUSE) { writeInt(dx); writeInt(dy); writeInt(buttons); writeInt(wheel); writeInt(side) }
+
+    /** Regresa null si el puente quedó andando, o el motivo si no. */
+    fun gameOn(vendor: Int, product: Int, onRumble: (strong: Int, weak: Int, ms: Int) -> Unit): String? {
+        val back = object : Binder() {
+            override fun onTransact(code: Int, d: Parcel, r: Parcel?, f: Int): Boolean { if (code != 1) return super.onTransact(code, d, r, f); onRumble(d.readInt(), d.readInt(), d.readInt() * 10); return true }
+        }
+        return (call(MotorServer.GAME_ON, { writeInt(vendor); writeInt(product); writeStrongBinder(back) }) { readString() } ?: "sin respuesta").ifEmpty { null }
+    }
+    fun gameOff() { call(MotorServer.GAME_OFF, {}) { readInt() } }
+    fun tilt(steer: Float, x: Float, y: Float) = post(MotorServer.TILT) { writeFloat(steer); writeFloat(x); writeFloat(y) }
+    /** Pide a Android que las vibraciones de los juegos lleguen al control. */
+    fun vibratePads(on: Boolean) = call(MotorServer.VIBRATE_PADS, { writeInt(if (on) 1 else 0) }) { readString() }
+}

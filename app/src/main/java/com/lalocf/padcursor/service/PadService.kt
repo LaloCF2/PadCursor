@@ -6,13 +6,14 @@ import android.app.ActivityOptions
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.PointF
-import android.graphics.Rect
+import android.graphics.RectF
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Choreographer
 import android.view.Display
@@ -32,9 +33,17 @@ import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.PadAction
 import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.PadUse
+import com.lalocf.padcursor.core.ClickAs
+import com.lalocf.padcursor.core.GameGyro
+import com.lalocf.padcursor.core.Gear
+import com.lalocf.padcursor.core.Perf
+import com.lalocf.padcursor.core.PointerMode
 import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.core.Report
+import com.lalocf.padcursor.core.ScreenKind
 import com.lalocf.padcursor.core.Screens
+import com.lalocf.padcursor.motor.Motor
+import com.lalocf.padcursor.motor.MotorServer
 import com.lalocf.padcursor.ui.MainActivity
 import java.util.EnumMap
 import java.util.EnumSet
@@ -42,6 +51,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Corazón de PadCursor. Es un servicio de accesibilidad: Android le entrega los joysticks y botones
@@ -87,6 +97,20 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         dpadMode = if (m == DpadMode.APPS && atHome) DpadMode.JUMP else m
     }
 
+    // ---- Motor avanzado
+    /** Se mandan eventos de mouse de verdad en vez de toques. */
+    val pro get() = Motor.ready
+    /** Se mueve la flecha de Android; PadCursor no dibuja la suya. */
+    val systemPointer get() = pro && Prefs.pointer == PointerMode.SYSTEM
+    private val asMouse get() = Prefs.clickAs == ClickAs.MOUSE || (Prefs.clickAs == ClickAs.AUTO && stage?.kind == ScreenKind.BIG)
+    private val motorListener: () -> Unit = { h.post { if (instance === this) { if (!Motor.ready) Motor.lost(); sync(); changed() } } }
+
+    // ---- Temperatura
+    private var heat = 0
+    /** Cuidar el equipo: menos cuadros y sin adornos. */
+    val cool get() = Prefs.perf == Perf.COOL || (Prefs.perf == Perf.AUTO && heat >= PowerManager.THERMAL_STATUS_MODERATE)
+    private val heatListener = PowerManager.OnThermalStatusChangedListener { v -> h.post { if (heat != v) { heat = v; Report.note("Temperatura del equipo: nivel $v") } } }
+
     private val prefsListener: () -> Unit = { appRules(); sync(); stage?.applyStyle(); extras.refresh(false) }
 
     // ---------------------------------------------------------------- Vida del servicio
@@ -94,11 +118,12 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         instance = this
         finder = ElementFinder(this); text = TextBridge(this); extras = PadExtras(this); kb = KeyboardController(this, text)
         finger = VirtualFinger(this).apply { onCancelled = { touchCut() }; onLifted = { if (!waiting) touch = null } }
-        scroller = Scroller(finger, finder) { fragile }
+        scroller = Scroller(this, finger, finder, { fragile }) { touchCut() }
         getSystemService(InputManager::class.java).registerInputDeviceListener(deviceListener, h)
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, h)
-        Prefs.listen(prefsListener)
-        Pad.refreshDevices(); appRules()
+        Prefs.listen(prefsListener); Motor.listen(motorListener); Motor.check()
+        getSystemService(PowerManager::class.java).addThermalStatusListener(mainExecutor, heatListener)
+        Pad.refreshDevices(); Gear.refresh(); appRules()
         pickDisplay()
         sync(); extras.refresh(true)
         Report.note("Servicio activo. Control: ${Pad.device?.name ?: "ninguno"}, ${Pad.detectedKind}")
@@ -111,7 +136,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private fun shutdown() {
         if (instance !== this) return
         instance = null
-        Prefs.unlisten(prefsListener)
+        Prefs.unlisten(prefsListener); Motor.unlisten(motorListener); stopBridge(); Motor.systemMouse(false)
+        getSystemService(PowerManager::class.java).removeThermalStatusListener(heatListener)
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(deviceListener)
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
         h.removeCallbacksAndMessages(null)
@@ -126,14 +152,17 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private fun sync() {
         val listen = active && Pad.connected
         // El pad táctil de PlayStation llega como mouse. Solo se toma si no hay un mouse de verdad conectado.
-        val pad = listen && Prefs.padUse == PadUse.CURSOR && Pad.hasTouchpad && !otherMouse && !Pad.realMouse()
+        // Con el cursor del sistema no hace falta: el pad ya mueve esa misma flecha.
+        val pad = listen && !systemPointer && Prefs.padUse == PadUse.CURSOR && Pad.hasTouchpad && !otherMouse && !Pad.realMouse()
         val want = (if (listen) InputDevice.SOURCE_JOYSTICK else 0) or (if (pad) InputDevice.SOURCE_MOUSE else 0)
         val i = serviceInfo
         if (i != null && i.motionEventSources != want) { i.motionEventSources = want; serviceInfo = i }
         runCatching {
-            val mode = if (listen && Prefs.hideSystemKeyboard) SHOW_MODE_HIDDEN else SHOW_MODE_AUTO
+            val mode = if (listen && Prefs.hideSystemKeyboard && (Gear.keyboard == null || Prefs.kbWithPhysical)) SHOW_MODE_HIDDEN else SHOW_MODE_AUTO
             if (softKeyboardController.showMode != mode) softKeyboardController.showMode = mode
         }
+        Motor.systemMouse(listen && systemPointer)
+        bridge()
         extras.gyro()
         if (!listen) {
             Pad.reset(); held.clear(); releaseAll(); kb.close()
@@ -144,6 +173,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
 
     private fun releaseAll() {
         if (finger.busy) finger.up()
+        if (proDown != 0) proUp(true)
         holds.values.forEach { h.removeCallbacks(it) }; holds.clear(); started.clear(); extras.gyroHeld = false
         clicking = false; touch = null; onKeys = false; stage?.cursor?.pressed_ = false; slow = false; fast = false; scroller.stop(); vx = 0f; vy = 0f; padDown = 0
     }
@@ -156,6 +186,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private fun devices() {
         val had = Pad.connected
         otherMouse = false
+        val gear = Gear.refresh()
+        if (gear) Report.note("Equipos: " + Gear.all.joinToString { "${it.type.title} ${it.name}" })
         if (Pad.refreshDevices()) {
             Report.note("Control: ${Pad.device?.name ?: "desconectado"}, ${Pad.detectedKind}. ${Pad.abilities()}")
             sync(); extras.refresh(true); changed()
@@ -164,8 +196,31 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
                 // La batería tarda un momento en llegar.
                 h.postDelayed({ if (Pad.connected) { Pad.readBattery(); toast("${Pad.kind.title} conectado" + (Pad.batteryText?.let { ", $it" } ?: ""), R.drawable.ic_gamepad); buzz(Feel.ALERT) } }, 700)
             } else if (!Pad.connected && had) toast("Control desconectado", R.drawable.ic_gamepad_off)
-        } else { sync(); extras.refresh(false) }
+        } else { sync(); extras.refresh(false); if (gear) changed() }
+        if (gear) h.postDelayed({ extras.readBluetooth() }, 2500)
     }
+    fun readBattery() = extras.readBluetooth()
+
+    // ---- Giro dentro del juego
+    private var bridged: String? = null; private var bridgeTry = 0L
+    /** Por qué no arrancó el puente, para decirlo en la app. */
+    var bridgeError: String? = null; private set
+    val bridging get() = bridged != null
+    fun gameGyro() = Prefs.appGyro(autoPausedBy ?: "") ?: Prefs.gameGyro
+    private val startBridge = Runnable {
+        val d = Pad.device ?: return@Runnable
+        if (!wantBridge() || bridged != null) return@Runnable
+        if (Pad.pressed.isNotEmpty()) { bridge(); return@Runnable }   // Si se toma el control con un botón presionado, Android lo daría por atorado.
+        bridgeError = Motor.gameOn(d.vendorId, d.productId) { a, b, ms -> Rumble.raw(a, b, ms) }
+        if (bridgeError == null) { bridged = Pad.idOf(d); Report.note("Giro en el juego: ${gameGyro()}"); extras.gameGyro(gameGyro()) } else Report.note("Giro en el juego: $bridgeError")
+        changed()
+    }
+    private fun wantBridge() = inGame && !typingInGame && pro && Pad.hasGyro && gameGyro() != GameGyro.OFF
+    private fun bridge() {
+        h.removeCallbacks(startBridge)
+        if (wantBridge()) { if (bridged == null) h.postDelayed(startBridge, 700) else extras.gameGyro(gameGyro()) } else stopBridge()
+    }
+    private fun stopBridge() { if (bridged == null) return; bridged = null; extras.gameGyro(GameGyro.OFF); Motor.gameOff(); Pad.pressed.clear(); held.clear() }
     /** Cambió algo del control que se muestra en la app (batería, luz). */
     fun stateChanged() = changed()
     /** El asistente cambió el mapa de botones. */
@@ -177,7 +232,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) { h.removeCallbacks(repick); h.postDelayed(repick, 700) }
         override fun onDisplayRemoved(id: Int) { if (chosen == id) chosen = null; if (stage?.display?.displayId == id) { closeKeyboard(); stage?.detach(); stage = null }; h.removeCallbacks(repick); h.postDelayed(repick, 200) }
-        override fun onDisplayChanged(id: Int) { h.removeCallbacks(repick); h.postDelayed(repick, 700) }
+        override fun onDisplayChanged(id: Int) { h.removeCallbacks(repick); h.postDelayed(repick, 700); if (stage?.display?.displayId == id) stage?.measure() }
     }
 
     private fun pickDisplay() {
@@ -237,7 +292,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
                     sync(); changed()
                 } else if (!game && autoPausedBy != null) { if (typingInGame) closeKeyboard(); autoPausedBy = null; sync(); if (active && Pad.connected) wake(); changed() }
             }
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED, AccessibilityEvent.TYPE_VIEW_SCROLLED -> finder.invalidate()
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> finder.invalidate()
         }
     }
     /** Pantallas de inicio (la del teléfono y la de DeX): no cuentan como apps normales, pero sí terminan un juego. */
@@ -266,7 +321,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (s.switcher.open) { moveSwitch(if (dir == 0) 1 else dir); return }
         scroller.stop(); nav.clear()
         val l = switchList(); val here = if (l.firstOrNull() == foreground && !atHome) 1 else 0
-        s.switcher.show(l, if (dir < 0) l.size - 1 else here.coerceAtMost(l.size))
+        s.openSwitcher(l, if (dir < 0) l.size - 1 else here.coerceAtMost(l.size))
         switchBy = if (dir == 0) pressing else null; switchMoved = false
         if (dir != 0) { h.removeCallbacks(autoSwitch); h.postDelayed(autoSwitch, 900) }
         buzz(Feel.MOVE); wake()
@@ -310,6 +365,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (instance !== this) return
         if (kb.open) { if (a.inputType != 0) kb.onField(); return }
         if (a.inputType == 0 || a.packageName == "com.android.systemui" || !Pad.connected) return
+        if (Gear.keyboard != null && !Prefs.kbWithPhysical) return   // Hay un teclado de verdad: no hace falta el de pantalla.
         val now = SystemClock.uptimeMillis()
         // En apps solo se abre si el campo se activó con un clic del control; en juegos, si se venía usando el control.
         if (active) { if (Prefs.autoKeyboard && now - lastClick < 3500) openKeyboard() }
@@ -335,11 +391,13 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private var lastKey = 0L
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
-        if (!Pad.isPad(e.device)) return false
+        val ours = Pad.isOurs(e.device)   // El control virtual del puente: en el juego hace las veces del real.
+        if (!Pad.isPad(e.device) && !ours) return otherKey(e)
+        if (!ours && !Pad.usable(e.device!!)) return false
         val down = e.action == KeyEvent.ACTION_DOWN
         Pad.onRawKey?.let { it(e); return true }
         lastKey = SystemClock.uptimeMillis()
-        if (e.deviceId != Pad.device?.id) { Pad.use(e.device); sync(); extras.refresh(true); changed() }
+        if (!ours && e.deviceId != Pad.device?.id) { Pad.use(e.device); sync(); extras.refresh(true); changed() }
         val b = Pad.buttonOf(e)
         if (b == null) { if (!Pad.dpadKey(e.keyCode, down)) return false; if (!active) return false; extras.used(); wake(); Pad.notifyChange(); return true }
         if ((b == PadButton.LT || b == PadButton.RT) && Pad.hasTriggerAxes(e.device)) return active
@@ -351,8 +409,20 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             return true
         }
         val was = active
+        if (!was && down && inGame) buzz(Feel.GAME)
         button(b, down)
         return was
+    }
+    /** Teclas de un teclado o un ratón de verdad: pasan de largo, salvo los botones laterales que se hayan cambiado. */
+    private fun otherKey(e: KeyEvent): Boolean {
+        val d = e.device ?: return false
+        if (e.keyCode == KeyEvent.KEYCODE_BACK || e.keyCode == KeyEvent.KEYCODE_FORWARD) if (Pad.pointer(d)) {
+            val b = Prefs.mouseSide(e.keyCode == KeyEvent.KEYCODE_BACK) ?: return false
+            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) { run(b, true); if (b.action.held) run(b, false) }
+            return true
+        }
+        Gear.key(e)
+        return false
     }
 
     override fun onMotionEvent(e: MotionEvent) {
@@ -360,6 +430,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return
         Pad.onRawMotion?.let { it(e); return }
         if (!active) return
+        if (Pad.isOurs(e.device) || e.device?.let { !Pad.usable(it) } == true) return
         if (e.deviceId != Pad.device?.id) {
             // Otro control solo toma el mando si de verdad se está moviendo.
             if (hypot(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y)) < 0.5f) return
@@ -507,8 +578,10 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         val s = stage ?: return
         scroller.stop(); glide = null
         clicking = true; s.cursor.pressed_ = true; buzz(); extras.clicked()
+        if (systemPointer) { proDown = 1; Motor.mouse(0, 0, 1); return }
         onKeys = s.keyboardTouch(MotionEvent.ACTION_DOWN)
         if (onKeys) return
+        if (pro) { proDown = 1; proTouch = !asMouse; Motor.pointer(MotorServer.DOWN, s.display.displayId, s.screenX, s.screenY, 1, proTouch); return }
         touch = Touch(s.display.displayId, s.screenX, s.screenY)
         finger.down(s.display.displayId, s.screenX, s.screenY)
     }
@@ -516,6 +589,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (!clicking) return
         clicking = false; stage?.cursor?.pressed_ = false
         if (onKeys) { onKeys = false; stage?.keyboardTouch(MotionEvent.ACTION_UP); return }
+        if (proDown != 0) { proUp(false); lastClick = SystemClock.uptimeMillis(); finder.invalidate(); return }
         lastClick = SystemClock.uptimeMillis(); finder.invalidate()
         val t = touch
         if (t != null && t.cutAt != 0L) finishCut(t) else { t?.released = true; finger.up() }
@@ -523,9 +597,36 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private fun dragged() {
         val s = stage ?: return
         if (onKeys) { s.keyboardTouch(MotionEvent.ACTION_MOVE); return }
+        if (proDown != 0) return   // Se manda junto con el movimiento, en cada cuadro.
         val t = touch ?: return
         t.add(s.screenX, s.screenY)
         if (t.cutAt == 0L) finger.move(s.screenX, s.screenY)
+    }
+
+    // Con el motor avanzado: botón de mouse presionado (1 izquierdo, 2 derecho) y si se está tocando como dedo.
+    private var proDown = 0; private var proTouch = false; private var hoverX = -1f; private var hoverY = -1f
+    private fun proUp(cancel: Boolean) {
+        val s = stage; proDown = 0
+        if (systemPointer || s == null) Motor.mouse(0, 0, 0) else Motor.pointer(if (cancel) MotorServer.CANCEL else MotorServer.UP, s.display.displayId, s.screenX, s.screenY, 1, proTouch)
+    }
+    /** Avisa a las apps por dónde anda el cursor: así salen la barra de tareas, los botones de la ventana y las ayudas. */
+    private fun hover(s: Stage) {
+        if (!pro || systemPointer || (s.screenX == hoverX && s.screenY == hoverY)) return
+        hoverX = s.screenX; hoverY = s.screenY
+        if (proDown != 0) Motor.pointer(MotorServer.MOVE, s.display.displayId, hoverX, hoverY, proDown, proTouch) else if (!onKeys) Motor.pointer(MotorServer.HOVER, s.display.displayId, hoverX, hoverY)
+    }
+    private fun rightClick() {
+        val s = stage ?: return
+        if (!pro) { run(PadAction.LONG_PRESS, true); return }
+        flashPress()
+        if (systemPointer) { Motor.mouse(0, 0, 2); h.postDelayed({ Motor.mouse(0, 0, 0) }, 40); return }
+        val id = s.display.displayId; val x = s.screenX; val y = s.screenY
+        Motor.pointer(MotorServer.DOWN, id, x, y, 2); h.postDelayed({ Motor.pointer(MotorServer.UP, id, x, y, 2) }, 40)
+    }
+    /** Toque de dedo sostenido o doble, sin que el joystick lo corte. */
+    private fun proTap(times: Int, hold: Long) {
+        val s = stage ?: return; val id = s.display.displayId; val x = s.screenX; val y = s.screenY; flashPress()
+        for (i in 0 until times) { val t = i * 130L; h.postDelayed({ if (systemPointer) Motor.mouse(0, 0, 1) else Motor.pointer(MotorServer.DOWN, id, x, y, 1, !asMouse) }, t); h.postDelayed({ if (systemPointer) Motor.mouse(0, 0, 0) else Motor.pointer(MotorServer.UP, id, x, y, 1, !asMouse) }, t + hold) }
     }
 
     /** Android canceló el toque. */
@@ -578,8 +679,9 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         }
         val id = s.display.displayId
         when (a) {
-            PadAction.LONG_PRESS -> { flashPress(); finger.play(id, VirtualFinger.tap(s.screenX, s.screenY, 0, ViewConfiguration.getLongPressTimeout() + 200L)) { tapPlanB(id, PointF(s.screenX, s.screenY), true) } }
-            PadAction.DOUBLE_CLICK -> { flashPress(); val x = s.screenX; val y = s.screenY; fun twice(n: Int) { finger.play(id, VirtualFinger.tap(x, y, 0, 40), VirtualFinger.tap(x, y, 130, 40)) { if (n > 0) whenQuiet { twice(n - 1) } } }; twice(3) }
+            PadAction.RIGHT_CLICK -> rightClick()
+            PadAction.LONG_PRESS -> if (pro) { if (asMouse || systemPointer) rightClick() else proTap(1, ViewConfiguration.getLongPressTimeout() + 200L) } else { flashPress(); finger.play(id, VirtualFinger.tap(s.screenX, s.screenY, 0, ViewConfiguration.getLongPressTimeout() + 200L)) { tapPlanB(id, PointF(s.screenX, s.screenY), true) } }
+            PadAction.DOUBLE_CLICK -> if (pro) proTap(2, 40) else { flashPress(); val x = s.screenX; val y = s.screenY; fun twice(n: Int) { finger.play(id, VirtualFinger.tap(x, y, 0, 40), VirtualFinger.tap(x, y, 130, 40)) { if (n > 0) whenQuiet { twice(n - 1) } } }; twice(3) }
             PadAction.CENTER -> glideTo(s.w / 2f, s.h / 2f)
             PadAction.ZOOM_IN -> pinch(0.05f, 0.20f)
             PadAction.ZOOM_OUT -> pinch(0.20f, 0.05f)
@@ -608,8 +710,9 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             PadAction.NEXT -> media(KeyEvent.KEYCODE_MEDIA_NEXT)
             PadAction.PREVIOUS -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
             PadAction.WHEEL -> { scroller.stop(); nav.clear(); s.openWheel() }
-            PadAction.BATTERY -> toast(Pad.batteryText?.let { "Batería: $it" + if (Pad.charging) ", cargando" else "" } ?: "Tu control no informa la batería", R.drawable.ic_battery)
-            PadAction.LIGHT -> if (Pad.hasLight) { extras.nextColor(); toast("Color de luz cambiado", R.drawable.ic_light) } else toast("Android no puede cambiar la luz de este control", R.drawable.ic_light)
+            PadAction.BATTERY -> toast(Pad.batteryText?.let { "Batería: $it" + if (Pad.charging) ", cargando" else "" } ?: "Tu control no informa la batería a Android", R.drawable.ic_battery)
+            PadAction.LIGHT -> if (Pad.hasLight) { extras.nextColor(); toast("Color de luz cambiado", R.drawable.ic_light) } else toast("Este control no deja cambiar su luz", R.drawable.ic_light)
+            PadAction.POINTER -> if (!pro) toast("El cursor del sistema necesita el modo avanzado", R.drawable.ic_cursor) else { Prefs.pointer = if (Prefs.pointer == PointerMode.APP) PointerMode.SYSTEM else PointerMode.APP; toast("Cursor: ${Prefs.pointer.title.lowercase()}", R.drawable.ic_cursor) }
             PadAction.NEXT_DISPLAY -> nextDisplay()
             PadAction.PAUSE -> togglePause()
             PadAction.OPEN_APP -> startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle())
@@ -647,17 +750,21 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private val dpad = DirRepeater(300, 130, 60)
     private val nav = DirRepeater(260, 105, 60)
 
-    private val hideCursor = Runnable { if (!kb.open && stage?.wheel?.open != true && !clicking) stage?.cursor?.shown = false }
+    private val hideCursor = Runnable { if (!kb.open && stage?.wheel?.open != true && !clicking) { stage?.let { it.cursor.shown = false; if (pro && !systemPointer) { Motor.pointer(MotorServer.LEAVE, it.display.displayId, it.screenX, it.screenY); hoverX = -1f } } } }
     private val letSleep = Runnable { stage?.keepOn(false) }
-    private fun hideNow() { h.removeCallbacks(hideCursor); stage?.cursor?.shown = false; stage?.keepOn(false) }
+    private fun hideNow() { timersAt = 0L; h.removeCallbacks(hideCursor); stage?.cursor?.shown = false; stage?.keepOn(false) }
 
     /** Hubo actividad en el control: muestra el cursor, evita que se apague la pantalla y arranca la animación. */
+    private var timersAt = 0L
     private fun wake() {
         val s = stage ?: return
-        s.cursor.shown = !s.wheel.open && !s.switcher.open   // El cursor taparía el centro de la rueda
-        s.keepOn(true)
-        h.removeCallbacks(letSleep); h.postDelayed(letSleep, 45_000)
-        h.removeCallbacks(hideCursor); if (Prefs.hideSeconds > 0) h.postDelayed(hideCursor, Prefs.hideSeconds * 1000L)
+        s.cursor.shown = !systemPointer && !s.wheel.open && !s.switcher.open   // El cursor taparía el centro de la rueda
+        val now = SystemClock.uptimeMillis()
+        if (now - timersAt > 400) {   // Los joysticks avisan cientos de veces por segundo: basta con renovar esto de vez en cuando.
+            timersAt = now; s.keepOn(true)
+            h.removeCallbacks(letSleep); h.postDelayed(letSleep, 45_000)
+            h.removeCallbacks(hideCursor); if (Prefs.hideSeconds > 0) h.postDelayed(hideCursor, Prefs.hideSeconds * 1000L + 400)
+        }
         if (!framing) { framing = true; lastFrame = 0; Choreographer.getInstance().postFrameCallback(this) }
     }
     /** El giroscopio se movió. */
@@ -676,6 +783,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     override fun doFrame(ns: Long) {
         val s = stage
         if (s == null || !active) { framing = false; return }
+        // Con el equipo tibio se trabaja un cuadro sí y uno no.
+        if (cool && s.display.refreshRate > 70f && lastFrame != 0L && ns - lastFrame < 12_000_000L) { Choreographer.getInstance().postFrameCallback(this); return }
         val dt = if (lastFrame == 0L) 0.008f else ((ns - lastFrame) / 1e9f).coerceIn(0.001f, 0.05f)
         lastFrame = ns
         val now = SystemClock.uptimeMillis()
@@ -714,11 +823,14 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             val k = if (Prefs.smooth) 1f - Math.exp((-dt * (if (on) 22f else 38f)).toDouble()).toFloat() else 1f
             vx += (tx - vx) * k; vy += (ty - vy) * k
             if (on) glide = null
-            if (abs(vx) + abs(vy) > 2f) { s.moveTo(s.x + vx * dt, s.y + vy * dt); moving = true } else { vx = 0f; vy = 0f }
-            if (extras.turnX != 0f || extras.turnY != 0f) {
+            var mx = 0f; var my = 0f
+            if (abs(vx) + abs(vy) > 2f) { mx = vx * dt; my = vy * dt; moving = true } else { vx = 0f; vy = 0f }
+            if (extras.turning) {
                 val g = minOf(s.w, s.h) * 1.5f * Prefs.gyroSpeed * (if (slow) 0.4f else 1f)
-                glide = null; s.moveTo(s.x + extras.turnX * g, s.y + extras.turnY * g); extras.turnX = 0f; extras.turnY = 0f; moving = true
+                extras.takeTurn(dt, turn); glide = null; mx += turn[0] * g; my += turn[1] * g; moving = true
             }
+            if (systemPointer) { if (mx != 0f || my != 0f) { restX += mx; restY += my; val ix = restX.toInt(); val iy = restY.toInt(); restX -= ix; restY -= iy; if (ix != 0 || iy != 0) Motor.mouse(ix, iy, proDown) } }
+            else if (mx != 0f || my != 0f) { s.moveTo(s.x + mx, s.y + my); edge(s, my, dt) }
             glide?.let { g ->
                 val f = 1f - Math.exp((-dt * 24f).toDouble()).toFloat()
                 s.moveTo(s.x + (g[0] - s.x) * f, s.y + (g[1] - s.y) * f)
@@ -726,6 +838,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
                 moving = true
             }
             if (clicking && moving) dragged()
+            hover(s)
 
             // Con el teclado abierto, el otro joystick y la cruceta recorren las teclas.
             if (kb.open) steps(false) { a, b -> kb.step(a, b) }
@@ -736,13 +849,13 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
                 val hx = Pad.hatX; val hy = if (hx != 0) 0 else Pad.hatY
                 when (dpadMode) {
                     DpadMode.SCROLL -> if (Pad.hatX != 0 || Pad.hatY != 0) { scx = Pad.hatX * 0.55f; scy = Pad.hatY * 0.55f }
-                    DpadMode.JUMP -> dpad.update(hx, hy, now) { x, y -> jump(x, y) }
+                    DpadMode.JUMP -> dpad.update(hx, hy, now) { x, y -> if (systemPointer) arrow(x, y) else jump(x, y) }
                     DpadMode.APPS -> dpad.update(hx, hy, now) { x, y -> if (dpad.fresh) { if (x != 0) openSwitcher(x) else if (y < 0) performGlobalAction(GLOBAL_ACTION_RECENTS) else performGlobalAction(GLOBAL_ACTION_HOME) } }
                     DpadMode.CUSTOM -> dpad.update(hx, hy, now) { x, y ->
                         val b = Prefs.dir(if (x < 0) Dir.LEFT else if (x > 0) Dir.RIGHT else if (y < 0) Dir.UP else Dir.DOWN)
                         if (dpad.fresh || b.action in REPEAT) { pressing = null; run(b, true); if (b.action.held) run(b, false) }
                     }
-                    DpadMode.NUDGE -> dpad.update(Pad.hatX, Pad.hatY, now) { x, y -> glide = null; s.moveTo(s.x + x * 6f * s.unit, s.y + y * 6f * s.unit); if (clicking) dragged() }
+                    DpadMode.NUDGE -> dpad.update(Pad.hatX, Pad.hatY, now) { x, y -> glide = null; if (systemPointer) Motor.mouse(x * 5, y * 5, proDown) else s.moveTo(s.x + x * 6f * s.unit, s.y + y * 6f * s.unit); if (clicking) dragged() }
                 }
                 if (dpad.active) moving = true
                 if (scroller.frame(s, scx, scy, dt, clicking)) moving = true
@@ -752,6 +865,22 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (moving || scroller.active) Choreographer.getInstance().postFrameCallback(this) else framing = false
     }
     private val REPEAT = setOf(PadAction.VOL_UP, PadAction.VOL_DOWN)
+
+    private val turn = FloatArray(2); private var restX = 0f; private var restY = 0f
+    /** Con el cursor del sistema no se sabe dónde está la flecha: la cruceta manda las teclas de dirección. */
+    private fun arrow(x: Int, y: Int) { Motor.key(if (x < 0) KeyEvent.KEYCODE_DPAD_LEFT else if (x > 0) KeyEvent.KEYCODE_DPAD_RIGHT else if (y < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, stage?.display?.displayId ?: 0); buzz(Feel.MOVE) }
+
+    private var pushT = 0f; private var pushDone = false
+    /** Sin el motor avanzado: empujar contra la orilla de un monitor hace el gesto que saca las barras escondidas. */
+    private fun edge(s: Stage, my: Float, dt: Float) {
+        if (pro || !Prefs.edges || s.display.displayId == Display.DEFAULT_DISPLAY || clicking) return
+        val low = s.y >= s.h - 1.5f && my > 0; val high = s.y <= 0.5f && my < 0
+        if (!low && !high) { if (s.y > 6f && s.y < s.h - 7f) pushDone = false; pushT = 0f; return }
+        pushT += dt
+        if (pushT < 0.3f || pushDone || finger.busy) return
+        pushDone = true; val y0 = if (low) s.h - 1f else 0f; val len = s.h * 0.09f * if (low) -1 else 1
+        finger.play(s.display.displayId, VirtualFinger.line(s.screenX, y0 + s.screenY - s.y, s.screenX, y0 + len + s.screenY - s.y, 260))
+    }
 
     private fun glideTo(x: Float, y: Float) { glide = floatArrayOf(x, y); wake() }
     private fun jump(dx: Int, dy: Int) {
@@ -767,13 +896,14 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     }
 }
 
-/** Desplaza listas y páginas arrastrando el dedo virtual desde donde está el cursor. */
-class Scroller(private val finger: VirtualFinger, private val finder: ElementFinder, private val fragile: () -> Boolean) {
-    var active = false; private set
-    private var px = 0f; private var py = 0f
-    private var horizontal = false
+/** Desplaza listas y páginas en el lugar del cursor. */
+class Scroller(private val sv: PadService, private val finger: VirtualFinger, private val finder: ElementFinder, private val fragile: () -> Boolean, private val cut: () -> Unit) {
+    private val belt = ScrollFinger(sv).apply { onCancelled = { cut() } }
+    val active get() = belt.active
     private var waitUntil = 0L
-    private val safe = Rect()
+    private val safe = RectF()
+    private var side = false; private var since = 0L
+    private var accX = 0f; private var accY = 0f; private var sx = 0f; private var sy = 0f
 
     private var nextPage = 0L; private var asking = false
     /** Plan B: se le pide a la lista que avance; mientras más se incline el joystick, más seguido. */
@@ -794,43 +924,42 @@ class Scroller(private val finger: VirtualFinger, private val finder: ElementFin
         }
     }
 
-    fun stop() { if (active) { active = false; finger.up() } }
-    fun cancelled() { active = false; waitUntil = SystemClock.uptimeMillis() + 120 }
+    fun stop() { belt.stop(Prefs.glideScroll); sx = 0f; sy = 0f; since = 0L }
+    fun cancelled() { belt.reset(); waitUntil = SystemClock.uptimeMillis() + 90 }
 
     /** Regresa true mientras el joystick esté pidiendo desplazar. */
     fun frame(s: Stage, x: Float, y: Float, dt: Float, blocked: Boolean): Boolean {
         val want = abs(x) + abs(y) > 0.01f
-        if (blocked) { if (active) active = false; return want }
-        if (!want) { stop(); return false }
-        val now = SystemClock.uptimeMillis()
+        if (blocked) { if (belt.active) belt.stop(false); return want }
+        if (!want && !(sv.pro && abs(sx) + abs(sy) > 0.02f)) { if (since != 0L || belt.active) stop(); return false }
+        val now = SystemClock.uptimeMillis(); if (since == 0L) since = now
         val dir = if (Prefs.invertScroll) 1f else -1f
-        if (fragile()) { if (active) stop(); byPages(s, x, y, now); return true }
-        if (!active) {
+        // Si se mantiene a fondo, va tomando velocidad.
+        val boost = 1f + ((now - since - 700) / 1400f).coerceIn(0f, 1f) * (hypot(x, y) - 0.75f).coerceIn(0f, 0.25f) * 4.8f
+        val full = minOf(s.w, s.h) * 1.6f * Prefs.scrollSpeed * boost
+        if (sv.pro) { wheel(s, x * full * dir, y * full * dir, dt); return true }
+        if (fragile()) { if (belt.active) belt.stop(false); byPages(s, x, y, now); return true }
+        val nowSide = abs(x) > abs(y)
+        if (!belt.active) {
             if (finger.busy || now < waitUntil) return true
-            horizontal = abs(x) > abs(y)
+            side = nowSide
             // Se dejan libres las orillas para no activar los gestos de Android.
-            safe.set((s.w * 0.05f).toInt(), (s.h * 0.09f).toInt(), (s.w * 0.95f).toInt(), (s.h * 0.91f).toInt())
-            px = s.x.coerceIn(safe.left.toFloat(), safe.right.toFloat()); py = s.y.coerceIn(safe.top.toFloat(), safe.bottom.toFloat())
-            // Si ya no hay espacio hacia donde va a arrastrar, empieza más adentro.
-            val d = (if (horizontal) x else y) * dir
-            if (horizontal) { if (d < 0 && px < s.w * 0.35f) px = s.w * 0.6f else if (d > 0 && px > s.w * 0.65f) px = s.w * 0.4f }
-            else { if (d < 0 && py < s.h * 0.35f) py = s.h * 0.55f else if (d > 0 && py > s.h * 0.65f) py = s.h * 0.45f }
-            val ox = s.screenX - s.x; val oy = s.screenY - s.y
-            finger.down(s.display.displayId, px + ox, py + oy); active = true
-            val slop = s.slop * 1.3f * Math.signum(d)
-            if (horizontal) px += slop else py += slop
-            return true
-        }
-        val v = minOf(s.w, s.h) * 1.5f * Prefs.scrollSpeed * dir * dt
-        if (horizontal) px += x * v else py += y * v
-        val ox = s.screenX - s.x; val oy = s.screenY - s.y
-        if (!safe.contains(px.toInt(), py.toInt())) {
-            // Llegó a la orilla: levanta el dedo y vuelve a empezar.
-            px = px.coerceIn(safe.left.toFloat(), safe.right - 1f); py = py.coerceIn(safe.top.toFloat(), safe.bottom - 1f)
-            finger.move(px + ox, py + oy); stop()
-            return true
-        }
-        finger.move(px + ox, py + oy)
+            safe.set(s.w * 0.06f, s.h * 0.10f, s.w * 0.94f, s.h * 0.90f)
+            belt.start(s.display.displayId, s.x.coerceIn(safe.left, safe.right), s.y.coerceIn(safe.top, safe.bottom), safe, s.screenX - s.x, s.screenY - s.y, s.slop * 1.15f)
+        } else if (nowSide != side && abs(abs(x) - abs(y)) > 0.25f) { belt.stop(false); return true }
+        belt.speed(if (side) x * full * dir else 0f, if (side) 0f else y * full * dir)
         return true
+    }
+
+    /** Con el motor avanzado: la rueda de un mouse de verdad, en pasos tan finos que se ve continuo. */
+    private fun wheel(s: Stage, vx: Float, vy: Float, dt: Float) {
+        val k = 1f - Math.exp((-dt * 18f).toDouble()).toFloat(); sx += (vx - sx) * k; sy += (vy - sy) * k
+        if (abs(sx) + abs(sy) < 12f) { sx = 0f; sy = 0f }
+        accX += sx * dt; accY += sy * dt
+        val h = if (abs(accX) >= 2f) accX else 0f; val v = if (abs(accY) >= 2f) accY else 0f
+        if (h == 0f && v == 0f) return
+        if (sv.systemPointer) { val a = (v / s.notch * 120).roundToInt(); val b = (-h / s.notch * 120).roundToInt(); if (a == 0 && b == 0) return; Motor.mouse(0, 0, 0, a, b) }
+        else Motor.pointer(MotorServer.SCROLL, s.display.displayId, s.screenX, s.screenY, 0, false, -h / s.notch, v / s.notch)
+        if (h != 0f) accX = 0f; if (v != 0f) accY = 0f
     }
 }

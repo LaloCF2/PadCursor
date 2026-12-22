@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import android.view.View
 import com.lalocf.padcursor.R
 import com.lalocf.padcursor.core.KbKeys
+import com.lalocf.padcursor.core.KbLayout
 import com.lalocf.padcursor.core.KbLetters
 import com.lalocf.padcursor.core.KbTheme
 import com.lalocf.padcursor.core.PadButton
@@ -43,6 +44,14 @@ class Skin(val bg: Int, val key: Int, val fn: Int, val ink: Int, val soft: Int, 
                 KbTheme.LIGHT -> Skin(0xFFDDE3F6.toInt(), 0xFFFFFFFF.toInt(), 0xFFC9D2EF.toInt(), l.ink, l.soft, 0xFFAEB9E0.toInt(), l)
                 KbTheme.GLASS -> Skin(0xC40A1030.toInt(), 0x3DFFFFFF, 0x26FFFFFF, -1, 0xD0FFFFFF.toInt(), 0x66FFFFFF, d)
                 KbTheme.COLOR -> Skin(mix(accent, 0xFF070A1C.toInt(), 0.80f), mix(accent, 0xFF070A1C.toInt(), 0.58f), mix(accent, 0xFF070A1C.toInt(), 0.70f), -1, mix(accent, -1, 0.66f), mix(accent, 0xFF070A1C.toInt(), 0.3f), d)
+                // Inspirados en las consolas; cada uno trae su propio color de selección.
+                KbTheme.GREEN -> Skin(0xFF161718.toInt(), 0xFF303234.toInt(), 0xFF222426.toInt(), -1, 0xFFB9BDBF.toInt(), 0xFF5A5E61.toInt(), Pal(true, 0xFF33B24A.toInt()))
+                KbTheme.DEEP -> Skin(0xFF0A1F5C.toInt(), 0xFF15327F.toInt(), 0xFF0F2870.toInt(), -1, 0xFFA9BFF2.toInt(), 0xFF4E74D9.toInt(), Pal(true, 0xFFF2F6FF.toInt()))
+                KbTheme.SNOW -> Skin(0xFFE6E6E6.toInt(), 0xFFFBFBFB.toInt(), 0xFFD0D0D0.toInt(), 0xFF2B2B2B.toInt(), 0xFF6B6B6B.toInt(), 0xFFB5B5B5.toInt(), Pal(false, 0xFF12B5D4.toInt()))
+                KbTheme.LCD -> Skin(0xFFA9B665.toInt(), 0xFFB9C675.toInt(), 0xFF98A657.toInt(), 0xFF22301A.toInt(), 0xFF4B5C33.toInt(), 0xFF56683A.toInt(), Pal(false, 0xFF2C3E20.toInt()))
+                KbTheme.NEON -> Skin(0xFF0A0616.toInt(), 0xFF1A0F33.toInt(), 0xFF130B27.toInt(), 0xFFF7EDFF.toInt(), 0xFF9FF3FF.toInt(), 0xFF18E0FF.toInt(), Pal(true, 0xFFFF3DB8.toInt()))
+                KbTheme.PAPER -> Skin(0xFFF3EDE0.toInt(), 0xFFFFFBF2.toInt(), 0xFFE7DFCC.toInt(), 0xFF39332A.toInt(), 0xFF7A705E.toInt(), 0xFFC9BEA6.toInt(), Pal(false, 0xFFC8553D.toInt()))
+                KbTheme.CANDY -> Skin(0xFFFFD9E8.toInt(), 0xFFFFF4F9.toInt(), 0xFFFFC2DA.toInt(), 0xFF5B2342.toInt(), 0xFF9A5478.toInt(), 0xFFF19BC1.toInt(), Pal(false, 0xFFE83E8C.toInt()))
                 KbTheme.CONTRAST -> Skin(0xFF000000.toInt(), 0xFF1C1C1C.toInt(), 0xFF000000.toInt(), -1, 0xFFE0E0E0.toInt(), -1, d)
             }
         }
@@ -88,7 +97,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
     fun setPage(v: Page) { page = v; altKey = null; build(); val m = col; row = row.coerceIn(0, rows.size - 1); moveTo(row, m); invalidate() }
     fun cyclePage() = setPage(if (page == Page.SYMBOLS) Page.LETTERS else Page.SYMBOLS)
     fun toggle(v: Page) = setPage(if (page == v) Page.LETTERS else v)
-    fun reset(number: Boolean) { page = if (number) Page.SYMBOLS else Page.LETTERS; shift = false; altKey = null; build(); row = if (number) 0 else if (Prefs.kbNumbers) 2 else 1; col = 4; selReady = false; invalidate() }
+    fun reset(number: Boolean) { page = if (number) Page.SYMBOLS else Page.LETTERS; shift = false; altKey = null; build(); row = if (number) 0 else if (Prefs.kbNumbers) 2 else 1; col = if (Prefs.kbLayout == KbLayout.SIDES) 5 else 4; selReady = false; invalidate() }
 
     private fun chars(s: String) = s.map { Key(it.toString()) }
     private fun build() {
@@ -108,17 +117,22 @@ class KeyboardView(ctx: Context) : View(ctx) {
                 if (n) tools + web + mine.ifEmpty { listOf(chars("1234567890")) } else tools + mine.ifEmpty { web }
             }
         }
-        rows = top + listOf(listOf(
-            Key("Mayús", KeyFn.SHIFT, 1.1f, R.drawable.ic_shift, PadButton.L3),
-            Key(if (page == Page.SYMBOLS) "abc" else "#+=", KeyFn.PAGE, 1.1f, hint = PadButton.LT),
-            Key("Emoji", KeyFn.EMOJI, 0.9f, if (page == Page.EMOJI) 0 else R.drawable.ic_emoji).let { if (page == Page.EMOJI) Key("abc", KeyFn.EMOJI, 0.9f) else it },
-            Key(if (page == Page.EDIT) "abc" else "Editar", KeyFn.EDIT, 0.9f, if (page == Page.EDIT) 0 else R.drawable.ic_edit),
-            Key("Espacio", KeyFn.SPACE, 2.1f, hint = PadButton.Y),
-            Key("Mover a la izquierda", KeyFn.LEFT, 0.8f, R.drawable.ic_left),
-            Key("Mover a la derecha", KeyFn.RIGHT, 0.8f, R.drawable.ic_right),
-            Key("Borrar", KeyFn.DELETE, 1.1f, R.drawable.ic_backspace, PadButton.X),
-            Key(enterLabel, KeyFn.ENTER, 1.2f, hint = PadButton.START),
-        ))
+        val shiftK = Key("Mayús", KeyFn.SHIFT, 1.1f, R.drawable.ic_shift, PadButton.L3)
+        fun page(w: Float) = Key(if (page == Page.SYMBOLS) "abc" else "#+=", KeyFn.PAGE, w, hint = PadButton.LT)
+        fun emoji(w: Float) = if (page == Page.EMOJI) Key("abc", KeyFn.EMOJI, w) else Key("Emoji", KeyFn.EMOJI, w, R.drawable.ic_emoji)
+        fun edit(w: Float) = if (page == Page.EDIT) Key("abc", KeyFn.EDIT, w) else Key("Editar", KeyFn.EDIT, w, R.drawable.ic_edit)
+        fun left(w: Float) = Key("Mover a la izquierda", KeyFn.LEFT, w, R.drawable.ic_left)
+        fun right(w: Float) = Key("Mover a la derecha", KeyFn.RIGHT, w, R.drawable.ic_right)
+        fun del(w: Float) = Key("Borrar", KeyFn.DELETE, w, R.drawable.ic_backspace, PadButton.X)
+        fun enter(w: Float) = Key(enterLabel, KeyFn.ENTER, w, hint = PadButton.START)
+        fun space(w: Float) = Key("Espacio", KeyFn.SPACE, w, hint = PadButton.Y)
+        rows = if (Prefs.kbLayout == KbLayout.SIDES) {
+            // Las funciones en dos columnas, como en los teclados de consola: quedan siempre a la misma altura que las letras.
+            val w = 1.45f
+            val l = listOf(Key("Mayús", KeyFn.SHIFT, w, R.drawable.ic_shift, PadButton.L3), page(w), emoji(w), edit(w)); val r = listOf(del(w), enter(w), left(w), right(w))
+            if (top.size >= 4) top.take(4).mapIndexed { i, x -> listOf(l[i]) + x + r[i] } + listOf(listOf(space(12.9f)))
+            else listOf(listOf(l[0]) + top[0] + r[0], listOf(l[1]) + top[1] + r[1], listOf(l[2]) + top[2] + l[3], listOf(left(w), space(10f), right(w)))
+        } else top + listOf(listOf(shiftK, page(1.1f), emoji(0.9f), edit(0.9f), space(2.1f), left(0.8f), right(0.8f), del(1.1f), enter(1.2f)))
         if (width > 0) place()
     }
 
@@ -150,9 +164,14 @@ class KeyboardView(ctx: Context) : View(ctx) {
         var y = headH
         for (r in rows) {
             val total = r.sumOf { it.span.toDouble() }.toFloat()
-            val unit = (w - side * 2 - gap * (r.size - 1)) / total
-            var x = side
-            for (k in r) { k.rect.set(x, y, x + unit * k.span, y + keyH); x += unit * k.span + gap }
+            // Dividido: un hueco al centro separa las dos mitades.
+            val hole = if (Prefs.kbLayout == KbLayout.SPLIT && page != Page.EDIT) w * 0.13f else 0f
+            val unit = (w - side * 2 - gap * (r.size - 1) - hole) / total
+            var x = side; var sum = 0f; var cut = hole == 0f
+            for (k in r) {
+                if (!cut && sum + k.span / 2 > total / 2) { x += hole; cut = true }
+                k.rect.set(x, y, x + unit * k.span, y + keyH); x += unit * k.span + gap; sum += k.span
+            }
             y += keyH + gap
         }
         relayoutHead()
@@ -206,7 +225,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
     }
     fun cancelAlts() { altKey = null; invalidate() }
     /** Enciende la tecla cuando se usa su botón directo. */
-    fun flash(fn: KeyFn) { rows.last().firstOrNull { it.fn == fn }?.let { tapKey = it; tapAt = SystemClock.uptimeMillis(); invalidate() } }
+    fun flash(fn: KeyFn) { rows.flatten().firstOrNull { it.fn == fn }?.let { tapKey = it; tapAt = SystemClock.uptimeMillis(); invalidate() } }
 
     private fun fire(k: Key) {
         tapKey = k; tapAt = SystemClock.uptimeMillis(); invalidate()
@@ -262,6 +281,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
         // Con poca opacidad, una sombra detrás de las letras las mantiene legibles sobre cualquier fondo.
         if (glass < 0.75f || Prefs.kbTheme == KbTheme.GLASS || Prefs.kbKeys == KbKeys.FLAT) tp.setShadowLayer(keyH * 0.09f, 0f, 0f, if (Pal.onColor(skin.ink) == -1) 0xB0FFFFFF.toInt() else 0xD9000000.toInt()) else tp.clearShadowLayer()
         p.style = Paint.Style.FILL; p.color = see(skin.bg); c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), rad, rad, p)
+        if (Prefs.kbTheme == KbTheme.NEON) { p.style = Paint.Style.STROKE; p.strokeWidth = keyH * 0.05f; p.color = withAlpha(skin.edge, 0.5f); c.drawRoundRect(p.strokeWidth / 2, p.strokeWidth / 2, width - p.strokeWidth / 2, height - p.strokeWidth / 2, rad, rad, p); p.style = Paint.Style.FILL }
         drawHead(c, hr)
 
         val target = if (altKey == null) current()?.rect else null
@@ -330,7 +350,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
         // La pista del botón va arriba a la derecha de la tecla.
         if (hint != null) GlyphPainter.draw(c, r.right - GlyphPainter.half(hr, hint) - hr * 0.35f, r.top + hr * 1.3f, hr, hint, pal)
         val dy = if (hint != null) keyH * 0.11f else 0f
-        val inline = page == Page.EDIT && k.fn != KeyFn.SHIFT && k.fn != KeyFn.LEFT && k.fn != KeyFn.RIGHT && k.fn != KeyFn.DELETE && k.fn != KeyFn.EMOJI
+        val inline = page == Page.EDIT && k.fn != KeyFn.EDIT && k.fn != KeyFn.SHIFT && k.fn != KeyFn.LEFT && k.fn != KeyFn.RIGHT && k.fn != KeyFn.DELETE && k.fn != KeyFn.EMOJI
         if (ic != 0 && !inline) { icon(c, ic, r.centerX(), r.centerY() + dy * 0.6f, minOf(keyH * 0.23f * zoom, r.width() * 0.26f), color); return }
         val label = if (k.fn == KeyFn.TEXT && shift && page == Page.LETTERS) k.label.uppercase() else k.label
         tp.textSize = when { k.fn == KeyFn.SUGGESTION -> headH * 0.29f; textual -> keyH * 0.28f * zoom; else -> minOf(keyH, r.width() * 1.25f) * 0.43f * zoom }

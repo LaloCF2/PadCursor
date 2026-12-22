@@ -11,6 +11,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.lalocf.padcursor.R
 import com.lalocf.padcursor.core.Backdrop
+import com.lalocf.padcursor.core.Gear
+import com.lalocf.padcursor.core.GearType
 import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.Prefs
@@ -31,6 +33,7 @@ class HomePage(private val a: MainActivity) {
         val body = k.col().apply { if (!a.wide) setPadding(side, 0, side, 0) }
         if (s == null) body.addView(setup(), k.lp(top = 24)) else {
             body.addView(tiles(), k.lp(top = if (a.wide) 18 else 16))
+            body.addView(k.section("Equipos conectados"), k.lp(top = 28)); body.addView(a.gearPanel { a.show(Tab.HOME) }, k.lp(top = 12))
             body.addView(screens(s), k.lp(top = 28))
         }
         body.addView(k.section("Ajustes de la app"), k.lp(top = 28)); body.addView(general(), k.lp(top = 12))
@@ -42,7 +45,13 @@ class HomePage(private val a: MainActivity) {
     private fun hero(s: PadService?): View {
         val ink = pal.onAccent; val dim = withAlpha(ink, 0.82f)
         val c = Pad.kind.pauseCombo
+        // Se muestra lo que haya: solo el ratón si solo hay ratón. Con varios, se elige arriba.
+        val gears = if (s == null) emptyList() else Gear.all.filter { it.type != GearType.PAD || it.device.id == Pad.device?.id }
+        val g = gears.firstOrNull { it.key == a.heroGear } ?: gears.firstOrNull()
+        val other = g != null && g.type != GearType.PAD
         val (title, sub) = when {
+            other && g!!.type == GearType.KEYBOARD -> "Teclado conectado" to "Escribe como siempre. El de pantalla se esconde mientras esté."
+            other -> "Ratón conectado" to "Muévelo y haz clic: aquí ves lo que responde."
             s == null -> "Tu control, ahora también mouse y teclado" to "Actívalo una sola vez y funciona encima de cualquier app."
             !Pad.connected -> "Conecta tu control" to "Por Bluetooth o por cable. Sirve casi cualquiera."
             s.typingInGame -> "Escribiendo en el juego" to "Al cerrar el teclado, el control vuelve al juego."
@@ -52,9 +61,18 @@ class HomePage(private val a: MainActivity) {
         }
         val r = k.dp(34).toFloat()
         val box = Waves(a, pal.accent, ink, if (a.wide) FloatArray(8) { r } else floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r), if (a.wide) 0.73f else 0.5f, if (a.wide) 0.5f else 0.4f)
-        val pad = ControllerView(a, Pal(true, pal.accent, Prefs.backdrop)).apply { contentDescription = "Dibujo de tu control en vivo" }
+        val dark = Pal(true, pal.accent, Prefs.backdrop); a.mouseArt = null
+        val pad: View = when { !other -> ControllerView(a, dark); g!!.type == GearType.KEYBOARD -> KeyboardArt(a, dark); else -> MouseArt(a, dark).also { a.mouseArt = it } }.apply { contentDescription = "Dibujo en vivo" }
 
-        val chip = if (Pad.connected) k.row(k.text(Pad.kind.title, 15, ink, Fonts.bold)).apply {
+        val chip = if (gears.size > 1) Flow(a, k.dp(8)).apply {
+            gears.forEach { x ->
+                val on = x === g; val fg = if (on) pal.accent else ink
+                addView(k.row(k.icon(x.type.icon, fg, 20), k.text(x.batteryText ?: x.type.title, 14.5, fg, Fonts.bold).apply { setPadding(k.dp(8), 0, 0, 0) }).apply {
+                    background = k.pressable(k.shape(if (on) ink else withAlpha(ink, 0.13f), 20), 20); setPadding(k.dp(13), k.dp(9), k.dp(15), k.dp(9)); isClickable = true; isFocusable = true; contentDescription = x.name; setOnClickListener { a.heroGear = x.key; a.show(Tab.HOME) }
+                })
+            }
+        } else if (other) k.text(g!!.name + (g.batteryText?.let { ", $it" } ?: ""), 15, ink, Fonts.bold).apply { background = k.shape(withAlpha(ink, 0.13f), 20); setPadding(k.dp(15), k.dp(9), k.dp(15), k.dp(9)) }
+        else if (Pad.connected) k.row(k.text(Pad.kind.title, 15, ink, Fonts.bold)).apply {
             background = k.shape(withAlpha(ink, 0.13f), 20); setPadding(k.dp(15), k.dp(9), k.dp(15), k.dp(9))
             Pad.batteryText?.let { b ->
                 addView(BatteryView(a, ink, pal.accent), LinearLayout.LayoutParams(k.dp(30), k.dp(15)).apply { leftMargin = k.dp(14) })
@@ -68,6 +86,7 @@ class HomePage(private val a: MainActivity) {
         }
         val btn = when {
             s == null -> act("Activar PadCursor", R.drawable.ic_power) { a.openAccessibility() }
+            other -> act(if (g!!.type == GearType.MOUSE) "Ajustes del ratón" else "Ajustes del teclado", R.drawable.ic_tune) { a.gearSheet(g) { a.show(Tab.HOME) } }
             !Pad.connected -> act("Abrir Bluetooth", R.drawable.ic_bluetooth) { a.go(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
             s.active -> act("Pausar", R.drawable.ic_pause) { s.togglePause() }
             else -> act("Seguir", R.drawable.ic_play) { s.togglePause() }
@@ -145,6 +164,7 @@ class HomePage(private val a: MainActivity) {
             k.pick("Tono de la app", Backdrop.values().toList(), Prefs.backdrop, { it.title }, "El color fuerte es el de tu cursor.") { Prefs.backdrop = it; a.build() },
         )
         val more = k.panel(
+            a.motorRow(),
             k.link("Copiar informe", if (crash) "Hubo un cierre inesperado. Cópialo y mándalo para arreglarlo." else "Datos de tu control y pantallas, por si algo falla.", R.drawable.ic_copy) {
                 a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("PadCursor", Report.build(a)))
                 android.widget.Toast.makeText(a, "Informe copiado", android.widget.Toast.LENGTH_SHORT).show()
