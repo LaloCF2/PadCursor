@@ -227,12 +227,19 @@ def atajos():
     sh(*LISTA); time.sleep(3); pad.stick('r', 0, .2, .2); a0 = act(); v = vol()
     pad.down('SELECT'); time.sleep(.1); pad.axis(hx=0, hy=-1); time.sleep(.1); pad.axis(hx=0, hy=0); time.sleep(.5); v1 = vol(); pad.axis(hx=0, hy=-1); time.sleep(1.3); pad.axis(hx=0, hy=0); v2 = vol(); shot('atajo_volumen'); pad.up('SELECT'); time.sleep(1)
     say('volumen', v, v1, v2); check('Ver y cruceta arriba suben el volumen', v1 == v + 1); check('mantenerlo lo repite', v2 > v1 + 1); check('al soltar Ver no se va al inicio', act() == a0)
-    a = shot('atajo_final_antes'); pad.down('START'); time.sleep(.1); pad.dpad(0, 1); pad.up('START'); time.sleep(4); b = shot('atajo_final'); check('Menú y cruceta abajo van al final', diff(a, b) > .02 and fired('START+DOWN'))
+    time.sleep(3); a = shot('atajo_final_antes'); pad.down('START'); time.sleep(.1); pad.dpad(0, 1); pad.up('START'); time.sleep(4); b = shot('atajo_final'); check('Menú y cruceta abajo van al final', diff(a, b) > .06 and fired('START+DOWN'))
     pad.tap('X'); time.sleep(.8); pad.tap('B'); time.sleep(.8); pad.down('X'); time.sleep(.05); pad.up('X'); time.sleep(.09); pad.down('X'); time.sleep(.05); pad.up('X'); time.sleep(.8); shot('doble_toque'); check('presionar dos veces hace otra cosa', 'Dos veces X' in notes())
     pad.down('SELECT'); time.sleep(.1); pad.tap('R3'); pad.up('SELECT'); time.sleep(.8); shot('ayuda'); pad.tap('B'); time.sleep(.6); shot('ayuda_cerrada')
     pad.down('SELECT'); time.sleep(.1); pad.tap('Y'); pad.up('SELECT'); time.sleep(.8); shot('atajo_teclado'); pad.tap('B')
     start(1, 1, 'combinacion'); pad.down('SELECT'); time.sleep(.1); pad.dpad(0, -1); pad.up('SELECT'); time.sleep(.4); shot('nueva_combinacion')
-    start(1, 1, 'calibrar'); shot('calibrar'); start(0, 0, 'perfiles'); shot('perfiles')
+    start(1, 1, 'calibrar'); shot('calibrar'); sh('input', 'tap', '540', '2185'); time.sleep(3)
+    import math
+    for i in range(110): pad.axis(lx=.8 * math.cos(i / 6), ly=.8 * math.sin(i / 6), rx=.9 * math.cos(i / 6), ry=.9 * math.sin(i / 6)); time.sleep(.05)
+    shot('calibrando'); pad.axis(lx=0, ly=0, rx=0, ry=0); time.sleep(2); shot('calibrado'); x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); say([l for l in x.splitlines() if 'cal_' in l]); check('calibrar guarda el alcance de los joysticks', 'cal_' in x)
+    start(1, 7); pad.axis(rx=.6, ry=-.3, lt=.6); time.sleep(.3); shot('probar_moviendo'); pad.axis(rx=0, ry=0, lt=0); start(0, 0, 'perfiles'); shot('perfiles')
+    sh('input', 'tap', '500', '1414'); time.sleep(1.5); sh('input', 'text', 'Cine'); time.sleep(.5); pad.tap('B'); time.sleep(.8); shot('perfil_nombre'); sh('input', 'tap', '600', '1563'); time.sleep(1.5); shot('perfil_guardado')
+    x = root(f'cat /data/data/{PKG}/shared_prefs/perfiles.xml'); say(x[:600]); check('el perfil se guarda', 'Cine' in x)
+    sh(*LISTA); time.sleep(2.5); pad.down('SELECT'); time.sleep(.1); pad.tap('L3'); pad.up('SELECT'); time.sleep(.5); shot('perfil_cambia')
     prefs(B('motor', False) + FL('magnet', 1.0)); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.stick('r', .3, .4, .35); time.sleep(.6); shot('iman')
     for n, y in ((2, .9), (2, 1.8), (6, .9), (4, .9)): start(1, n); pad.stick('l', 0, .9, y); shot(f'control_{n}_abajo_{y}')
 
@@ -355,10 +362,10 @@ def avanzado():
     sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); sh(*LISTA); time.sleep(3); a = shot('orilla_antes'); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(1.2); b = shot('orilla_abajo'); (sh('getprop', 'ro.build.version.sdk') != '34') and check('acercarse a la orilla levanta la barra de tareas', diff(a, b, (700, 960, 1250, 1060)) > .05); pad.axis(ry=0); pad.stick('r', 0, -1, 2); pad.axis(ry=-1); time.sleep(.8); shot('orilla_arriba'); pad.axis(ry=0)
     prefs(B('motor', False)); time.sleep(1); sh(*LISTA); time.sleep(3); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(1.2); shot('orilla_abajo_sin_avanzado'); pad.axis(ry=0)
     sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
-    pad.down('START'); time.sleep(.1); pad.tap('B'); pad.up('START'); time.sleep(2); shot('apagar_control'); say([l for l in notes().splitlines() if 'Apagar' in l][-3:]); check('apagar el control avisa qué pasó', 'Apagar el control:' in notes())
     # Flecha del sistema
     prefs(S('pointer', 'SYSTEM')); time.sleep(4); sh(*LISTA); time.sleep(3); d = sh('dumpsys', 'input'); check('aparece el mouse del sistema', 'PadCursor Mouse' in d)
     say('\n'.join(l for l in d.splitlines() if 'ointer' in l)[:3000]); pad.stick('r', .6, .6, .5); a = shot('flecha_sistema'); pad.tap('A'); time.sleep(2); b = shot('flecha_clic'); check('la flecha del sistema hace clic', diff(a, b) > .02)
+    pad.down('START'); time.sleep(.1); pad.tap('B'); pad.up('START'); time.sleep(2); shot('apagar_control'); say([l for l in notes().splitlines() if 'Apagar' in l][-3:]); check('apagar el control avisa qué pasó', 'Apagar el control:' in notes())
     sh(*LISTA); time.sleep(3); film('flecha_rueda', run, 6); shot('flecha_bajo')
 
 def puente():

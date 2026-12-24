@@ -78,7 +78,7 @@ class Stage(private val service: PadService, val display: Display) {
         ctx.registerComponentCallbacks(configs)
         wm.addView(root, params); wm.addView(awake, awakeParams); attached = true
         if (layer == null) root.visibility = View.GONE
-        applyStyle()
+        applyStyle(); cursor.place(x, y)
         Report.note("Pantalla ${display.displayId} lista: ${w}x$h, $kind")
         true
     } catch (e: Exception) {

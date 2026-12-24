@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import android.view.View
 import com.lalocf.padcursor.core.Bind
 import com.lalocf.padcursor.core.Combo
@@ -43,6 +46,7 @@ object KeysPainter {
 class HelpView(ctx: Context) : View(ctx) {
     private class Row(val keys: List<String>, val text: String)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val tp = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val text = TextPaint(Paint.ANTI_ALIAS_FLAG)
     private var rows = emptyList<Row>(); private var split = 0
     var unit = 1f
     var open = false; private set
@@ -61,19 +65,22 @@ class HelpView(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val pal = Pal(true, Prefs.color, Prefs.backdrop); val w = width.toFloat(); val h = height.toFloat()
         p.color = withAlpha(pal.bg, 0.95f); c.drawRect(0f, 0f, w, h, p)
-        // Se reparte en las columnas que quepan y, si no alcanza, todo se encoge.
-        val cols = if (w > h * 1.2f) 3 else if (w > 1300f * unit) 2 else 1; val lines = (rows.size + cols - 1) / cols
-        val top = h * 0.07f; val head = 78f * unit; val room = h * 0.9f - top - head
-        val step = minOf(74f * unit, room / lines); val r = step * 0.3f; val margin = w * 0.05f; val cw = (w - margin * 2) / cols
+        // Los botones van en una columna y las combinaciones en otra, o en dos si la pantalla es ancha.
+        val more = rows.drop(split); val cols = listOf(rows.take(split)) + if (w > h * 1.2f) more.chunked((more.size + 1) / 2) else listOf(more)
+        val top = h * 0.06f; val head = 84f * unit; val room = h * 0.93f - top - head
+        val step = minOf(100f * unit, room / cols.maxOf { it.size }); val r = minOf(step * 0.3f, 25f * unit); val margin = w * 0.05f; val size = minOf(step * 0.42f, 33f * unit)
         tp.typeface = Fonts.head; tp.textSize = 46f * unit; tp.color = pal.ink; tp.textAlign = Paint.Align.LEFT; c.drawText("Tus atajos", margin, top + 34f * unit, tp)
         tp.typeface = Fonts.medium; tp.textSize = 26f * unit; tp.color = pal.soft; tp.textAlign = Paint.Align.RIGHT; c.drawText("Cualquier botón cierra", w - margin, top + 32f * unit, tp)
-        val reach = rows.maxOf { KeysPainter.width(r, it.keys) } + r * 1.6f
-        rows.forEachIndexed { i, row ->
-            val x = margin + (i / lines) * cw; val y = top + head + (i % lines + 0.5f) * step
-            KeysPainter.draw(c, x, y, r, row.keys, pal)
-            tp.typeface = if (i < split) Fonts.text else Fonts.medium; tp.textAlign = Paint.Align.LEFT; tp.color = pal.ink; tp.textSize = step * 0.42f
-            val max = cw - reach - r; val s = if (tp.measureText(row.text) <= max) row.text else android.text.TextUtils.ellipsize(row.text, android.text.TextPaint(tp), max, android.text.TextUtils.TruncateAt.END).toString()
-            c.drawText(s, x + reach, y + tp.textSize * 0.35f, tp)
+        val reach = cols.map { l -> (l.maxOfOrNull { KeysPainter.width(r, it.keys) } ?: 0f) + r * 1.3f }
+        val free = (w - margin * 2 - reach.sum()) / cols.size; val gap = 26f * unit; var x = margin
+        cols.forEachIndexed { n, l ->
+            text.typeface = if (n == 0) Fonts.text else Fonts.medium; text.color = pal.ink; text.textSize = size
+            l.forEachIndexed { i, row ->
+                val y = top + head + (i + 0.5f) * step; KeysPainter.draw(c, x, y, r, row.keys, pal)
+                val t = StaticLayout.Builder.obtain(row.text, 0, row.text.length, text, (free - gap).toInt().coerceAtLeast(1)).setMaxLines(if (step > size * 2.4f) 2 else 1).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build()
+                c.save(); c.translate(x + reach[n], y - t.height / 2f); t.draw(c); c.restore()
+            }
+            x += reach[n] + free
         }
     }
 }

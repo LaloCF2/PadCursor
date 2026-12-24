@@ -118,7 +118,8 @@ class ElementFinder(private val service: AccessibilityService) {
                 return true
             }
             val root = w.root ?: continue
-            if (walk(root)) return out
+            // La barra de volumen y otras ventanas del sistema cubren toda la pantalla aunque ahí no tengan nada.
+            if (walk(root) && (w.type != AccessibilityWindowInfo.TYPE_SYSTEM || out.any { it.isScrollable || it.isClickable || it.isFocusable })) return out
         }
         return emptyList()
     }

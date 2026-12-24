@@ -56,7 +56,7 @@ fun MainActivity.newCombo(redo: () -> Unit) {
     }
     fun paint() {
         val pause = keys.size == 2 && "START" in keys && "SELECT" in keys; val old = Prefs.combos.firstOrNull { it.same(keys) }; val first = Combo.button(keys.firstOrNull().orEmpty())
-        shown.requestLayout(); shown.invalidate(); cells.forEach { (n, v) -> v.background = k.pressable(k.shape(if (n in keys) pal.accent else pal.panel, 18), 18) }
+        shown.requestLayout(); shown.invalidate(); cells.forEach { (n, v) -> v.background = k.pressable(if (n in keys) k.shape(mix(pal.panel, pal.accent, 0.22f), 18, pal.accent, 2.5f) else k.shape(pal.panel, 18), 18) }
         val ready = keys.size >= 2 && !pause; done.isEnabled = ready; done.alpha = if (ready) 1f else 0.4f
         note.text = when {
             pause -> "Esa ya la usa PadCursor para pausar y seguir."; old != null -> "Ahora hace: ${old.bind.title(this)}. Se va a cambiar."

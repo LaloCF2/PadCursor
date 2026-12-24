@@ -865,7 +865,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     }
 
     private fun flashPress() { stage?.cursor?.pressed_ = true; h.postDelayed({ if (!clicking) stage?.cursor?.pressed_ = false }, 260) }
-    private fun volume(dir: Int) = getSystemService(AudioManager::class.java).adjustSuggestedStreamVolume(dir, AudioManager.STREAM_MUSIC, AudioManager.FLAG_SHOW_UI)
+    /** Sin nada sonando, Android gasta el primer aviso en solo enseñar la barra; así cambia desde el primero. */
+    private fun volume(dir: Int) { val am = getSystemService(AudioManager::class.java); if (am.mode == AudioManager.MODE_NORMAL) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI) else am.adjustSuggestedStreamVolume(dir, AudioManager.STREAM_MUSIC, AudioManager.FLAG_SHOW_UI) }
     private fun media(code: Int) {
         val am = getSystemService(AudioManager::class.java)
         am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)); am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))

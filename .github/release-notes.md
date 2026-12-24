@@ -1,18 +1,20 @@
-Versión 0.3.0
+Versión 0.4.0
 
 **Nuevo**
-- Modo avanzado opcional con Shizuku: el cursor cuenta como mouse de verdad (salen la barra de tareas y los botones de la ventana en DeX), también puedes usar la flecha del sistema.
-- El giroscopio sirve en los juegos, como volante o para apuntar (con el modo avanzado).
-- Teclado y ratón de verdad por separado, con su dibujo en vivo y sus ajustes. Con varios equipos eliges cuáles usar.
-- Estilos de teclado tipo Xbox, PlayStation, Switch, portátil retro, neón, cristal, dulce y papel.
-- Color exacto para la luz de PlayStation, velocidad de los efectos y ajuste fino de cada color.
-- Batería de los controles de Xbox por Bluetooth.
-- Vibración en juegos que solo hacen vibrar el teléfono.
+- Atajos: combinaciones de dos o tres botones para lo que quieras. Trae 18 listas y puedes crear, cambiar y quitar.
+- Cada botón también puede hacer algo distinto al presionarlo dos veces.
+- Sensibilidad: 4 sensaciones listas y barras para la curva, aceleración, suavizado, imán en los botones, gatillos, giroscopio y tiempos, con la curva en vivo.
+- Calibrar joysticks: corrige los que se mueven solos o no llegan a la orilla.
+- Igualar colores: acomoda a ojo cada color de la luz de PlayStation y se queda guardado para ese control.
+- Luz del logo de Xbox con el cable USB: brillo, apagado y efectos.
+- Apagar el control solo cuando no lo uses, al apagar la pantalla o con un atajo (Bluetooth y modo avanzado).
+- Tiempo de batería que queda, con su gráfica.
+- Perfiles de ajustes, también automáticos por control, y respaldo en un archivo.
+- Página para probar joysticks, gatillos y vibración.
+- 20 acciones nuevas: turbo, dejar presionado, bajar solo, ir arriba o al final, escribir un texto tuyo, linterna, brillo, cerrar la app, asistente y más.
 
 **Mejorado**
-- Los colores de la luz ya llegan completos: blanco, azul y morado incluidos.
-- Desplazar con el joystick va continuo, sin cortes.
-- El giroscopio mueve el cursor más parejo.
-- La app usa entre 5 y 10 veces menos procesador al mover el cursor, y baja el ritmo si el teléfono se calienta.
+- Colores de la luz de PlayStation hechos para sus LED, no copiados de la pantalla.
+- La luz se repasa cada cierto tiempo por si el control perdió un aviso.
 
-**Instalar:** descarga el APK y ábrelo. Necesita Android 14 o más nuevo. Se instala encima de la 0.2.0 y conserva tus ajustes.
+**Instalar:** descarga el APK y ábrelo. Necesita Android 14 o más nuevo. Se instala encima de la 0.3.0 y conserva tus ajustes.

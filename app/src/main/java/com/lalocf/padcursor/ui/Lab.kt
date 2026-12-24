@@ -51,11 +51,13 @@ class CurveView(ctx: Context, pal: Pal) : PadLive(ctx, pal, 168f) {
 }
 
 /** Los dos joysticks con su rastro, la zona muerta y los gatillos, con números. */
-class SticksView(ctx: Context, pal: Pal, private val raw: Boolean = false) : PadLive(ctx, pal, if (raw) 230f else 284f) {
+class SticksView(ctx: Context, pal: Pal, private val raw: Boolean = false) : PadLive(ctx, pal, 0f) {
+    private fun rad(w: Int) = minOf(w / 4f - 22 * d, 96 * d)
+    override fun onMeasure(w: Int, h: Int) { val s = MeasureSpec.getSize(w); setMeasuredDimension(s, (rad(s) * 2 + (if (raw) 52 else 88) * d).toInt()) }
     private val trails = Array(2) { FloatArray(96) }; private val heads = IntArray(2)
     private val r = RectF()
     override fun onDraw(c: Canvas) {
-        val rad = minOf(width / 4f - 22 * d, 96 * d); val cy = rad + 18 * d
+        val rad = rad(width); val cy = rad + 18 * d
         for (i in 0..1) {
             val cx = width * (0.25f + 0.5f * i)
             val x = if (raw) (if (i == 0) Pad.rawL[0] else Pad.rawR[0]) else if (i == 0) Pad.lx else Pad.rx; val y = if (raw) (if (i == 0) Pad.rawL[1] else Pad.rawR[1]) else if (i == 0) Pad.ly else Pad.ry

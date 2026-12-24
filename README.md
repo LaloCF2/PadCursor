@@ -19,7 +19,10 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 - **Luz, vibración y batería:** color y efectos de la luz en PlayStation 4 y 5, vibración a tu gusto, nivel de batería y modo ahorro.
 - **Teclado y ratón de verdad:** al conectarlos por cable, receptor o Bluetooth salen por separado, con su dibujo en vivo. Con varios equipos eliges cuáles usar.
 - **Pantallas externas:** al conectar un monitor o una TV, el cursor se pasa solo.
-- **Cada botón** puede tener una acción al presionarlo y otra al mantenerlo, y cada app puede tener sus propios ajustes.
+- **Cada botón** puede hacer algo al presionarlo, al presionarlo dos veces y al mantenerlo, y cada app puede tener sus propios ajustes.
+- **Atajos:** combinaciones de dos o tres botones para lo que quieras, algunas también dentro de los juegos.
+- **Sensibilidad:** curva en vivo, aceleración, suavizado, imán en los botones, y calibración para joysticks gastados.
+- **Perfiles y respaldo:** varios juegos de ajustes, uno por control si quieres, y todo en un archivo.
 
 ## Botones de inicio
 
@@ -40,6 +43,23 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 
 En los juegos: **Ver + Y** abre el teclado y **Ver + X** trae el cursor.
 
+## Atajos de inicio
+
+Mantén el primero y presiona el segundo. Se cambian en **Control → Atajos**. En PlayStation, Ver es Share y Menú es Options.
+
+| Con Ver | | Con Menú | |
+|---|---|---|---|
+| Y | Teclado | Cruceta arriba | Ir arriba de todo |
+| X | Pausar | Cruceta abajo | Ir al final |
+| A | Captura de pantalla | A | Clic derecho |
+| B | App anterior | X | Copiar |
+| Cruceta arriba o abajo | Volumen | Y | Pegar |
+| Cruceta a los lados | Canción | B | Apagar el control |
+| LB | Color de la luz | | |
+| RB | Batería | | |
+| Joystick derecho | Ver los atajos | | |
+| Joystick izquierdo | Cambiar de perfil | | |
+
 ## Qué puede hacer cada control
 
 | | Xbox | PlayStation 4 y 5 | PlayStation 3 |
@@ -47,7 +67,8 @@ En los juegos: **Ver + Y** abre el teclado y **Ver + X** trae el cursor.
 | Conexión | Bluetooth o cable | Bluetooth o cable | Cable |
 | Vibración | Sí | Sí | Sí |
 | Batería | Bluetooth, con el permiso de dispositivos cercanos | Sí | Si Android la lee |
-| Luz de color | Android no la deja cambiar | Sí | No tiene |
+| Luz | El logo, solo con el cable USB puesto | Color y brillo | No tiene |
+| Apagarlo desde la app | Bluetooth, con el modo avanzado | Bluetooth, con el modo avanzado | No |
 | Pad táctil y giroscopio | No tiene | Sí | Solo si Android lo lee |
 
 ## Modo avanzado
@@ -58,6 +79,7 @@ Android no deja que una app común mueva el mouse de verdad. Con Shizuku encendi
 - Mover la flecha del sistema en vez del cursor de PadCursor.
 - Desplazar con la rueda de un mouse, sin cortes en ninguna pantalla.
 - Pasar el giroscopio a los juegos como volante o para apuntar.
+- Apagar el control, cerrar la app abierta y cambiar el brillo de la pantalla.
 
 Se activa en **Inicio → Modo avanzado**. Shizuku se apaga al reiniciar el teléfono y hay que encenderlo otra vez.
 
