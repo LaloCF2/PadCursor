@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_atajos' }
+          - { api: 34, rama: capturas, corta: 'xbox_cursor_atajos' }
           - { api: 36, rama: capturas36, corta: 'xbox_cursor_atajos' }
     timeout-minutes: 75
     steps:

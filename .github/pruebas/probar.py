@@ -178,7 +178,8 @@ def xbox():
     start(0); pad.stick('l', 0, .9, 1.6); shot('inicio_abajo')
 
 def cursor():
-    pad.tap('R3'); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(9); shot('cursor_escondido'); a = orange(last_shot)
+    def ver(): time.sleep(.5); pad.tap('R3'); time.sleep(1); pad.stick('r', .4, .3, .4); time.sleep(1.5); pad.stick('r', -.4, -.3, .4)
+    film('cursor_centro', ver, 7); pad.tap('R3'); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(9); shot('cursor_escondido'); a = orange(last_shot)
     pad.stick('r', .4, .3, .4); shot('cursor'); b = orange(last_shot); say('puntos naranjas', a, b); check('el cursor se ve', b > a + 300)
     pad.axis(rx=-.8, ry=.6); time.sleep(.25); shot('cursor_estela'); pad.axis(rx=0, ry=0); pad.tap('Y'); time.sleep(.8); pad.stick('r', 0, .5, .5); shot('cursor_sobre_teclado'); pad.tap('B')
     sh('am', 'force-stop', PKG); time.sleep(1.5); shot('sin_fantasma'); check('si la app se cierra de golpe no queda un cursor pegado', orange(last_shot) < 30); service(False); service(True); time.sleep(1); pad.stick('r', .4, .3, .3); shot('cursor_vuelve'); check('el cursor vuelve al reiniciarse', orange(last_shot) > 300)
@@ -237,7 +238,7 @@ def atajos():
     for i in range(110): pad.axis(lx=.8 * math.cos(i / 6), ly=.8 * math.sin(i / 6), rx=.9 * math.cos(i / 6), ry=.9 * math.sin(i / 6)); time.sleep(.05)
     shot('calibrando'); pad.axis(lx=0, ly=0, rx=0, ry=0); time.sleep(2); shot('calibrado'); x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); say([l for l in x.splitlines() if 'cal_' in l]); check('calibrar guarda el alcance de los joysticks', 'cal_' in x)
     start(1, 7); pad.axis(rx=.6, ry=-.3, lt=.6); time.sleep(.3); shot('probar_moviendo'); pad.axis(rx=0, ry=0, lt=0); start(0, 0, 'perfiles'); shot('perfiles')
-    sh('input', 'tap', '500', '1414'); time.sleep(1.5); shot('perfil_campo'); pad.tap('A'); pad.tap('A'); shot('perfil_nombre'); pad.tap('B'); time.sleep(.8); shot('perfil_listo'); sh('input', 'tap', '600', '1563'); time.sleep(1.5); shot('perfil_guardado')
+    sh('input', 'tap', '500', '1414'); time.sleep(1.5); shot('perfil_campo'); pad.tap('Y'); time.sleep(.6); pad.tap('A'); pad.tap('A'); shot('perfil_nombre'); pad.tap('B'); time.sleep(.8); shot('perfil_listo'); sh('input', 'tap', '600', '1563'); time.sleep(1.5); shot('perfil_guardado')
     x = root(f'cat /data/data/{PKG}/shared_prefs/perfiles.xml'); say(x[:600]); check('el perfil se guarda', 'gg' in x.lower())
     sh(*LISTA); time.sleep(2.5); pad.down('SELECT'); time.sleep(.1); pad.tap('L3'); pad.up('SELECT'); time.sleep(.5); shot('perfil_cambia')
     prefs(B('motor', False) + FL('magnet', 1.0)); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.stick('r', .3, .4, .35); time.sleep(.6); shot('iman')
