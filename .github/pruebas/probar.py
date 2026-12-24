@@ -173,7 +173,7 @@ def xbox():
     prefs(B('motor', False)); service(False); start(); shot('sin_activar'); service(True); pad = PadSim(); start()
     pid, bound = alive(); check('el servicio queda conectado', bound); check('reconoce el mando de Xbox', ', XBOX.' in notes())
     pad.axis(rx=.6, ry=.5); time.sleep(.3); shot('inicio_xbox'); pad.axis(rx=0, ry=0)
-    for i in range(7): start(1, i); shot(f'control_{i}')
+    for i in range(9): start(1, i); shot(f'control_{i}')
     for i in (2, 3, 4, 5): start(i); shot(f'pagina_{i}')
     start(0); pad.stick('l', 0, .9, 1.6); shot('inicio_abajo')
 
@@ -221,6 +221,21 @@ def temblor():
     pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6); start(); shot('en_pausa')
     pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6)
 
+def atajos():
+    """Combinaciones de botones, doble toque, ayuda, perfiles y las hojas nuevas."""
+    prefs(B('motor', False) + S('twice_X', 'MUTE')); vol = lambda: int(re.findall(r'volume is (\d+)', sh('cmd', 'media_session', 'volume', '--stream', '3', '--get'))[-1]); fired = lambda c: f'Atajo {c}|' in notes()
+    sh(*LISTA); time.sleep(3); pad.stick('r', 0, .2, .2); a0 = act(); v = vol()
+    pad.down('SELECT'); time.sleep(.1); pad.axis(hx=0, hy=-1); time.sleep(.1); pad.axis(hx=0, hy=0); time.sleep(.5); v1 = vol(); pad.axis(hx=0, hy=-1); time.sleep(1.3); pad.axis(hx=0, hy=0); v2 = vol(); shot('atajo_volumen'); pad.up('SELECT'); time.sleep(1)
+    say('volumen', v, v1, v2); check('Ver y cruceta arriba suben el volumen', v1 == v + 1); check('mantenerlo lo repite', v2 > v1 + 1); check('al soltar Ver no se va al inicio', act() == a0)
+    a = shot('atajo_final_antes'); pad.down('START'); time.sleep(.1); pad.dpad(0, 1); pad.up('START'); time.sleep(4); b = shot('atajo_final'); check('Menú y cruceta abajo van al final', diff(a, b) > .02 and fired('START+DOWN'))
+    pad.tap('X'); time.sleep(.8); pad.tap('B'); time.sleep(.8); pad.down('X'); time.sleep(.05); pad.up('X'); time.sleep(.09); pad.down('X'); time.sleep(.05); pad.up('X'); time.sleep(.8); shot('doble_toque'); check('presionar dos veces hace otra cosa', 'Dos veces X' in notes())
+    pad.down('SELECT'); time.sleep(.1); pad.tap('R3'); pad.up('SELECT'); time.sleep(.8); shot('ayuda'); pad.tap('B'); time.sleep(.6); shot('ayuda_cerrada')
+    pad.down('SELECT'); time.sleep(.1); pad.tap('Y'); pad.up('SELECT'); time.sleep(.8); shot('atajo_teclado'); pad.tap('B')
+    start(1, 1, 'combinacion'); pad.down('SELECT'); time.sleep(.1); pad.dpad(0, -1); pad.up('SELECT'); time.sleep(.4); shot('nueva_combinacion')
+    start(1, 1, 'calibrar'); shot('calibrar'); start(0, 0, 'perfiles'); shot('perfiles')
+    prefs(B('motor', False) + FL('magnet', 1.0)); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.stick('r', .3, .4, .35); time.sleep(.6); shot('iman')
+    for n, y in ((2, .9), (2, 1.8), (6, .9), (4, .9)): start(1, n); pad.stick('l', 0, .9, y); shot(f'control_{n}_abajo_{y}')
+
 def playstation():
     global pad
     pad.p.terminate(); time.sleep(2.5); start(0); shot('sin_control')
@@ -232,7 +247,9 @@ def playstation():
     pad.axis(rx=.5, ry=-.4); time.sleep(.4); shot('inicio_ps4'); pad.axis(rx=0, ry=0)
     c = pad.lights(); say('luz', c[-4:]); check('la luz toma el color del cursor (naranja)', any(r > 120 and g < r and b < 60 for (r, g, b), _ in c))
     pad.tap('A'); time.sleep(.3); say('vibración', [m for _, m in pad.lights()][-6:]); check('el mando vibra al hacer clic', any(max(m) > 0 for _, m in pad.lights()))
-    for i in (0, 3, 4, 5): start(1, i); shot(f'ps4_control_{i}')
+    for i in (0, 4, 5, 6, 7): start(1, i); shot(f'ps4_control_{i}')
+    start(1, 5); pad.stick('l', 0, .9, 1.2); shot('ps4_giro_abajo')
+    start(1, 4, 'colores'); time.sleep(1.5); shot('igualar_colores'); check('igualar colores empieza en rojo puro', pad.lights()[-1][0][0] > 150 and max(pad.lights()[-1][0][1:]) < 8)
     # Pad táctil: mover, presionar y dos dedos
     sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3'); shot('pad_antes')
     pad.swipe(400, 300, 1300, 600); pad.swipe(400, 300, 1000, 500); shot('pad_movio')
@@ -258,9 +275,9 @@ def juego():
 LISTA = ('am', 'start', '-f', '0x10008000', '-a', 'android.settings.MANAGE_ALL_APPLICATIONS_SETTINGS')
 def luces():
     """Los colores deben terminar exactos, aunque el control pierda avisos en el camino."""
-    for name, c, good in (('blanco', -1, lambda r, g, b: min(r, g, b) > 150 and max(r, g, b) - min(r, g, b) < 12), ('azul', -16776961, lambda r, g, b: b > 150 and r < 12 and g < 12), ('morado', -5242625, lambda r, g, b: b > 150 and r > 40 and g < 12)):
+    for name, c, good in (('blanco', -1, lambda r, g, b: r > 150 and .72 < g / r < .88 and .62 < b / r < .78), ('azul', -16776961, lambda r, g, b: b > 150 and r < 12 and g < 12), ('morado', -5242625, lambda r, g, b: b > 150 and r > 40 and g < 12)):
         prefs(B('motor', False) + S('lightMode', 'FIXED') + IN('lightColor', c)); time.sleep(4); l = pad.lights(); say(name, l[-6:]); check(f'la luz termina en {name}', l and good(*l[-1][0]))
-    start(1, 3); shot('luz_fija')
+    start(1, 4); shot('luz_fija')
 
 def suave():
     for name, d in (('banda_vertical', dict(ly=.8)), ('banda_lenta', dict(ly=.35))):
@@ -338,6 +355,7 @@ def avanzado():
     sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); sh(*LISTA); time.sleep(3); a = shot('orilla_antes'); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(1.2); b = shot('orilla_abajo'); (sh('getprop', 'ro.build.version.sdk') != '34') and check('acercarse a la orilla levanta la barra de tareas', diff(a, b, (700, 960, 1250, 1060)) > .05); pad.axis(ry=0); pad.stick('r', 0, -1, 2); pad.axis(ry=-1); time.sleep(.8); shot('orilla_arriba'); pad.axis(ry=0)
     prefs(B('motor', False)); time.sleep(1); sh(*LISTA); time.sleep(3); pad.stick('r', 0, 1, 1.6); pad.axis(ry=1); time.sleep(1.2); shot('orilla_abajo_sin_avanzado'); pad.axis(ry=0)
     sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
+    pad.down('START'); time.sleep(.1); pad.tap('B'); pad.up('START'); time.sleep(2); shot('apagar_control'); say([l for l in notes().splitlines() if 'Apagar' in l][-3:]); check('apagar el control avisa qué pasó', 'Apagar el control:' in notes())
     # Flecha del sistema
     prefs(S('pointer', 'SYSTEM')); time.sleep(4); sh(*LISTA); time.sleep(3); d = sh('dumpsys', 'input'); check('aparece el mouse del sistema', 'PadCursor Mouse' in d)
     say('\n'.join(l for l in d.splitlines() if 'ointer' in l)[:3000]); pad.stick('r', .6, .6, .5); a = shot('flecha_sistema'); pad.tap('A'); time.sleep(2); b = shot('flecha_clic'); check('la flecha del sistema hace clic', diff(a, b) > .02)
@@ -381,7 +399,7 @@ def pantallas():
     for t in range(6): start(t); shot(f'oscuro_{t}')
 
 try:
-    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
+    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout

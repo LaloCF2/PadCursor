@@ -35,8 +35,14 @@ enum class Feel(val title: String, val ms: Long, val force: Float) {
     CLICK("Al hacer clic", 30, 1f), GAME("Al presionar botones en juegos", 45, 1f), KEY("Al escribir", 20, 0.7f), MOVE("Al saltar o elegir", 14, 0.5f), ALERT("Avisos: batería y conexión", 120, 1f)
 }
 
-enum class LightMode(val title: String) { CURSOR("Color del cursor"), FIXED("Color fijo"), BATTERY("Según la batería"), OFF("Apagada"), SYSTEM("No tocarla") }
-enum class LightEffect(val title: String) { STILL("Fija"), BREATH("Respirar"), RAINBOW("Arcoíris"), MOVE("Sigue al joystick"), CLICK("Destello al hacer clic") }
+enum class LightMode(val title: String) { CURSOR("Color del cursor"), FIXED("Color fijo"), APP("Color de la app abierta"), BATTERY("Según la batería"), OFF("Apagada"), SYSTEM("No tocarla") }
+enum class LightEffect(val title: String) { STILL("Fija"), BREATH("Respirar"), RAINBOW("Arcoíris"), MOVE("Sigue al joystick"), CLICK("Destello al hacer clic"), HEART("Latido"), CANDLE("Vela"), PATROL("Patrulla") }
+/** Forma en que responde el joystick; CUSTOM = movida a mano. */
+enum class Touchy(val title: String, val note: String, val curve: Float, val smooth: Float, val accel: Float, val snap: Float) {
+    PRECISE("Preciso", "Lento al centro, para botones chiquitos.", 2.7f, 1.15f, 0f, 0.35f), EVEN("Equilibrado", "El de siempre.", 2f, 1f, 0f, 0f),
+    QUICK("Ágil", "Responde de inmediato y acelera a fondo.", 1.5f, 0.45f, 0.6f, 0f), LAZY("Relajado", "Suave, para ver videos o leer.", 2.2f, 2f, 0f, 0.2f), CUSTOM("A mi gusto", "", 0f, 0f, 0f, 0f)
+}
+enum class XboxGlow(val title: String, val code: Int) { STILL("Fija", 1), BLINK("Parpadeo lento", 4), FADE("Respirar", 8), FAST("Respirar rápido", 9) }
 enum class Saver(val title: String) { OFF("Nunca"), AUTO("Con poca batería"), ON("Siempre") }
 enum class PadUse(val title: String) { CURSOR("Mover el cursor"), SYSTEM("Dejarlo a Android") }
 enum class GyroUse(val title: String) { OFF("Apagado"), HOLD("Con un botón"), ALWAYS("Siempre") }
@@ -79,7 +85,15 @@ object Prefs {
     private val forget = ArrayList<() -> Unit>()
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
 
-    fun init(ctx: Context) { sp = ctx.getSharedPreferences("padcursor", Context.MODE_PRIVATE) }
+    /** Si un respaldo trae un dato de otro tipo, se usa el valor original en vez de fallar. */
+    private class Safe(val s: SharedPreferences) : SharedPreferences by s {
+        override fun getBoolean(k: String?, d: Boolean) = runCatching { s.getBoolean(k, d) }.getOrDefault(d)
+        override fun getInt(k: String?, d: Int) = runCatching { s.getInt(k, d) }.getOrDefault(d)
+        override fun getFloat(k: String?, d: Float) = runCatching { s.getFloat(k, d) }.getOrDefault(d).let { if (it.isFinite()) it else d }
+        override fun getString(k: String?, d: String?) = runCatching { s.getString(k, d) }.getOrDefault(d)
+        override fun getStringSet(k: String?, d: MutableSet<String>?) = runCatching { s.getStringSet(k, d) }.getOrDefault(d)
+    }
+    fun init(ctx: Context) { sp = Safe(ctx.getSharedPreferences("padcursor", Context.MODE_PRIVATE)) }
     fun listen(l: () -> Unit) { listeners.add(l) }
     fun unlisten(l: () -> Unit) { listeners.remove(l) }
     private fun changed() { listeners.forEach { it() } }
@@ -137,6 +151,40 @@ object Prefs {
     var edges by B(true)
     var perf by E(Perf.values(), Perf.AUTO)
 
+    // ---- Sensibilidad
+    /** Cuánto se suaviza el arranque y el freno del cursor. */
+    var smoothing by F(1f)
+    /** Velocidad extra al mantener el joystick a fondo. */
+    var accel by F(0f)
+    /** Imán: el cursor frena sobre los botones y se acomoda en ellos al soltar. */
+    var magnet by F(0f)
+    var ratioY by F(1f)
+    /** Desde dónde se cuenta como "a fondo", para joysticks gastados que ya no llegan al tope. */
+    var outer by F(1f)
+    var slowPower by F(0.3f)
+    var fastPower by F(2.1f)
+    var trigger by F(0.4f)
+    var holdMs by F(380f)
+    var twiceMs by F(260f)
+    var menuSpeed by F(1f)
+    var scrollSide by F(1f)
+    var gyroRatio by F(1f)
+    var gyroAccel by F(0.22f)
+    var gyroStill by F(0.008f)
+    val touchy: Touchy get() = Touchy.values().firstOrNull { it.curve == curve && it.smooth == smoothing && it.accel == accel && it.snap == magnet } ?: Touchy.CUSTOM
+    fun setTouchy(t: Touchy) { if (t == Touchy.CUSTOM) return; smooth = true; curve = t.curve; smoothing = t.smooth; accel = t.accel; magnet = t.snap }
+    /** Centro y alcance medidos de cada joystick: centro X, centro Y y alcance del izquierdo y luego del derecho. */
+    fun sticks(pad: String): FloatArray? = sp.getString("cal_$pad", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 6 }?.toFloatArray()
+    fun setSticks(pad: String, v: FloatArray?) = put { if (v == null) remove("cal_$pad") else putString("cal_$pad", v.joinToString(",")) }
+
+    // ---- Combinaciones
+    private var comboLines by L(Combo.defaults)
+    private var comboCache: List<Combo>? = null; init { forget.add { comboCache = null } }
+    var combos: List<Combo>
+        get() = comboCache ?: comboLines.mapNotNull { Combo.parse(it) }.also { comboCache = it }
+        set(v) { comboCache = v; comboLines = v.map { it.line } }
+    fun resetCombos() { comboCache = null; put { remove("list_comboLines") } }
+
     // ---- Joysticks y cruceta
     var glideScroll by B(false)
     var deadzone by F(0.14f)
@@ -174,6 +222,20 @@ object Prefs {
     var ledR by F(1f)
     var ledG by F(1f)
     var ledB by F(1f)
+    /** Mezcla igualada a ojo para un control. */
+    fun ledMix(pad: String, k: LedKey): FloatArray? = sp.getString("led_${pad}_${k.name}", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 }?.toFloatArray()
+    fun setLedMix(pad: String, k: LedKey, v: FloatArray?) = put { if (v == null) remove("led_${pad}_${k.name}") else putString("led_${pad}_${k.name}", v.joinToString(",")) }
+
+    // ---- Luz del logo de Xbox (solo por cable)
+    var xboxOn by B(false)
+    var xboxLevel by F(0.4f)
+    var xboxGlow by E(XboxGlow.values(), XboxGlow.STILL)
+
+    /** Minutos sin usarlo para apagar el control; 0 = nunca. */
+    var offMinutes by I(0)
+    var offWithScreen by B(false)
+    fun usage(pad: String): String = sp.getString("use_$pad", "").orEmpty()
+    fun setUsage(pad: String, v: String) = sp.edit().putString("use_$pad", v).apply()
     var saver by E(Saver.values(), Saver.AUTO)
     var batteryAlert by B(true)
     var padUse by E(PadUse.values(), PadUse.CURSOR)
@@ -266,7 +328,10 @@ object Prefs {
     /** Segunda función, al mantener presionado. */
     fun hold(b: PadButton): Bind? = Bind.parse(sp.getString("hold_${b.name}", null))
     fun setHold(b: PadButton, a: Bind?) = put { if (a == null || a.action == PadAction.NONE) remove("hold_${b.name}") else putString("hold_${b.name}", a.key) }
-    fun resetActions() = put { PadButton.values().forEach { remove("btn_${it.name}"); remove("hold_${it.name}") }; Dir.values().forEach { remove("dir_${it.name}") } }
+    /** Tercera función, al presionar dos veces seguidas. */
+    fun twice(b: PadButton): Bind? = Bind.parse(sp.getString("twice_${b.name}", null))
+    fun setTwice(b: PadButton, a: Bind?) = put { if (a == null || a.action == PadAction.NONE) remove("twice_${b.name}") else putString("twice_${b.name}", a.key) }
+    fun resetActions() = put { PadButton.values().forEach { remove("btn_${it.name}"); remove("hold_${it.name}"); remove("twice_${it.name}") }; Dir.values().forEach { remove("dir_${it.name}") } }
 
     // ---- Mandos que Android lee mal: tecla recibida -> botón, y ejes
     fun keymap(id: String): Map<Int, PadButton> = sp.getString("map_$id", null).orEmpty().split(',').mapNotNull { e ->
@@ -283,5 +348,29 @@ object Prefs {
         get() = sp.getStringSet("learned", emptySet())!!.toSet()
         set(v) { sp.edit().putStringSet("learned", v).apply() }
 
-    fun resetAll() { forget.forEach { it() }; put { clear() } }
+    // ---- Perfiles y respaldo
+    /** Lo que es de cada equipo y no de un perfil. */
+    private val fixed = listOf("cal_", "led_", "use_", "map_", "axes_", "gear", "learned", "list_recent", "paused")
+    private fun own(k: String) = k == "pausedApps" || fixed.none { k.startsWith(it) }
+    fun dump() = org.json.JSONObject().also { j ->
+        sp.all.filterKeys(::own).forEach { (k, v) ->
+            val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Float -> "f"; is String -> "s"; is Set<*> -> "l"; else -> null } ?: return@forEach
+            j.put(k, org.json.JSONArray().put(t).put(when (v) { is Set<*> -> org.json.JSONArray(v.map { it.toString() }); is Float -> v.toDouble(); else -> v }))
+        }
+    }
+    fun load(j: org.json.JSONObject) {
+        forget.forEach { it() }
+        put {
+            sp.all.keys.filter(::own).forEach { remove(it) }
+            for (k in j.keys()) {
+                if (!own(k) || k.length > 200) continue; val a = j.optJSONArray(k) ?: continue
+                when (a.optString(0)) {
+                    "b" -> putBoolean(k, a.optBoolean(1)); "i" -> putInt(k, a.optInt(1)); "f" -> putFloat(k, a.optDouble(1).toFloat()); "s" -> putString(k, a.optString(1).take(20_000))
+                    "l" -> a.optJSONArray(1)?.let { l -> putStringSet(k, (0 until l.length()).map { l.optString(it) }.toSet()) }
+                }
+            }
+        }
+    }
+
+    fun resetAll() { forget.forEach { it() }; put { clear() }; forget.forEach { it() } }
 }

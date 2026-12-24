@@ -22,6 +22,8 @@ import com.lalocf.padcursor.core.PadKind
 import com.lalocf.padcursor.core.PadUse
 import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.core.Saver
+import com.lalocf.padcursor.core.Touchy
+import com.lalocf.padcursor.core.Usage
 import com.lalocf.padcursor.core.VibMotor
 import com.lalocf.padcursor.core.VibStyle
 import com.lalocf.padcursor.motor.Motor
@@ -29,11 +31,12 @@ import com.lalocf.padcursor.service.BluetoothBattery
 import com.lalocf.padcursor.service.PadExtras
 import com.lalocf.padcursor.service.PadService
 import com.lalocf.padcursor.service.Rumble
+import com.lalocf.padcursor.service.XboxLight
 import kotlin.math.abs
 
 enum class PadSection(val title: String, val icon: Int) {
-    BUTTONS("Botones", R.drawable.ic_buttons), STICKS("Joysticks", R.drawable.ic_stick), VIBRATION("Vibración", R.drawable.ic_vibrate),
-    LIGHT("Luz", R.drawable.ic_light), TOUCH("Pad y giro", R.drawable.ic_touchpad), POWER("Batería", R.drawable.ic_battery), FIX("Compatibilidad", R.drawable.ic_wrench)
+    BUTTONS("Botones", R.drawable.ic_buttons), COMBOS("Atajos", R.drawable.ic_combo), STICKS("Sensibilidad", R.drawable.ic_stick), VIBRATION("Vibración", R.drawable.ic_vibrate),
+    LIGHT("Luz", R.drawable.ic_light), TOUCH("Pad y giro", R.drawable.ic_touchpad), POWER("Batería", R.drawable.ic_battery), TEST("Probar", R.drawable.ic_lab), FIX("Compatibilidad", R.drawable.ic_wrench)
 }
 
 /** Todo lo del mando en la mano. */
@@ -53,7 +56,7 @@ class PadPage(private val a: MainActivity) {
         }
         val left = k.col(stage).apply { addView(name, k.lp(top = 12)) }
         val right = when (a.padSection) {
-            PadSection.BUTTONS -> buttons(); PadSection.STICKS -> sticks(); PadSection.VIBRATION -> vibration(); PadSection.LIGHT -> light()
+            PadSection.BUTTONS -> buttons(); PadSection.COMBOS -> a.comboList { a.show(Tab.PAD) }; PadSection.TEST -> test(); PadSection.STICKS -> sticks(); PadSection.VIBRATION -> vibration(); PadSection.LIGHT -> light()
             PadSection.TOUCH -> touch(); PadSection.POWER -> power(); PadSection.FIX -> fix()
         }
         val tabs = k.tabs(PadSection.values().toList(), a.padSection, { it.title }, { it.icon }) { a.padSection = it; a.show(Tab.PAD) }
@@ -68,8 +71,9 @@ class PadPage(private val a: MainActivity) {
     // --- Botones
     private fun buttons(): View {
         val rows = PadButton.values().filter { Pad.kind.has(it) }.map { b ->
-            val act = Prefs.action(b); val hold = Prefs.hold(b)
+            val act = Prefs.action(b); val hold = Prefs.hold(b); val twice = Prefs.twice(b)
             val tx = k.col(k.ellipsized(k.text(act.title(a), 16.5, face = Fonts.medium), 2)).apply {
+                if (twice != null) addView(k.note("Dos veces: ${twice.short(a).lowercase()}"), k.lp(top = 3))
                 if (hold != null) addView(k.note("Al mantener: ${hold.short(a).lowercase()}"), k.lp(top = 3)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(13) }
             }
             k.row(FrameLayout(a).apply { addView(k.glyph(b, 34), FrameLayout.LayoutParams(k.dp(if (b.face) 34 else 54), k.dp(34), Gravity.CENTER)); layoutParams = LinearLayout.LayoutParams(k.dp(56), k.dp(36)) },
@@ -78,7 +82,7 @@ class PadPage(private val a: MainActivity) {
             }
         }
         val list = k.panel(*rows.toTypedArray())
-        return k.col(k.note("Toca un botón del dibujo o de la lista. Cada uno puede tener una acción al presionarlo y otra al mantenerlo.")).apply {
+        return k.col(k.note("Toca un botón del dibujo o de la lista. Cada uno puede hacer algo al presionarlo, otra cosa al presionarlo dos veces y otra al mantenerlo.")).apply {
             addView(list, k.lp(top = 12))
             addView(k.button("Volver a los botones originales", R.drawable.ic_undo) { Prefs.resetActions(); a.show(Tab.PAD) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(14) })
         }
@@ -88,8 +92,8 @@ class PadPage(private val a: MainActivity) {
         val act = Prefs.action(b); val hold = Prefs.hold(b)
         val rows = k.panel(
             row("Al presionar", act) { a.pickBind("${Pad.kind.name(b)}, al presionar", act) { Prefs.setAction(b, it); a.show(Tab.PAD) } },
-            if (act.action.held) k.missing("\"${act.short(a)}\" ya usa el tiempo que lo mantienes, así que no puede tener otra.")
-            else row("Al mantener", hold ?: Bind.of(PadAction.NONE)) { a.pickBind("${Pad.kind.name(b)}, al mantener", hold ?: Bind.of(PadAction.NONE), hold = true) { Prefs.setHold(b, it); a.show(Tab.PAD) } },
+            if (act.action.held) k.missing("\"${act.short(a)}\" dura mientras lo mantienes, así que este botón no puede tener otra.")
+            else k.col(row("Dos veces seguidas", Prefs.twice(b) ?: Bind.of(PadAction.NONE)) { a.pickBind("${Pad.kind.name(b)}, dos veces", Prefs.twice(b) ?: Bind.of(PadAction.NONE), hold = true) { Prefs.setTwice(b, it); a.show(Tab.PAD) } }).apply { addView(View(a).apply { setBackgroundColor(pal.line) }, LinearLayout.LayoutParams(-1, k.dp(1)).apply { leftMargin = k.dp(18); rightMargin = k.dp(18) }); addView(row("Al mantener", hold ?: Bind.of(PadAction.NONE)) { a.pickBind("${Pad.kind.name(b)}, al mantener", hold ?: Bind.of(PadAction.NONE), hold = true) { Prefs.setHold(b, it); a.show(Tab.PAD) } }) },
         )
         a.openSheet(Pad.kind.name(b), k.col(k.note(b.title)).apply { addView(rows, k.lp(top = 12)); setPadding(0, 0, 0, k.dp(12)) }); a.onSheetClosed = { pad.selected = null }
     }
@@ -99,7 +103,35 @@ class PadPage(private val a: MainActivity) {
 
     // --- Joysticks y cruceta
     private fun sticks(): View {
-        val out = k.col(k.section("Cruceta"))
+        val out = k.col(k.section("Cómo se siente el cursor")); val now = Prefs.touchy
+        val curve = CurveView(a, pal); fun re() { curve.invalidate() }
+        out.addView(k.panel(
+            k.pick("Sensación", Touchy.values().toList().filter { it != Touchy.CUSTOM || now == Touchy.CUSTOM }, now, { it.title }, now.note.ifEmpty { "Movida a tu gusto con las barras de abajo." }) { Prefs.setTouchy(it); a.show(Tab.PAD) },
+            k.col(curve),
+            k.slider("Precisión al mover poquito", 1f, 3.2f, Prefs.curve, { when { it < 1.4f -> "Baja"; it < 2.3f -> "Media"; else -> "Alta" } }) { Prefs.curve = it; re() },
+            k.slider("Aceleración a fondo", 0f, 1f, Prefs.accel, { if (it < 0.03f) "No" else pct(it) }) { Prefs.accel = if (it < 0.03f) 0f else it; re() },
+            k.slider("Suavizado", 0f, 3f, Prefs.smoothing, { if (it < 0.06f) "No" else pct(it) }) { Prefs.smooth = true; Prefs.smoothing = it },
+            k.slider("Imán en los botones", 0f, 1f, Prefs.magnet, { if (it < 0.03f) "No" else pct(it) }) { Prefs.magnet = if (it < 0.03f) 0f else it },
+            k.padded(k.note("El imán frena el cursor encima de los botones y lo acomoda en su centro al soltar."), t = 8),
+        ), k.lp(top = 12))
+        out.addView(k.section("Joysticks"), k.lp(top = 28))
+        out.addView(k.panel(
+            k.link("Calibrar joysticks", if (Prefs.sticks(Pad.idOf(Pad.device)) != null) "Ya están medidos. Hazlo otra vez si el cursor se mueve solo." else "Si el cursor se mueve solo o no llega a su velocidad máxima.", R.drawable.ic_target) { if (Pad.connected) StickCheck(a).start() else android.widget.Toast.makeText(a, "Conecta un control primero", android.widget.Toast.LENGTH_SHORT).show() },
+            k.slider("Zona muerta", 0.02f, 0.4f, Prefs.deadzone, ::pct) { Prefs.deadzone = it; re() },
+            k.slider("Cuenta como a fondo", 0.6f, 1f, Prefs.outer, ::pct) { Prefs.outer = it; re() },
+            k.slider("Arriba y abajo, contra los lados", 0.4f, 1.8f, Prefs.ratioY, ::pct) { Prefs.ratioY = it },
+            k.toggle("Intercambiar joysticks", "El izquierdo mueve el cursor y el derecho desplaza.", Prefs.swapSticks) { Prefs.swapSticks = it; re() },
+        ), k.lp(top = 12))
+        out.addView(k.section("Botones y gatillos"), k.lp(top = 28))
+        out.addView(k.panel(
+            k.slider("Qué tanto hundir los gatillos", 0.1f, 0.95f, Prefs.trigger, ::pct) { Prefs.trigger = it },
+            k.slider("Cursor lento", 0.1f, 0.8f, Prefs.slowPower, ::pct) { Prefs.slowPower = it },
+            k.slider("Cursor rápido", 1.2f, 4f, Prefs.fastPower, ::pct) { Prefs.fastPower = it },
+            k.slider("Tiempo para mantener", 200f, 900f, Prefs.holdMs, ::ms) { Prefs.holdMs = it },
+            k.slider("Tiempo para dos toques", 160f, 500f, Prefs.twiceMs, ::ms) { Prefs.twiceMs = it },
+            k.slider("Rapidez al recorrer teclas y menús", 0.5f, 2.5f, Prefs.menuSpeed, ::pct) { Prefs.menuSpeed = it },
+        ), k.lp(top = 12))
+        out.addView(k.section("Cruceta"), k.lp(top = 28))
         val modes = DpadMode.values().map { m ->
             val on = Prefs.dpad == m
             k.row(k.col(k.text(m.title, 16.5, if (on) pal.accentText else pal.ink, if (on) Fonts.bold else Fonts.medium)).apply { addView(k.note(m.note), k.lp(top = 3)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }).apply {
@@ -112,17 +144,10 @@ class PadPage(private val a: MainActivity) {
         PadButton.values().firstOrNull { Prefs.action(it).action == PadAction.SWITCHER }?.let { b ->
             out.addView(k.note("En cualquier modo: mantén ${Pad.kind.name(b)}, elige con la cruceta y suelta para cambiar de app."), k.lp(top = 10))
         }
-        out.addView(k.section("Joysticks"), k.lp(top = 28))
-        out.addView(k.panel(
-            k.toggle("Intercambiar joysticks", "El izquierdo mueve el cursor y el derecho desplaza.", Prefs.swapSticks) { Prefs.swapSticks = it },
-            k.toggle("Movimiento suave", "Acelera y frena poco a poco.", Prefs.smooth) { Prefs.smooth = it },
-            k.slider("Precisión al mover poquito", 1f, 3.2f, Prefs.curve, { when { it < 1.4f -> "Baja"; it < 2.3f -> "Media"; else -> "Alta" } }) { Prefs.curve = it },
-            k.slider("Zona muerta", 0.04f, 0.4f, Prefs.deadzone, ::pct) { Prefs.deadzone = it },
-            k.padded(k.note("Súbela si el cursor se mueve solo."), t = 8),
-        ), k.lp(top = 12))
         out.addView(k.section("Desplazar"), k.lp(top = 28))
         out.addView(k.panel(
-            k.slider("Velocidad al desplazar", 0.3f, 2.5f, Prefs.scrollSpeed, ::pct) { Prefs.scrollSpeed = it },
+            k.slider("Velocidad al desplazar", 0.3f, 3f, Prefs.scrollSpeed, ::pct) { Prefs.scrollSpeed = it },
+            k.slider("Hacia los lados", 0.3f, 3f, Prefs.scrollSide, ::pct) { Prefs.scrollSide = it },
             k.toggle("Invertir dirección", "La página sigue al joystick.", Prefs.invertScroll) { Prefs.invertScroll = it },
             k.toggle("Inercia al soltar", "La página sigue un poco, como al aventarla con el dedo.", Prefs.glideScroll) { Prefs.glideScroll = it },
         ), k.lp(top = 12))
@@ -158,11 +183,12 @@ class PadPage(private val a: MainActivity) {
     // --- Luz
     private fun light(): View {
         val out = k.col()
+        val xbox = !Pad.hasLight && !Pad.hasDimmer && (Pad.kind == PadKind.XBOX || XboxLight.device() != null)
+        if (xbox) { out.addView(k.section("Luz del logo de Xbox")); out.addView(a.xboxPanel { a.show(Tab.PAD) }, k.lp(top = 12)); out.addView(k.note("Por Bluetooth, lo que sí ahorra batería es quitar la vibración y apagar el control cuando no lo usas. Las dos cosas están en Batería."), k.lp(top = 10)); return out }
         if (!Pad.hasLight) {
             out.addView(k.panel(k.missing(when {
                 !Pad.connected -> "Conecta un control con luz de color, como el de PlayStation 4 o 5, para elegir su color."
                 Pad.hasDimmer -> "A este control solo se le puede cambiar el brillo."
-                Pad.kind == PadKind.XBOX -> "Android no recibe la luz del logo de Xbox, así que ninguna app puede cambiarla ni bajarla desde aquí."
                 else -> "Este control no le deja a Android cambiar su luz."
             })), k.lp())
         }
@@ -173,23 +199,12 @@ class PadPage(private val a: MainActivity) {
             rows.add(k.pick("Efecto", LightEffect.values().toList(), Prefs.lightEffect, { it.title }) { Prefs.lightEffect = it })
             rows.add(k.slider("Brillo", 0.05f, 1f, Prefs.lightPower, ::pct) { Prefs.lightPower = it })
             rows.add(k.slider("Velocidad de los efectos", 0.3f, 2.5f, Prefs.lightSpeed, ::pct) { Prefs.lightSpeed = it })
-            rows.add(k.link("Afinar los colores", "Si el blanco se ve azulado o el verde muy fuerte, corrígelo aquí.", R.drawable.ic_dropper) { trim() })
+            if (Pad.hasLight) rows.add(k.link("Igualar colores", "Si alguno no se ve como en la pantalla, acomódalo a ojo una sola vez.", R.drawable.ic_dropper) { if (PadService.running) a.matchColors() else android.widget.Toast.makeText(a, "Activa PadCursor primero", android.widget.Toast.LENGTH_SHORT).show() })
         }
         if (Pad.hasPlayers || Pad.kind == PadKind.PS3 || Pad.kind == PadKind.PS5) rows.add(k.pick("Luces de jugador", listOf(1, 2, 3, 4), Prefs.player, { "$it" }) { Prefs.player = it; a.show(Tab.PAD) })
         out.addView(k.panel(*rows.toTypedArray()), k.lp(top = if (out.childCount > 0) 12 else 0))
-        out.addView(k.note("Respirar y Arcoíris mandan datos sin parar y gastan un poco más de batería del control."), k.lp(top = 10))
+        out.addView(k.note("Los efectos que se mueven mandan datos sin parar y gastan un poco más de batería del control."), k.lp(top = 10))
         return out
-    }
-
-    private fun trim() {
-        val was = Prefs.lightMode; val color = Prefs.lightColor; val fx = Prefs.lightEffect
-        Prefs.lightMode = LightMode.FIXED; Prefs.lightEffect = LightEffect.STILL; Prefs.lightColor = -1
-        val box = k.col(k.note("Mira la luz del control en blanco y baja el color que sobre. Prueba también los otros.")).apply {
-            val sw = FrameLayout(a); fun draw() { sw.removeAllViews(); sw.addView(k.swatches(listOf(-1, 0xFFFF0000.toInt(), 0xFFFF7A00.toInt(), 0xFFFFD000.toInt(), 0xFF00FF00.toInt(), 0xFF00E5FF.toInt(), 0xFF0000FF.toInt(), 0xFFB000FF.toInt()), Prefs.lightColor) { Prefs.lightColor = it; draw() }) }; draw()
-            addView(sw, k.lp(top = 16))
-            addView(k.panel(k.slider("Rojo", 0.2f, 1f, Prefs.ledR, ::pct) { Prefs.ledR = it }, k.slider("Verde", 0.2f, 1f, Prefs.ledG, ::pct) { Prefs.ledG = it }, k.slider("Azul", 0.2f, 1f, Prefs.ledB, ::pct) { Prefs.ledB = it }), k.lp(top = 16)); setPadding(0, 0, 0, k.dp(12))
-        }
-        a.openSheet("Afinar los colores", box); a.onSheetClosed = { Prefs.lightColor = color; Prefs.lightMode = was; Prefs.lightEffect = fx }
     }
 
     // --- Pad táctil y giroscopio
@@ -206,6 +221,9 @@ class PadPage(private val a: MainActivity) {
             k.pick("Giroscopio", GyroUse.values().toList(), Prefs.gyro, { it.title }, "Con un botón: ponle la acción \"Apuntar inclinando\" al que quieras y mantenlo.") { Prefs.gyro = it },
             k.slider("Sensibilidad", 0.2f, 3f, Prefs.gyroSpeed, ::pct) { Prefs.gyroSpeed = it },
             k.slider("Suavizado", 0f, 1f, Prefs.gyroSmooth, ::pct) { Prefs.gyroSmooth = it },
+            k.slider("Aceleración en giros rápidos", 0f, 1f, Prefs.gyroAccel, ::pct) { Prefs.gyroAccel = it },
+            k.slider("Ignorar el temblor de la mano", 0f, 0.06f, Prefs.gyroStill, { pct(it / 0.06f) }) { Prefs.gyroStill = it },
+            k.slider("Arriba y abajo, contra los lados", 0.4f, 1.8f, Prefs.gyroRatio, ::pct) { Prefs.gyroRatio = it },
             k.toggle("Invertir a los lados", null, Prefs.gyroFlipX) { Prefs.gyroFlipX = it },
             k.toggle("Invertir arriba y abajo", null, Prefs.gyroFlipY) { Prefs.gyroFlipY = it },
         ), k.lp(top = 12))
@@ -224,14 +242,39 @@ class PadPage(private val a: MainActivity) {
     private fun power(): View {
         val out = k.col()
         out.addView(k.panel(if (Pad.battery >= 0) k.padded(k.row(BatteryView(a, pal.ink, pal.panel).apply { layoutParams = LinearLayout.LayoutParams(k.dp(92), k.dp(44)) },
-            k.col(k.text(Pad.batteryText!!, 30, face = Fonts.head)).apply { addView(k.note(if (Pad.charging) "Cargando" else if (Pad.saving) "Ahorrando batería" else "Batería del control"), k.lp(top = 2)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(18) } }), t = 18, b = 18)
+            k.col(k.text(Pad.batteryText!!, 30, face = Fonts.head)).apply { addView(k.note(if (Pad.charging) "Cargando" else Usage.leftText(Pad.idOf(Pad.device)) ?: if (Pad.saving) "Ahorrando batería" else "Batería del control"), k.lp(top = 2)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(18) } }), t = 18, b = 18)
         else if (Pad.connected && !BluetoothBattery.allowed(a)) k.link("Ver la batería por Bluetooth", "Android no la informa por su cuenta. Con el permiso de dispositivos cercanos, PadCursor se la pregunta al control.", R.drawable.ic_battery) { a.requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 5) }
         else k.missing(if (Pad.connected) "Este control no informa su batería. Con cable o receptor es normal; por Bluetooth puede tardar un momento." else "Conecta un control para ver su batería.")), k.lp())
+        val pts = Usage.used(Pad.idOf(Pad.device)); if (Pad.battery >= 0 && pts.size >= 3 && pts.last().first >= 10) out.addView(k.panel(k.padded(BatteryChart(a, pal, pts))), k.lp(top = 12))
+        out.addView(k.section("Ahorro"), k.lp(top = 26))
         out.addView(k.panel(
             k.pick("Ahorro de energía", Saver.values().toList(), Prefs.saver, { it.title }, "Quita la vibración, baja la luz y apaga el giroscopio. Tras 20 segundos sin usarlo, apaga la luz. Con poca batería: al llegar a 20%.") { Prefs.saver = it; a.show(Tab.PAD) },
             k.toggle("Avisar con poca batería", "Al llegar a 15%.", Prefs.batteryAlert) { Prefs.batteryAlert = it },
         ), k.lp(top = 12))
-        out.addView(k.note("Android no deja que una app apague el control. Para apagarlo, mantén presionado su botón central unos segundos."), k.lp(top = 10))
+        out.addView(k.section("Apagar el control"), k.lp(top = 26))
+        val off = arrayListOf<View>()
+        if (!Motor.ready) off.add(a.motorRow())
+        off.add(k.pick("Apagarlo si no lo uso", listOf(0, 3, 5, 10, 20), Prefs.offMinutes, { if (it == 0) "Nunca" else "$it min" }, "Avisa antes, y no lo hace mientras juegas. Es lo que más batería ahorra: también se apaga el logo.") { Prefs.offMinutes = it })
+        off.add(k.toggle("Apagarlo al apagar la pantalla", "Solo en la pantalla del teléfono o tablet.", Prefs.offWithScreen) { Prefs.offWithScreen = it })
+        if (Motor.ready && Pad.connected) off.add(k.link("Apagarlo ahora", "También con ${Pad.kind.label(PadButton.START)} + ${Pad.kind.label(PadButton.B)}.", R.drawable.ic_sleep) { PadService.instance?.padOff() })
+        out.addView(k.panel(*off.toTypedArray()), k.lp(top = 12))
+        out.addView(k.note("Funciona por Bluetooth y con el modo avanzado. Para volver a usarlo, presiona su botón central. Sin el modo avanzado, mantén ese mismo botón unos segundos para apagarlo."), k.lp(top = 10))
+        return out
+    }
+
+    // --- Probar
+    private fun test(): View {
+        val out = k.col()
+        val hz = k.text("", 16, pal.accentText, Fonts.bold); val name = k.text(if (Pad.connected) "Avisos por segundo" else "Sin control", 16.5, face = Fonts.medium).apply { layoutParams = k.lp(0, -2, weight = 1f) }
+        val tick = object : Runnable { override fun run() { hz.text = if (Pad.rate < 1f) "En reposo" else "${Math.round(Pad.rate)}"; hz.postDelayed(this, 500) } }
+        hz.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener { override fun onViewAttachedToWindow(v: View) { hz.post(tick) }; override fun onViewDetachedFromWindow(v: View) { hz.removeCallbacks(tick) } })
+        out.addView(k.panel(k.padded(SticksView(a, pal), h = 0, t = 6, b = 6), k.padded(k.row(name, hz))), k.lp())
+        out.addView(k.note("El círculo gris es la zona muerta. Si el punto descansa fuera de ella, el cursor se mueve solo: calibra los joysticks. La raya de cada gatillo marca desde dónde cuenta."), k.lp(top = 10))
+        out.addView(Flow(a, k.dp(10)).apply {
+            addView(k.button("Calibrar joysticks", R.drawable.ic_target, Kit.Btn.MAIN) { if (Pad.connected) StickCheck(a).start() })
+            addView(k.button("Motor grave", R.drawable.ic_vibrate) { Rumble.raw(100, 0, 500) }); addView(k.button("Motor agudo", R.drawable.ic_vibrate) { Rumble.raw(0, 100, 500) })
+        }, k.lp(top = 16))
+        if (Prefs.sticks(Pad.idOf(Pad.device)) != null) out.addView(k.panel(k.link("Quitar la calibración", "Usar los joysticks tal como los manda el control.", R.drawable.ic_undo) { Prefs.setSticks(Pad.idOf(Pad.device), null); Pad.remapped(); a.show(Tab.PAD) }), k.lp(top = 14))
         return out
     }
 
@@ -260,7 +303,7 @@ class PadPage(private val a: MainActivity) {
         out.addView(k.section("Qué esperar de cada uno"), k.lp(top = 26))
         fun info(t: String, s: String) = k.padded(k.col(k.text(t, 16.5, face = Fonts.bold)).apply { addView(k.note(s), k.lp(top = 4)) })
         out.addView(k.panel(
-            info("Xbox", "Botones y vibración. La batería se lee por Bluetooth, con el permiso de dispositivos cercanos. Su luz no la puede cambiar ninguna app en Android."),
+            info("Xbox", "Botones y vibración. La batería se lee por Bluetooth, con el permiso de dispositivos cercanos. La luz del logo solo se puede cambiar con el cable puesto."),
             info("PlayStation 4 y 5", "Para conectarlo por Bluetooth mantén PS y Share (o Create) hasta que parpadee. Además tienen luz de color, pad táctil y giroscopio."),
             info("PlayStation 3", "Conéctalo con cable USB. Por Bluetooth usa un método propio de Sony que Android no trae."),
             info("Nintendo Switch y otros", "Los botones suelen llegar bien. Si alguno sale cambiado, usa Enseñarle los botones."),

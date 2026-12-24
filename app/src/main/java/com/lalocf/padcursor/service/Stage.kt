@@ -18,6 +18,7 @@ import com.lalocf.padcursor.core.Screens
 import com.lalocf.padcursor.overlay.CursorLayer
 import com.lalocf.padcursor.overlay.CursorSurface
 import com.lalocf.padcursor.overlay.CursorView
+import com.lalocf.padcursor.overlay.HelpView
 import com.lalocf.padcursor.overlay.KeyboardView
 import com.lalocf.padcursor.overlay.PillView
 import com.lalocf.padcursor.overlay.SwitcherView
@@ -34,6 +35,7 @@ class Stage(private val service: PadService, val display: Display) {
     private val awake = View(ctx)
     val wheel = WheelView(ctx)
     val switcher = SwitcherView(ctx)
+    val help = HelpView(ctx)
     private val pill = PillView(ctx)
     private var kb: KeyboardView? = null
     private var attached = false
@@ -69,10 +71,10 @@ class Stage(private val service: PadService, val display: Display) {
         val b = wm.maximumWindowMetrics.bounds
         w = b.width(); h = b.height(); x = w / 2f; y = h / 2f
         cursor = runCatching { CursorSurface(ctx, wm, LayoutParams().apply { copyFrom(params); title = "PadCursor cursor" }) { service.cool } }.getOrElse { Report.note("Cursor en capa completa: $it"); CursorLayer(ctx).also { layer = it } }
-        listOfNotNull<View>(wheel, switcher, layer, pill).forEach { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        listOfNotNull<View>(wheel, switcher, help, layer, pill).forEach { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         // Mientras no hay rueda ni avisos, esta ventana se esconde por completo para no gastar nada.
-        root.viewTreeObserver.addOnGlobalLayoutListener { if (layer == null && root.visibility == View.VISIBLE && !wheel.isShown && !switcher.isShown && !pill.isShown) root.visibility = View.GONE }
+        root.viewTreeObserver.addOnGlobalLayoutListener { if (layer == null && root.visibility == View.VISIBLE && !wheel.isShown && !switcher.isShown && !help.isShown && !pill.isShown) root.visibility = View.GONE }
         ctx.registerComponentCallbacks(configs)
         wm.addView(root, params); wm.addView(awake, awakeParams); attached = true
         if (layer == null) root.visibility = View.GONE
@@ -106,7 +108,7 @@ class Stage(private val service: PadService, val display: Display) {
 
     fun applyStyle() {
         cursor.radius = 27f * unit * Prefs.size(kind)
-        wheel.unit = unit; pill.unit = unit
+        help.unit = unit * (if (kind == ScreenKind.PHONE) 1f else 0.72f); wheel.unit = unit; pill.unit = unit
         // En pantallas grandes todo se ve de más lejos o más cerca según el tamaño real: la rueda ocupa menos.
         wheel.radius = unit * (if (kind == ScreenKind.PHONE) 285f else 215f) * Prefs.wheelSize
         switcher.unit = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f
@@ -127,6 +129,7 @@ class Stage(private val service: PadService, val display: Display) {
 
     // --- Rueda y cambiador de apps ---
     fun openSwitcher(l: List<String>, start: Int) { raise(); switcher.show(l, start) }
+    fun openHelp() { raise(); help.show() }
     fun openWheel() { raise(); wheel.show(x, y, w.toFloat(), h.toFloat()) }
 
     // --- Teclado ---

@@ -24,8 +24,10 @@ import com.lalocf.padcursor.core.Gear
 import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.Prefs
+import com.lalocf.padcursor.core.Profiles
 import com.lalocf.padcursor.motor.Motor
 import com.lalocf.padcursor.service.PadService
+import com.lalocf.padcursor.service.XboxLight
 
 enum class Tab(val title: String, val icon: Int) {
     HOME("Inicio", R.drawable.ic_home), PAD("Control", R.drawable.ic_gamepad), CURSOR("Cursor", R.drawable.ic_click),
@@ -56,6 +58,16 @@ class MainActivity : Activity() {
     private val gearListener: () -> Unit = { val n = Gear.all.hashCode(); if (n != lastGear) { lastGear = n; refresh() } }
     private val motorListener: () -> Unit = { root.post { val n = Motor.state; if (n != lastMotor) { lastMotor = n; if (sheet != null && sheetTitle == "Modo avanzado") { closeSheet(false); show(tab); motorSheet() } else if (sheet == null) show(tab) } } }
     private var sheetTitle = ""
+    private val xboxListener: () -> Unit = { root.post { if (tab == Tab.PAD && padSection == PadSection.LIGHT && sheet == null) show(tab) } }
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code, result, data); val u = data?.data ?: return; if (result != RESULT_OK) return
+        val msg = runCatching {
+            if (code == 11) { contentResolver.openOutputStream(u, "wt")!!.use { it.write(Profiles.export().toByteArray()) }; "Respaldo guardado" }
+            else { val t = contentResolver.openInputStream(u)!!.use { String(it.readNBytes(2_000_000)) }; val n = Profiles.import(t); if (n < 0) "Ese archivo no es un respaldo de PadCursor" else { build(); if (n == 0) "Ajustes restaurados" else "Ajustes restaurados, con $n perfiles" } }
+        }.getOrElse { "No se pudo: ${it.message}" }
+        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+    }
     private fun gear(e: MotionEvent) { if (e.isFromSource(InputDevice.SOURCE_MOUSE) && !Pad.isPadTouch(e.device)) { mouseArt?.feel(e); if (Gear.buttons != e.buttonState) { Gear.buttons = e.buttonState; Gear.live() } } }
     override fun dispatchTouchEvent(e: MotionEvent): Boolean { gear(e); return super.dispatchTouchEvent(e) }
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(code, p, r); PadService.instance?.readBattery(); show(tab) }
@@ -75,7 +87,7 @@ class MainActivity : Activity() {
         window.setDecorFitsSystemWindows(false)
         build()
         // Abrir directo una hoja, por ejemplo desde un aviso.
-        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
+        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "perfiles" -> profileSheet(); "combinacion" -> newCombo { show(Tab.PAD) }; "calibrar" -> StickCheck(this).start(); "colores" -> matchColors(intent.getIntExtra("at", 0)); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab.ordinal) }
 
@@ -196,10 +208,10 @@ class MainActivity : Activity() {
 
     // --- Vida ---
     override fun onResume() {
-        super.onResume(); Pad.refreshDevices(); Gear.refresh(); lastPad = Pad.device?.id; lastGear = Gear.all.hashCode(); Gear.listen(gearListener); Motor.listen(motorListener); Motor.check()
+        super.onResume(); Pad.refreshDevices(); Gear.refresh(); lastPad = Pad.device?.id; lastGear = Gear.all.hashCode(); Gear.listen(gearListener); Motor.listen(motorListener); Motor.check(); XboxLight.listen(xboxListener)
         PadService.listen(refresh); Pad.listen(padListener); if (tab == Tab.HOME) show(Tab.HOME)
     }
-    override fun onPause() { Gear.unlisten(gearListener); Gear.keys.clear(); Gear.buttons = 0; Motor.unlisten(motorListener); Pad.onRawKey = null; Pad.onRawMotion = null; PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
+    override fun onPause() { Gear.unlisten(gearListener); Gear.keys.clear(); Gear.buttons = 0; Motor.unlisten(motorListener); XboxLight.unlisten(xboxListener); Pad.onRawKey = null; Pad.onRawMotion = null; PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
 
     fun openAccessibility() {
         val me = "$packageName/com.lalocf.padcursor.service.PadService"

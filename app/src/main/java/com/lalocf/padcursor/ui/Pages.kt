@@ -52,6 +52,7 @@ import kotlin.concurrent.thread
 
 fun MainActivity.currentKind(): ScreenKind = PadService.instance?.stage?.kind ?: Screens.kind(this, display!!)
 fun pct(v: Float) = "${Math.round(v * 100)}%"
+fun ms(v: Float) = "%.2f s".format(v / 1000f)
 
 /** Muestra el cursor tal como se verá, sobre fondo claro y oscuro a la vez. Pasea solo hasta que lo tocas. */
 @SuppressLint("ViewConstructor")
@@ -127,7 +128,7 @@ fun MainActivity.pickBind(title: String, cur: Bind, hold: Boolean = false, onPic
     val k = kit; val body = k.col().apply { setPadding(0, 0, 0, k.dp(12)) }
     fun done(b: Bind) { closeSheet(); onPick(b) }
     fun cell(b: Bind, on: Boolean, f: () -> Unit) = (if (on) pal.onAccent else pal.ink).let { fg ->
-        k.row(k.iconOf(b, 23, fg), k.text(b.title(this), 15.5, fg, Fonts.medium).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(12) } }).apply {
+        k.row(k.iconOf(b, 23, fg), k.col(k.text(b.title(this), 15.5, fg, Fonts.medium)).apply { if (b.action.advanced && !com.lalocf.padcursor.motor.Motor.ready) addView(k.text("Con el modo avanzado", 13f, withAlpha(fg, 0.75f)), k.lp(top = 2)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(12) } }).apply {
             background = k.pressable(k.shape(if (on) pal.accent else pal.panel, 18), 18); setPadding(k.dp(15), k.dp(13), k.dp(12), k.dp(13)); isClickable = true; isFocusable = true; setOnClickListener { f() }
         }
     }
@@ -135,7 +136,8 @@ fun MainActivity.pickBind(title: String, cur: Bind, hold: Boolean = false, onPic
         body.addView(k.text(g.title, 15.5, pal.soft, Fonts.bold), k.lp(top = if (i == 0) 0 else 18))
         body.addView(Grid(this, k.dp(210), k.dp(8), 2).apply {
             PadAction.values().filter { it.group == g && !(hold && it == PadAction.CLICK) }.forEach { act ->
-                if (act == PadAction.OPEN_OTHER) addView(cell(if (cur.app != null) cur else Bind.of(act), cur.app != null) { pickApp(title) { onPick(Bind.app(it)) } })
+                if (act == PadAction.TYPE) addView(cell(if (cur.text != null) cur else Bind.of(act), cur.text != null) { pickText(title, cur.text.orEmpty(), onPick) })
+                else if (act == PadAction.OPEN_OTHER) addView(cell(if (cur.app != null) cur else Bind.of(act), cur.app != null) { pickApp(title) { onPick(Bind.app(it)) } })
                 else { val b = Bind.of(act); addView(cell(b, b == cur) { done(b) }) }
             }
         }, k.lp(top = 8))
@@ -298,13 +300,14 @@ class AppsPage(private val a: MainActivity) {
             }
         }
         fun filter() { shown = all.filter { query.isEmpty() || it.name.contains(query, true) }.sortedWith(compareByDescending<AppRow> { plays(it) }.thenBy { it.name.lowercase() }); adapter.notifyDataSetChanged() }
-        fun combo(x: PadButton, t: String) = k.row(k.glyph(PadButton.SELECT, 32), k.text("+", 17, pal.soft, Fonts.bold).apply { setPadding(k.dp(8), 0, k.dp(8), 0) }, k.glyph(x, 32), k.text(t, 16, face = Fonts.medium).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(14) } }).apply { setPadding(k.dp(18), k.dp(12), k.dp(18), k.dp(12)) }
+        fun combo(x: List<String>, t: String) = k.row(KeysView(a, pal, x), k.text(t, 16, face = Fonts.medium).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(14) } }).apply { setPadding(k.dp(18), k.dp(12), k.dp(18), k.dp(12)) }
         head.addView(k.panel(
             k.toggle("Modo juego automático", "Detecta los juegos instalados. Abajo puedes cambiar cada uno.", Prefs.pauseInGames) { Prefs.pauseInGames = it; filter() },
             k.toggle("Teclado cuando el juego pida texto", "Se abre solo, escribes con el control y al cerrarlo sigues jugando.", Prefs.gameKeyboard) { Prefs.gameKeyboard = it },
             k.slider("Opacidad del teclado al jugar", 0.15f, 1f, Prefs.kbGameOpacity, ::pct) { Prefs.kbGameOpacity = it },
             k.toggle("Atajos sin salir del juego", null, Prefs.gameShortcuts) { Prefs.gameShortcuts = it },
-            combo(PadButton.Y, "Abrir el teclado"), combo(PadButton.X, "Traer el cursor"), combo(PadButton.START, "Pausar o seguir, en cualquier app"),
+            *Prefs.combos.filter { it.game && it.canGame }.map { combo(it.keys, it.bind.title(a)) }.toTypedArray(), combo(listOf("SELECT", "START"), "Pausar o seguir, en cualquier app"),
+            k.link("Cambiar los atajos", null, R.drawable.ic_combo) { a.padSection = PadSection.COMBOS; a.show(Tab.PAD) },
         ), k.lp(top = 18))
         head.addView(k.panel(a.field("Buscar app", "") { query = it.trim(); filter() }), k.lp(top = 18))
         head.setPadding(0, 0, 0, k.dp(8))

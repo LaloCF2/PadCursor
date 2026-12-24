@@ -33,6 +33,10 @@ class MotorServer : Binder() {
                 GAME_OFF -> { game?.close(); game = null; reply?.writeInt(1) }
                 TILT -> game?.tilt(data.readFloat(), data.readFloat(), data.readFloat())
                 VIBRATE_PADS -> { val on = data.readInt(); reply?.writeString(shell("settings", "put", "system", "vibrate_input_devices", "$on")) }
+                PAD_OFF -> { val id = data.readInt(); reply?.writeString(padOff(id)) }
+                CLOSE_APP -> { val p = data.readString().orEmpty(); reply?.writeString(if (Regex("[A-Za-z0-9_.]+").matches(p)) shell("am", "force-stop", p) else "nombre raro") }
+                BRIGHT -> { val d = data.readInt(); reply?.writeString(bright(d)) }
+                USB_GRANT -> { val n = data.readString().orEmpty(); val uid = data.readInt(); reply?.writeString(usbGrant(n, uid)) }
                 VERSION_ASK -> reply?.writeInt(VERSION)
                 DESTROY -> { mouse?.close(); game?.close(); exitProcess(0) }
                 else -> return super.onTransact(code, data, reply, flags)
@@ -84,6 +88,33 @@ class MotorServer : Binder() {
         }
     }
 
+    // ---- Apagar el control
+    /** Al cortarle el Bluetooth, un control de PlayStation se apaga; uno de Xbox busca unos segundos y luego también. */
+    private fun padOff(id: Int): String {
+        // Este proceso no nace como una app: hay que prepararle el acceso al Bluetooth.
+        runCatching { val m = Class.forName("android.os.BluetoothServiceManager").getDeclaredConstructor().apply { isAccessible = true }.newInstance(); Class.forName("android.bluetooth.BluetoothFrameworkInitializer").methods.first { it.name == "setBluetoothServiceManager" }.invoke(null, m) }
+        @Suppress("DEPRECATION") val bt = android.bluetooth.BluetoothAdapter.getDefaultAdapter() ?: return "este equipo no tiene Bluetooth"
+        if (!bt.isEnabled) return "el Bluetooth está apagado"
+        val d = InputDevice.getDevice(id) ?: return "ya no está conectado"
+        val at = d.javaClass.getMethod("getBluetoothAddress").invoke(d) as String? ?: return "está conectado por cable o con receptor"
+        val r = bt.getRemoteDevice(at.uppercase()).let { it.javaClass.getMethod("disconnect").invoke(it) }
+        return if (r == 0 || r == true) "ok" else "Android contestó $r"
+    }
+    private fun bright(step: Int): String {
+        val now = shell("settings", "get", "system", "screen_brightness").toIntOrNull() ?: return ""
+        // El ojo nota más los cambios en lo oscuro: se avanza por raíz cuadrada.
+        val v = (Math.sqrt(now / 255.0) + step / 100.0).coerceIn(0.06, 1.0)
+        shell("settings", "put", "system", "screen_brightness", "${Math.round(v * v * 255).coerceAtLeast(1)}"); return "${Math.round(v * 100)}"
+    }
+    /** Evita que Android pregunte por el control de Xbox cada vez que se conecta el cable. */
+    private fun usbGrant(name: String, uid: Int): String {
+        val b = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "usb") as IBinder
+        val usb = Class.forName("android.hardware.usb.IUsbManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, b)!!
+        val l = android.os.Bundle(); usb.javaClass.methods.first { it.name == "getDeviceList" }.invoke(usb, l)
+        val d = l.keySet().mapNotNull { @Suppress("DEPRECATION") l.get(it) as? android.hardware.usb.UsbDevice }.firstOrNull { it.deviceName == name && it.vendorId == 0x045e } ?: return "no está"
+        usb.javaClass.methods.first { it.name == "grantDevicePermission" }.invoke(usb, d, uid); return "ok"
+    }
+
     // ---- Mouse del sistema
     private var mouse: Uhid? = null
     private fun moveMouse(dx: Int, dy: Int, b: Int, wheel: Int, side: Int) {
@@ -93,8 +124,9 @@ class MotorServer : Binder() {
     private var game: GameBridge? = null
 
     companion object {
-        const val VERSION = 3
+        const val VERSION = 4
         const val POINTER = 1; const val KEY = 2; const val MOUSE_ON = 3; const val MOUSE = 4; const val GAME_ON = 5; const val GAME_OFF = 6; const val TILT = 7; const val VIBRATE_PADS = 8; const val VERSION_ASK = 9
+        const val PAD_OFF = 10; const val CLOSE_APP = 11; const val BRIGHT = 12; const val USB_GRANT = 13
         /** Código con el que Shizuku pide cerrar el proceso. */
         const val DESTROY = 16777115
         const val HOVER = 0; const val DOWN = 1; const val MOVE = 2; const val UP = 3; const val SCROLL = 4; const val LEAVE = 5; const val CANCEL = 6

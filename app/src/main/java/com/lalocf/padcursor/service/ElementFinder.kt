@@ -42,6 +42,20 @@ class ElementFinder(private val service: AccessibilityService) {
         }
     }
 
+    /** Botón que queda bajo el cursor (o muy cerca); los muy grandes no cuentan. */
+    fun under(displayId: Int, x: Int, y: Int, near: Int, result: (Rect?) -> Unit) {
+        if (working || worker.isShutdown) return
+        working = true
+        worker.execute {
+            val r = runCatching {
+                if (cacheDisplay != displayId || SystemClock.uptimeMillis() - cacheAt > 1200) { cache = collect(displayId); cacheAt = SystemClock.uptimeMillis(); cacheDisplay = displayId }
+                val m = service.resources.displayMetrics; val big = minOf(m.widthPixels, m.heightPixels)
+                cache.filter { it.width() < big * 0.6f && it.height() < big * 0.4f && x >= it.left - near && x <= it.right + near && y >= it.top - near && y <= it.bottom + near }.minByOrNull { it.width() * it.height() }
+            }.getOrNull()
+            main.post { working = false; result(r) }
+        }
+    }
+
     /** Dónde se está escribiendo: el campo o, si es muy grande (notas, documentos), el renglón del cursor de texto. */
     fun focusedField(result: (Rect?) -> Unit) {
         if (worker.isShutdown) return

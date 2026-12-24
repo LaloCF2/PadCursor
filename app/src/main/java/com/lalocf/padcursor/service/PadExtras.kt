@@ -29,6 +29,13 @@ import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.core.Report
 import com.lalocf.padcursor.core.VibMotor
 import com.lalocf.padcursor.core.VibStyle
+import com.lalocf.padcursor.core.Apps
+import com.lalocf.padcursor.core.Led
+import com.lalocf.padcursor.core.Usage
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import kotlin.concurrent.thread
 import com.lalocf.padcursor.motor.Motor
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -80,9 +87,26 @@ class PadExtras(private val s: PadService) {
     // Por eso el color cambia en pasos separados y, al llegar, se repite unas veces hasta que los tres quedan bien puestos.
     private var session: LightsManager.LightsSession? = null
     private var sessionFor = -1
+    /** Mezcla que se está probando en la pantalla de igualar colores. */
+    var preview: FloatArray? = null; set(v) { field = v; settle = 0; light() }
+    private val blend = FloatArray(3); private var seen = 0
+    private var appColor = 0
+    /** Color que más se nota en el ícono de la app abierta. */
+    fun appIcon(pkg: String) {
+        if (Prefs.lightMode != LightMode.APP || !Pad.hasLight) return
+        thread { val c = runCatching { dominant(Apps.icon(s, pkg)) }.getOrDefault(0); h.post { if (c != 0 && c != appColor) { appColor = c; light() } } }
+    }
+    private fun dominant(d: Drawable): Int {
+        val b = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888); d.setBounds(0, 0, 24, 24); d.draw(Canvas(b)); val px = IntArray(576); b.getPixels(px, 0, 24, 0, 0, 24, 24); b.recycle()
+        val sum = FloatArray(12); val hue = FloatArray(12); val v = FloatArray(3)
+        for (p in px) { if (Color.alpha(p) < 128) continue; Color.colorToHSV(p, v); val w = v[1] * v[1] * v[2]; if (w < 0.08f) continue; val i = (v[0] / 30f).toInt().coerceIn(0, 11); sum[i] += w; hue[i] += v[0] * w }
+        val i = sum.indices.maxBy { sum[it] }; return if (sum[i] < 4f) Color.WHITE else Color.HSVToColor(floatArrayOf(hue[i] / sum[i], 1f, 1f))
+    }
     private val now3 = FloatArray(3); private val goal = FloatArray(3)
     private var settle = 0; private var nudge = 0; private var sentPlayer = -1
     private var flashAt = 0L; private var lastUse = SystemClock.uptimeMillis(); private var energy = 0f
+    private var flame = 0.8f
+    private fun beat(t: Float, at: Float) = (1f - abs(t - at) / 0.14f).coerceIn(0f, 1f)
     private val tick = Runnable { light() }
 
     fun used() {
@@ -96,6 +120,7 @@ class PadExtras(private val s: PadService) {
         var c = when (Prefs.lightMode) {
             LightMode.CURSOR -> Prefs.color
             LightMode.FIXED -> Prefs.lightColor
+            LightMode.APP -> if (appColor != 0) appColor else Prefs.color
             LightMode.BATTERY -> if (Pad.battery < 0) Prefs.color else Color.HSVToColor(floatArrayOf(4f + 126f * Pad.battery.coerceIn(0f, 1f), 1f, 1f))
             LightMode.OFF, LightMode.SYSTEM -> Color.BLACK
         }
@@ -106,12 +131,16 @@ class PadExtras(private val s: PadService) {
             LightEffect.RAINBOW -> if (Prefs.lightMode != LightMode.OFF) c = Color.HSVToColor(floatArrayOf((now / 32f * sp) % 360f, 1f, 1f))
             LightEffect.MOVE -> { k *= 0.45f + 0.55f * energy; energy = (energy - 0.10f * sp).coerceAtLeast(0f) }
             LightEffect.CLICK -> { val f = (1f - (now - flashAt) / (340f / sp)).coerceIn(0f, 1f); k = k * 0.6f + (1f - k * 0.6f) * f }
+            // Dos latidos seguidos y una pausa.
+            LightEffect.HEART -> { val t = (now * sp / 1000f) % 1.3f; k *= 0.25f + 0.75f * maxOf(beat(t, 0.16f), beat(t, 0.46f) * 0.8f) }
+            LightEffect.CANDLE -> { flame += ((0.55f + Math.random().toFloat() * 0.45f) - flame) * 0.45f; k *= flame }
+            LightEffect.PATROL -> if (Prefs.lightMode != LightMode.OFF) c = if ((now * sp / 420f).toLong() % 2 == 0L) Color.RED else Color.BLUE
             LightEffect.STILL -> {}
         }
-        // Los LED son lineales y el ojo no: sin esta curva los colores se ven deslavados (el naranja casi amarillo, el azul casi blanco).
-        val gain = k.coerceIn(0f, 1f).pow(2.2f); val top = maxOf(Color.red(c), Color.green(c), Color.blue(c)).coerceAtLeast(1) / 255f
-        fun led(v: Int, trim: Float) = ((v / 255f / top).pow(2.2f) * trim * gain * (if (c and 0xFFFFFF == 0) 0f else 1f)).coerceIn(0f, 1f)
-        goal[0] = led(Color.red(c), Prefs.ledR); goal[1] = led(Color.green(c), Prefs.ledG); goal[2] = led(Color.blue(c), Prefs.ledB)
+        preview?.let { it.copyInto(goal); seen = Color.WHITE; return }
+        // Los LED son lineales y el ojo no: por eso el brillo lleva esta curva y el color se mezcla aparte (ver Led).
+        val gain = k.coerceIn(0f, 1f).pow(2.2f); Led.mix(c, Pad.idOf(Pad.device), blend); seen = c
+        goal[0] = (blend[0] * Prefs.ledR * gain).coerceIn(0f, 1f); goal[1] = (blend[1] * Prefs.ledG * gain).coerceIn(0f, 1f); goal[2] = (blend[2] * Prefs.ledB * gain).coerceIn(0f, 1f)
     }
 
     fun light() {
@@ -120,7 +149,7 @@ class PadExtras(private val s: PadService) {
         if (d == null || Prefs.lightMode == LightMode.SYSTEM || (!Pad.hasLight && !Pad.hasPlayers && !Pad.hasDimmer)) { endLight(); return }
         val now = SystemClock.uptimeMillis()
         val effect = !Pad.saving && Pad.hasLight && Prefs.lightMode != LightMode.OFF && when (Prefs.lightEffect) {
-            LightEffect.BREATH, LightEffect.RAINBOW -> true; LightEffect.MOVE -> energy > 0f || now - lastUse < 300; LightEffect.CLICK -> now - flashAt < 420; else -> false }
+            LightEffect.BREATH, LightEffect.RAINBOW, LightEffect.HEART, LightEffect.CANDLE, LightEffect.PATROL -> true; LightEffect.MOVE -> energy > 0f || now - lastUse < 300; LightEffect.CLICK -> now - flashAt < 420; else -> false }
         runCatching {
             if (sessionFor != d.id || session == null) { endLight(); session = d.lightsManager.openSession(); sessionFor = d.id }
             val before = goal.copyOf(); aim(now)
@@ -128,6 +157,7 @@ class PadExtras(private val s: PadService) {
             if (!before.contentEquals(goal)) settle = 0
             // Se acerca al color nuevo en pocos pasos: se ve como un desvanecido.
             val k = if (effect || far < 0.02f) 1f else 0.5f
+            if (Prefs.lightEffect == LightEffect.PATROL && effect) goal.copyInto(now3)
             for (i in 0..2) now3[i] += (goal[i] - now3[i]) * k
             if (far >= 0.004f || settle < SETTLE.size || Prefs.player != sentPlayer) send(d)
             when {
@@ -135,6 +165,8 @@ class PadExtras(private val s: PadService) {
                 far * (1 - k) > 0.004f -> h.postDelayed(tick, STEP)
                 settle < SETTLE.size -> { h.postDelayed(tick, SETTLE[settle]); settle++ }
                 Pad.saving && now - lastUse <= IDLE -> h.postDelayed(tick, IDLE + 200)
+                // De vez en cuando se vuelve a mandar, por si el control perdió el aviso.
+                Pad.hasLight && now - lastUse < 600_000 -> { settle = SETTLE.size - 1; h.postDelayed(tick, 40_000) }
             }
         }.onFailure { Report.note("Luz: $it"); endLight() }
     }
@@ -153,11 +185,10 @@ class PadExtras(private val s: PadService) {
         sentPlayer = Prefs.player
         if (Pad.hasLight) { val v = shown(); if (v != Pad.lightNow) { Pad.lightNow = v; Pad.notifyChange() } }
     }
-    /** Para el dibujo: cómo ve el ojo esa luz. */
+    /** Para el dibujo: el color elegido, más oscuro si la luz va baja. */
     private fun shown(): Int {
-        val m = goal.max(); if (m < 0.002f) return Color.BLACK
-        fun v(i: Int) = ((now3[i] / m).coerceIn(0f, 1f).pow(1 / 2.2f) * 255 * (0.62f + 0.38f * m.pow(1 / 2.2f))).toInt().coerceIn(0, 255)
-        return Color.rgb(v(0), v(1), v(2))
+        val m = now3.max(); if (m < 0.002f) return Color.BLACK
+        val g = 0.62f + 0.38f * m.pow(1 / 2.2f); return Color.rgb((Color.red(seen) * g).toInt(), (Color.green(seen) * g).toInt(), (Color.blue(seen) * g).toInt())
     }
     private fun endLight() { runCatching { session?.close() }; session = null; sessionFor = -1; now3.fill(0f); settle = 0; sentPlayer = -1; Pad.lightNow = 0 }
 
@@ -173,9 +204,10 @@ class PadExtras(private val s: PadService) {
     private val reader = BluetoothBattery(s) { battery() }
     private val watch = object : Runnable { override fun run() { battery(); reader.read(); h.postDelayed(this, 120_000) } }
     fun readBluetooth() = reader.read(force = true)
+    val idle get() = SystemClock.uptimeMillis() - lastUse
     private fun battery() {
         val was = Pad.battery; val wasSaving = Pad.saving; val wasCharging = Pad.charging
-        Pad.readBattery()
+        Pad.readBattery(); if (Pad.connected) Usage.note(Pad.idOf(Pad.device), Pad.battery, Pad.charging)
         if (was != Pad.battery || wasCharging != Pad.charging) { Pad.notifyChange(); light(); s.stateChanged() }
         Gear.live()
         if (wasSaving != Pad.saving) gyro()
@@ -221,8 +253,8 @@ class PadExtras(private val s: PadService) {
             }
             val m = hypot(yaw, pitch)
             // Entrada gradual en vez de un umbral, y un poco de aceleración para giros amplios.
-            val g = ((m - 0.008f) / 0.05f).coerceIn(0f, 1f) * (1f + (m * 0.22f).coerceAtMost(1.1f))
-            val x = yaw * g * (if (Prefs.gyroFlipX) -1 else 1); val y = pitch * g * (if (Prefs.gyroFlipY) -1 else 1)
+            val g = ((m - Prefs.gyroStill) / 0.05f).coerceIn(0f, 1f) * (1f + (m * Prefs.gyroAccel).coerceAtMost(1.6f))
+            val x = yaw * g * (if (Prefs.gyroFlipX) -1 else 1); val y = pitch * g * Prefs.gyroRatio * (if (Prefs.gyroFlipY) -1 else 1)
             if (game == GameGyro.AIM) { look(x, y); return }
             turnX += x * dt; turnY += y * dt
             if (turning) s.tilted()

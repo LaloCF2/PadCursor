@@ -165,6 +165,7 @@ class HomePage(private val a: MainActivity) {
         )
         val more = k.panel(
             a.motorRow(),
+            k.link("Perfiles y respaldo", com.lalocf.padcursor.core.Profiles.current.ifEmpty { null }?.let { "En uso: $it" } ?: "Guarda varios juegos de ajustes, o llévalos a otro equipo.", R.drawable.ic_profile) { a.profileSheet() },
             k.link("Copiar informe", if (crash) "Hubo un cierre inesperado. Cópialo y mándalo para arreglarlo." else "Datos de tu control y pantallas, por si algo falla.", R.drawable.ic_copy) {
                 a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("PadCursor", Report.build(a)))
                 android.widget.Toast.makeText(a, "Informe copiado", android.widget.Toast.LENGTH_SHORT).show()

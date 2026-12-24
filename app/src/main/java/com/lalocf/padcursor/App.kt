@@ -7,8 +7,9 @@ import com.lalocf.padcursor.core.Report
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        Prefs.init(this)
+        Prefs.init(this); com.lalocf.padcursor.core.Profiles.init(this)
         Report.installCrashHandler(this)
         com.lalocf.padcursor.motor.Motor.init(this)
+        com.lalocf.padcursor.service.XboxLight.init(this)
     }
 }

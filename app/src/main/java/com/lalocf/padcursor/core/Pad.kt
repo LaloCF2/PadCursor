@@ -71,7 +71,7 @@ object Pad {
 
     /** Vuelve a buscar el control. Regresa true si cambió. */
     fun refreshDevices(): Boolean {
-        axes.clear(); maps.clear()
+        axes.clear(); maps.clear(); tuned.clear()
         val every = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }
         all = every.filter { isPad(it) && usable(it) }
         return choose(all.firstOrNull { it.id == device?.id } ?: all.firstOrNull())
@@ -133,12 +133,24 @@ object Pad {
         )
     }
     /** Tras cambiar el mapa a mano. */
-    fun remapped() { axes.clear(); maps.clear() }
+    fun remapped() { axes.clear(); maps.clear(); tuned.clear() }
+
+    // --- Joysticks medidos: centro real y hasta dónde llegan
+    private val NONE = FloatArray(0); private val tuned = HashMap<Int, FloatArray>()
+    /** Como los manda el control, sin corregir. */
+    val rawL = FloatArray(2); val rawR = FloatArray(2)
+    /** Avisos por segundo que está mandando el control. */
+    var rate = 0f; private set
+    private var rateAt = 0L; private var rateN = 0
+    private fun fit(v: Float, center: Float, reach: Float) = ((v - center) / reach.coerceIn(0.4f, 1.2f)).coerceIn(-1f, 1f)
 
     fun readMotion(e: MotionEvent) {
         val a = axesFor(e.device)
         lx = e.getAxisValue(MotionEvent.AXIS_X); ly = e.getAxisValue(MotionEvent.AXIS_Y)
-        rx = e.getAxisValue(a.rx); ry = e.getAxisValue(a.ry)
+        rx = e.getAxisValue(a.rx); ry = e.getAxisValue(a.ry); rawL[0] = lx; rawL[1] = ly; rawR[0] = rx; rawR[1] = ry
+        val c = tuned.getOrPut(e.deviceId) { Prefs.sticks(idOf(e.device)) ?: NONE }
+        if (c !== NONE) { lx = fit(lx, c[0], c[2]); ly = fit(ly, c[1], c[2]); rx = fit(rx, c[3], c[5]); ry = fit(ry, c[4], c[5]) }
+        val now = android.os.SystemClock.uptimeMillis(); if (now - rateAt > 1000) { rate = if (now - rateAt < 3000) rateN * 1000f / (now - rateAt) else 0f; rateN = 0; rateAt = now }; rateN += 1 + e.historySize
         lt = a.lt.maxOf { e.getAxisValue(it) }.coerceIn(0f, 1f)
         rt = a.rt.maxOf { e.getAxisValue(it) }.coerceIn(0f, 1f)
         hatX = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X)); hatY = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y))

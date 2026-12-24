@@ -92,5 +92,11 @@ object Motor {
     fun gameOff() { call(MotorServer.GAME_OFF, {}) { readInt() } }
     fun tilt(steer: Float, x: Float, y: Float) = post(MotorServer.TILT) { writeFloat(steer); writeFloat(x); writeFloat(y) }
     /** Pide a Android que las vibraciones de los juegos lleguen al control. */
+    /** Desconecta el control por Bluetooth, con lo que se apaga. Regresa "ok" o el motivo. */
+    fun padOff(device: Int) = call(MotorServer.PAD_OFF, { writeInt(device) }) { readString() } ?: "sin respuesta"
+    fun closeApp(pkg: String) = call(MotorServer.CLOSE_APP, { writeString(pkg) }) { readString() }
+    /** Sube o baja el brillo de la pantalla; regresa cómo quedó, de 0 a 100. */
+    fun bright(step: Int) = call(MotorServer.BRIGHT, { writeInt(step) }) { readString() }?.toIntOrNull()
+    fun usbGrant(name: String) = call(MotorServer.USB_GRANT, { writeString(name); writeInt(android.os.Process.myUid()) }) { readString() }
     fun vibratePads(on: Boolean) = call(MotorServer.VIBRATE_PADS, { writeInt(if (on) 1 else 0) }) { readString() }
 }

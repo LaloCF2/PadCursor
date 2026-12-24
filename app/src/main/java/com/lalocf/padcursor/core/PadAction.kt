@@ -19,11 +19,19 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     ZOOM_OUT("Alejar", R.drawable.ic_zoom_out, ActionGroup.MOUSE),
     PAGE_UP("Subir la página", R.drawable.ic_page_up, ActionGroup.MOUSE),
     PAGE_DOWN("Bajar la página", R.drawable.ic_page_down, ActionGroup.MOUSE),
+    DRAG_LOCK("Arrastrar sin mantener", R.drawable.ic_drag, ActionGroup.MOUSE),
+    TURBO("Clics seguidos (mantén)", R.drawable.ic_turbo, ActionGroup.MOUSE),
+    AUTO_SCROLL("Bajar solo, para leer", R.drawable.ic_auto_scroll, ActionGroup.MOUSE),
+    TO_TOP("Ir hasta arriba", R.drawable.ic_to_top, ActionGroup.MOUSE),
+    TO_BOTTOM("Ir hasta abajo", R.drawable.ic_to_bottom, ActionGroup.MOUSE),
     GYRO("Apuntar inclinando (mantén)", R.drawable.ic_gyro, ActionGroup.MOUSE),
 
     KEYBOARD("Abrir teclado", R.drawable.ic_keyboard, ActionGroup.WRITE),
     COPY("Copiar", R.drawable.ic_copy, ActionGroup.WRITE),
     PASTE("Pegar", R.drawable.ic_paste, ActionGroup.WRITE),
+    CUT("Cortar", R.drawable.ic_cut, ActionGroup.WRITE),
+    SELECT_ALL("Seleccionar todo", R.drawable.ic_select_all, ActionGroup.WRITE),
+    TYPE("Escribir un texto tuyo", R.drawable.ic_text, ActionGroup.WRITE),
 
     BACK("Atrás", R.drawable.ic_back, ActionGroup.SYSTEM),
     HOME("Inicio", R.drawable.ic_home, ActionGroup.SYSTEM),
@@ -35,6 +43,11 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     ALL_APPS("Todas las apps", R.drawable.ic_apps, ActionGroup.SYSTEM),
     SPLIT("Pantalla dividida", R.drawable.ic_split, ActionGroup.SYSTEM),
     SCREENSHOT("Captura de pantalla", R.drawable.ic_screenshot, ActionGroup.SYSTEM),
+    ASSIST("Asistente de voz", R.drawable.ic_mic, ActionGroup.SYSTEM),
+    FLASHLIGHT("Linterna", R.drawable.ic_flashlight, ActionGroup.SYSTEM),
+    BRIGHT_UP("Subir brillo de pantalla", R.drawable.ic_bright_up, ActionGroup.SYSTEM),
+    BRIGHT_DOWN("Bajar brillo de pantalla", R.drawable.ic_bright_down, ActionGroup.SYSTEM),
+    CLOSE_APP("Cerrar la app abierta", R.drawable.ic_close, ActionGroup.SYSTEM),
     LOCK("Bloquear pantalla", R.drawable.ic_lock, ActionGroup.SYSTEM),
     POWER("Menú de apagado", R.drawable.ic_power, ActionGroup.SYSTEM),
 
@@ -46,8 +59,15 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     PREVIOUS("Anterior", R.drawable.ic_prev, ActionGroup.MEDIA),
 
     WHEEL("Rueda de herramientas", R.drawable.ic_wheel, ActionGroup.PAD),
+    HELP("Ver mis atajos", R.drawable.ic_help, ActionGroup.PAD),
+    PROFILE("Cambiar de perfil", R.drawable.ic_profile, ActionGroup.PAD),
+    PAD_OFF("Apagar el control", R.drawable.ic_gamepad_off, ActionGroup.PAD),
+    SAVER("Ahorro de batería sí o no", R.drawable.ic_leaf, ActionGroup.PAD),
     BATTERY("Ver batería del control", R.drawable.ic_battery, ActionGroup.PAD),
     LIGHT("Cambiar color de la luz", R.drawable.ic_light, ActionGroup.PAD),
+    LIGHT_UP("Subir la luz del control", R.drawable.ic_bright_up, ActionGroup.PAD),
+    LIGHT_DOWN("Bajar la luz del control", R.drawable.ic_bright_down, ActionGroup.PAD),
+    GYRO_ON("Giroscopio sí o no", R.drawable.ic_gyro, ActionGroup.PAD),
     POINTER("Cambiar de cursor", R.drawable.ic_cursor, ActionGroup.PAD),
     NEXT_DISPLAY("Pasar a otra pantalla", R.drawable.ic_screens, ActionGroup.PAD),
     PAUSE("Pausar PadCursor", R.drawable.ic_pause, ActionGroup.PAD),
@@ -56,7 +76,11 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     NONE("Nada", R.drawable.ic_none, ActionGroup.PAD);
 
     /** Acciones que duran mientras el botón está presionado. */
-    val held get() = this == CLICK || this == SLOW || this == FAST || this == GYRO
+    val held get() = this == CLICK || this == SLOW || this == FAST || this == GYRO || this == TURBO
+    /** Al mantener el botón se repite. */
+    val repeats get() = this == VOL_UP || this == VOL_DOWN || this == BRIGHT_UP || this == BRIGHT_DOWN || this == LIGHT_UP || this == LIGHT_DOWN || this == PAGE_UP || this == PAGE_DOWN
+    /** Solo sirve con el modo avanzado. */
+    val advanced get() = this == PAD_OFF || this == CLOSE_APP || this == BRIGHT_UP || this == BRIGHT_DOWN || this == POINTER
 
     companion object {
         val defaults = mapOf(

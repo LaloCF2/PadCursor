@@ -42,7 +42,16 @@ object Report {
         }
         appendLine("Equipos: " + Gear.all.joinToString { "${it.type.title} ${it.name}" + (it.batteryText?.let { b -> " $b" } ?: "") + if (it.on) "" else " (apagado)" }.ifEmpty { "ninguno" })
         PadService.instance?.let { s -> appendLine("Modo avanzado: ${Motor.state}, cursor ${Prefs.pointer}, clic ${Prefs.clickAs}, puente ${if (s.bridging) "activo" else s.bridgeError ?: "apagado"}. Rendimiento ${Prefs.perf}, fresco ${s.cool}") }
-        if (Pad.connected) appendLine("  en uso: ${Pad.detectedKind}, ${Pad.abilities()}")
+        if (Pad.connected) {
+            val id = Pad.idOf(Pad.device)
+            appendLine("  en uso: ${Pad.detectedKind}, ${Pad.abilities()}, ${Pad.rate.toInt()} avisos por segundo")
+            appendLine("  calibración: ${Prefs.sticks(id)?.joinToString { "%.2f".format(it) } ?: "no"}, zona muerta ${Prefs.deadzone}, sensación ${Prefs.touchy}")
+            LedKey.values().mapNotNull { k -> Prefs.ledMix(id, k)?.let { m -> "${k.title} " + m.joinToString("/") { "%.2f".format(it) } } }.takeIf { it.isNotEmpty() }?.let { appendLine("  colores igualados: " + it.joinToString()) }
+            Usage.leftText(id)?.let { appendLine("  batería: $it") }
+        }
+        appendLine("Luz de Xbox por cable: ${com.lalocf.padcursor.service.XboxLight.state}, error ${com.lalocf.padcursor.service.XboxLight.error ?: "ninguno"}")
+        appendLine("Atajos: " + Prefs.combos.joinToString { it.keys.joinToString("+") + " " + it.bind.action.name }.ifEmpty { "ninguno" })
+        appendLine("Perfil: ${Profiles.current.ifEmpty { "ninguno" }}")
         appendLine("Notas:")
         synchronized(notes) { notes.forEach { appendLine("  $it") } }
         val crash = File(ctx.filesDir, "crash.txt")
