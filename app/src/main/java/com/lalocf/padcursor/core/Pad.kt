@@ -49,6 +49,12 @@ object Pad {
     /** El asistente de botones lee aquí lo que llega, sin que haga nada más. */
     var onRawKey: ((KeyEvent) -> Unit)? = null
     var onRawMotion: ((MotionEvent) -> Unit)? = null
+        set(v) { field = v; lx = 0f; ly = 0f; rx = 0f; ry = 0f; hatX = 0; hatY = 0 }   // Que nada se siga moviendo mientras otro escucha.
+    /** Solo mide los joysticks, sin mover el cursor ni desplazar. */
+    fun measure(e: MotionEvent) {
+        val a = axesFor(e.device); rawL[0] = e.getAxisValue(MotionEvent.AXIS_X); rawL[1] = e.getAxisValue(MotionEvent.AXIS_Y)
+        rawR[0] = e.getAxisValue(a.rx); rawR[1] = e.getAxisValue(a.ry); notifyChange()
+    }
 
     private class Axes(val rx: Int, val ry: Int, val lt: IntArray, val rt: IntArray)
     private val axes = HashMap<Int, Axes>()

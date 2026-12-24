@@ -117,11 +117,11 @@ class StickCheck(private val a: MainActivity) {
 
     fun start() {
         a.openSheet("Calibrar joysticks", k.col(view).apply { addView(title, k.lp(top = 4)); addView(note, k.lp(top = 6)); addView(btn, android.widget.LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(16); gravity = Gravity.CENTER_HORIZONTAL }); setPadding(0, 0, 0, k.dp(12)) })
-        a.onSheetClosed = { step = 9; view.removeCallbacks(tick) }
+        a.onSheetClosed = { step = 9; Pad.onRawMotion = null; view.removeCallbacks(tick) }
         say("Suelta los dos joysticks", "Deja el control quieto en la mesa y toca Empezar.")
     }
     private fun say(t: String, s: String) { title.text = t; note.text = s }
-    private fun next() { if (step == 0) { step = 1; until = SystemClock.uptimeMillis() + 2000; btn.visibility = View.GONE; say("No los toques", "Midiendo el centro."); view.post(tick) } else a.closeSheet() }
+    private fun next() { if (step == 0) { step = 1; Pad.onRawMotion = { Pad.measure(it) }; until = SystemClock.uptimeMillis() + 2000; btn.visibility = View.GONE; say("No los toques", "Midiendo el centro."); view.post(tick) } else a.closeSheet() }
     private fun now(i: Int) = when (i) { 0 -> Pad.rawL[0]; 1 -> Pad.rawL[1]; 2 -> Pad.rawR[0]; else -> Pad.rawR[1] }
     private fun sample() {
         val t = SystemClock.uptimeMillis()
@@ -129,14 +129,14 @@ class StickCheck(private val a: MainActivity) {
             n++; for (i in 0..3) { val v = now(i); sum[i] += v; lo[i] = minOf(lo[i], v); hi[i] = maxOf(hi[i], v) }
             if (t < until) return
             for (i in 0..3) center[i] = sum[i] / n
-            if (center.any { abs(it) > 0.45f }) { step = 3; say("Un joystick no regresa al centro", "Alguien lo está moviendo o está muy gastado. Cierra e inténtalo otra vez."); btn.visibility = View.VISIBLE; return }
+            if (center.any { abs(it) > 0.45f }) { step = 3; Pad.onRawMotion = null; say("Un joystick no regresa al centro", "Alguien lo está moviendo o está muy gastado. Cierra e inténtalo otra vez."); btn.visibility = View.VISIBLE; return }
             noise = (0..3).maxOf { hi[it] - lo[it] }; step = 2; until = t + 7000; say("Da vueltas con los dos", "Hasta la orilla, despacio, varias veces.")
         } else if (step == 2) {
             for (i in 0..3) reach[i] = maxOf(reach[i], abs(now(i) - center[i]))
             if (t < until) return
             fun out(x: Int): Float { val m = minOf(reach[x], reach[x + 1]); return if (m < 0.5f) 1f else m * 0.985f }   // Si no se movió, se deja como estaba.
             val dz = (noise * 1.3f + 0.045f).coerceIn(0.05f, 0.25f)
-            Prefs.setSticks(id, floatArrayOf(center[0], center[1], out(0), center[2], center[3], out(2))); Prefs.deadzone = dz; Pad.remapped()
+            Prefs.setSticks(id, floatArrayOf(center[0], center[1], out(0), center[2], center[3], out(2))); Prefs.deadzone = dz; Pad.remapped(); Pad.onRawMotion = null
             step = 3; btn.visibility = View.VISIBLE; ((btn as android.view.ViewGroup).let { g -> (g.getChildAt(g.childCount - 1) as android.widget.TextView).text = "Listo" })
             say("Joysticks calibrados", "Zona muerta: ${pct(dz)}. Alcance: ${pct(out(0))} el izquierdo y ${pct(out(2))} el derecho.")
         }
