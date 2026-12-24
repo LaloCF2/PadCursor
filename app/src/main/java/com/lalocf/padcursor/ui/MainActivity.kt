@@ -188,7 +188,7 @@ class MainActivity : Activity() {
         val panel = kit.col().apply { background = kit.shape(pal.bg, 30); isClickable = true; setPadding(kit.dp(20), kit.dp(20), kit.dp(20), kit.dp(12)) }
         panel.addView(kit.text(title, 23, face = Fonts.head))
         panel.addView(object : ScrollView(this) {
-            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec((this@MainActivity.root.height * 0.68f).toInt(), MeasureSpec.AT_MOST))
+            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(((this@MainActivity.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels) * 0.68f).toInt(), MeasureSpec.AT_MOST))
         }.apply { isVerticalScrollBarEnabled = false; addView(body) }, kit.lp(top = 14))
         val s = FrameLayout(this).apply {
             setBackgroundColor(0x99081318.toInt()); isClickable = true; setOnClickListener { closeSheet() }
