@@ -534,12 +534,6 @@ def ventanas():
     prefs(B('motor', False)); time.sleep(4); abrir(); pad.tap('R3'); b0 = bounds(); pad.stick('r', -.5, 0, .35) if b0 and b0[2] <= 970 else None; hold(); pad.axis(rx=.5, ry=.3); time.sleep(.6); pad.axis(rx=0, ry=0); time.sleep(.6); free(); b1 = bounds(); shot('ventana_sin_motor'); say('sin motor', b0, b1); check('sin el modo avanzado se arrastra de su barra', b0 and b1 and b1[0] > b0[0] + 20)
     sh('am', 'force-stop', 'com.android.settings'); sh('settings', 'delete', 'global', 'overlay_display_devices'); sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
 
-def baja():
-    """Por qué a veces Inicio no baja."""
-    for i, (x, mueve) in enumerate(((B('touchMap', True), 0), ('', 0), ('', 1), (B('touchMap', True), 1))):
-        prefs(B('motor', False) + x); time.sleep(3); start(0); time.sleep(1.5)
-        if mueve: pad.stick('r', .6, .5, .3)
-        a = shot(f'baja_{i}_antes'); pad.stick('l', 0, .9, 1.6); time.sleep(.5); say('baja', i, x, mueve, diff(a, shot(f'baja_{i}')))
 def herramientas():
     prefs(B('motor', False) + B('macros', True) + S('list_macroIds', '1') + S('macro_1', 'Mi combo|0|1.0|300|0,A,1;90,A,0;500,B,1;590,B,0') + S(f'touch_{CH}_h', 'A,0.5,0.7,0.075,TAP') + B('touchMap', True) + S('list_clipLines', '*mi correo&#10;-hola mundo')); time.sleep(2)
     start(0); time.sleep(1.5); pad.stick('l', 0, .9, 1.6); shot('inicio_herramientas')
