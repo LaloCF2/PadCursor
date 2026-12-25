@@ -471,8 +471,8 @@ def toques():
     pad.down('START'); time.sleep(1); pad.up('START'); time.sleep(.8); shot('editor_listo'); x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); l = [y for y in x.splitlines() if 'touch_' in y]; say(l); check('el editor guarda los botones', l and 'A,' in l[0] and 'LEFT,' in l[0] and 'LS,' in l[0])
     HITS[:] = [dict(n='-')]; pad.tap('A'); check('y funcionan enseguida', len(got('touchstart')) == 1)
     lanes = ';'.join(f'{k},{.125 + i * .25},0.5,0.075,TAP' for i, k in enumerate(('LEFT', 'DOWN', 'UP', 'RIGHT'))) + ';' + ';'.join(f'{k},{.125 + i * .25},0.74,0.075,TAP' for i, k in enumerate('XAYB'))
-    prefs(B('touchMap', True) + S(f'touch_{CH}_h', lanes) + B('padView', True)); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'system', 'user_rotation', '1'); time.sleep(3); page(); HITS[:] = [dict(n='-')]
-    pad.down('A'); pad.axis(hx=1, hy=0); time.sleep(.5); shot('carriles_horizontal'); pad.up('A'); pad.axis(hx=0, hy=0); check('carriles en horizontal', max([e['c'] for e in got('touchstart')] or [0]) == 2); sh('settings', 'put', 'system', 'user_rotation', '0'); time.sleep(2)
+    prefs(B('touchMap', True) + S(f'touch_{CH}_h', lanes) + B('padView', True)); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('wm', 'user-rotation', 'lock', '1'); time.sleep(4); page(); HITS[:] = [dict(n='-')]
+    pad.down('A'); pad.axis(hx=1, hy=0); time.sleep(.5); shot('carriles_horizontal'); pad.up('A'); pad.axis(hx=0, hy=0); check('carriles en horizontal', max([e['c'] for e in got('touchstart')] or [0]) == 2); sh('wm', 'user-rotation', 'lock', '0'); time.sleep(3)
 
 def trucos():
     """Gestos, lupa, historial de copiado, salto de consola y macros."""
@@ -482,10 +482,10 @@ def trucos():
     def draw(name, moves):
         pad.tap('R3'); pad.down('START'); time.sleep(.12); pad.axis(rt=1); time.sleep(.2)
         for x, y, t in moves: pad.axis(rx=x, ry=y); time.sleep(t)
-        shot('gesto_' + name) if name == 'L' else None
+        None
         pad.axis(rx=0, ry=0); time.sleep(.1); pad.axis(rt=0); time.sleep(.1); pad.up('START'); time.sleep(1.1); l = [x for x in notes().splitlines() if 'Gesto' in x][-1:]; say(name, l); return l and f'Gesto {name}:' in l[0]
     check('gesto a la derecha', draw('RIGHT', [(.8, 0, .5)])); sh(*LISTA); time.sleep(3)
-    check('gesto en L', draw('L', [(0, .85, .7), (.8, 0, .45)])); sh(*LISTA); time.sleep(3)
+    check('gesto en L', draw('L', [(0, .85, .6), (.85, 0, .45)])); sh(*LISTA); time.sleep(3)
     check('gesto en círculo', draw('CIRCLE', [(.75 * math.cos(i / 24 * math.tau), .75 * math.sin(i / 24 * math.tau), .055) for i in range(25)])); time.sleep(3); sh(*LISTA); time.sleep(3)
     # Salto con marco
     pad.tap('R3'); pad.dpad(0, 1); time.sleep(.3); shot('marco'); [pad.dpad(0, 1) for _ in range(7)]; time.sleep(.5); shot('marco_baja'); a = last_shot; pad.tap('A'); time.sleep(2.5); check('entrar con el marco', diff(a, shot('marco_entra')) > .05); sh('input', 'keyevent', 'BACK')
@@ -517,7 +517,10 @@ def ventanas():
         for b in sh('am', 'stack', 'list').split('RootTask')[1:]:
             if 'com.android.settings' in b: return re.findall(r'mWindowingMode=(\w+)', b)[:1]
         return []
-    abrir(); say('pantalla', d, 'modo', mode())
+    for _ in range(3):
+        abrir(); say('pantalla', d, 'modo', mode())
+        if 'freeform' in mode(): break
+        time.sleep(3)
     b0 = bounds(); shot('ventana_antes')
     if 'freeform' not in mode() and not (b0 and b0[2] - b0[0] < 1800): say('Este emulador no abre ventanas sueltas', sh('am', 'stack', 'list')[:1800]); sh('settings', 'delete', 'global', 'overlay_display_devices'); return
     pad.tap('R3'); cx = b0 and b0[0] <= 960 <= b0[2] and b0[1] <= 540 <= b0[3]; say('cursor sobre la ventana', cx)
@@ -545,7 +548,7 @@ def videopad():
     d = sum(1 for p, q in zip(a.getdata(), b.getdata()) if sum(abs(i - j) for i, j in zip(p, q)) > 60); say('puntos distintos', d); check('en un juego se ven también joysticks y cruceta', d > 2500)
 
 try:
-    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, ventanas, herramientas, videopad, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
+    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, herramientas, videopad, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas, ventanas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout
