@@ -672,11 +672,14 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private val late = EnumMap<PadButton, Runnable>(PadButton::class.java)
 
     // ---- Combinaciones
+    /** Último toque de la cruceta que todavía no ve ningún cuadro: así uno muy rápido no se pierde aunque el equipo esté ocupado. */
+    private var quickX = 0; private var quickY = 0
     private var hatName: String? = null; private var hatSpent = false
     private fun hat() {
         val n = if (Pad.hatX < 0) "LEFT" else if (Pad.hatX > 0) "RIGHT" else if (Pad.hatY < 0) "UP" else if (Pad.hatY > 0) "DOWN" else null
         if (n != hatName) { hatName = n; if (n == null) { if (hatSpent) stopRepeat(); hatSpent = false } else if (idle() && combo(n)) hatSpent = true }
         if (hatSpent) { Pad.hatX = 0; Pad.hatY = 0 }
+        if (Pad.hatX != 0 || Pad.hatY != 0) { quickX = Pad.hatX; quickY = Pad.hatY }
     }
     /** Busca la combinación más larga que se complete con [last] y la hace. */
     private fun combo(last: String): Boolean {
@@ -1089,6 +1092,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         lastFrame = ns
         val now = SystemClock.uptimeMillis()
         var moving = false
+        val quick = Pad.hatX == 0 && Pad.hatY == 0 && (quickX != 0 || quickY != 0); if (quick) { Pad.hatX = quickX; Pad.hatY = quickY }; quickX = 0; quickY = 0
         val swap = Prefs.swapSticks
         val px = if (swap) Pad.lx else Pad.rx; val py = if (swap) Pad.ly else Pad.ry
         val ox = if (swap) Pad.rx else Pad.lx; val oy = if (swap) Pad.ry else Pad.ly
@@ -1173,6 +1177,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
                 if (scroller.frame(s, scx, scy, dt, clicking)) moving = true
             }
         }
+        if (quick) { Pad.hatX = 0; Pad.hatY = 0; moving = true }
         if (moving) wake()
         if (moving || scroller.active) Choreographer.getInstance().postFrameCallback(this) else framing = false
     }

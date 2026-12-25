@@ -253,7 +253,7 @@ def atajos():
 
 def playstation():
     global pad
-    pad.p.terminate(); time.sleep(2.5); start(0); shot('sin_control')
+    prefs(''); pad.p.terminate(); time.sleep(2.5); start(0); shot('sin_control')
     pad = Ds4(); start(0); n = notes(); say([l for l in n.splitlines() if 'Control:' in l][-2:])
     check('reconoce el mando de PlayStation 4', ', PS4.' in n)
     last = [l for l in n.splitlines() if 'Control:' in l][-1]
@@ -471,7 +471,7 @@ def toques():
     pad.down('START'); time.sleep(1); pad.up('START'); time.sleep(.8); shot('editor_listo'); x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); l = [y for y in x.splitlines() if 'touch_' in y]; say(l); check('el editor guarda los botones', l and 'A,' in l[0] and 'LEFT,' in l[0] and 'LS,' in l[0])
     HITS[:] = [dict(n='-')]; pad.tap('A'); check('y funcionan enseguida', len(got('touchstart')) == 1)
     lanes = ';'.join(f'{k},{.125 + i * .25},0.5,0.075,TAP' for i, k in enumerate(('LEFT', 'DOWN', 'UP', 'RIGHT'))) + ';' + ';'.join(f'{k},{.125 + i * .25},0.74,0.075,TAP' for i, k in enumerate('XAYB'))
-    prefs(B('touchMap', True) + S(f'touch_{CH}_h', lanes) + B('padView', True)); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('wm', 'user-rotation', 'lock', '1'); time.sleep(4); page(); HITS[:] = [dict(n='-')]
+    prefs(B('touchMap', True) + S(f'touch_{CH}_h', lanes) + B('padView', True)); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'system', 'user_rotation', '1'); sh('wm', 'user-rotation', 'lock', '1'); time.sleep(4); page(); HITS[:] = [dict(n='-')]
     pad.down('A'); pad.axis(hx=1, hy=0); time.sleep(.5); shot('carriles_horizontal'); pad.up('A'); pad.axis(hx=0, hy=0); check('carriles en horizontal', max([e['c'] for e in got('touchstart')] or [0]) == 2); sh('wm', 'user-rotation', 'lock', '0'); time.sleep(3)
 
 def trucos():
@@ -526,7 +526,7 @@ def ventanas():
     pad.tap('R3'); cx = b0 and b0[0] <= 960 <= b0[2] and b0[1] <= 540 <= b0[3]; say('cursor sobre la ventana', cx)
     hold = lambda: (pad.down('START'), time.sleep(.1), pad.axis(lt=1), time.sleep(.4)); free = lambda: (pad.axis(lt=0), time.sleep(.1), pad.up('START'), time.sleep(.6))
     hold(); pad.axis(rx=.5, ry=.3); time.sleep(.5); pad.axis(rx=0, ry=0); time.sleep(.8); b1 = bounds(); shot('ventana_movida'); pad.axis(lx=.7, ly=-.5); time.sleep(.5); pad.axis(lx=0, ly=0); time.sleep(.8); b2 = bounds(); shot('ventana_grande')
-    pad.dpad(-1, 0); time.sleep(.6); b3 = bounds(); shot('ventana_media'); pad.dpad(0, -1); time.sleep(.6); b4 = bounds(); pad.dpad(0, 1); time.sleep(.6); b5 = bounds(); free()
+    pad.dpad(-1, 0); time.sleep(.6); time.sleep(1); b3 = bounds(); shot('ventana_media'); pad.dpad(0, -1); time.sleep(.6); b4 = bounds(); pad.dpad(0, 1); time.sleep(.6); b5 = bounds(); free()
     say('ventana', b0, b1, b2, b3, b4, b5, [l for l in notes().splitlines() if 'entana' in l][-4:])
     wd = lambda b: b[2] - b[0]
     check('la ventana se mueve sin cambiar de tamaño', b0 and b1 and b1[0] > b0[0] + 20 and abs(wd(b1) - wd(b0)) < 4); check('el otro joystick le cambia el tamaño', b1 and b2 and wd(b2) > wd(b1) + 20 and b2[3] - b2[1] < b1[3] - b1[1] - 10)
@@ -534,6 +534,12 @@ def ventanas():
     prefs(B('motor', False)); time.sleep(4); abrir(); pad.tap('R3'); b0 = bounds(); pad.stick('r', -.5, 0, .35) if b0 and b0[2] <= 970 else None; hold(); pad.axis(rx=.5, ry=.3); time.sleep(.6); pad.axis(rx=0, ry=0); time.sleep(.6); free(); b1 = bounds(); shot('ventana_sin_motor'); say('sin motor', b0, b1); check('sin el modo avanzado se arrastra de su barra', b0 and b1 and b1[0] > b0[0] + 20)
     sh('am', 'force-stop', 'com.android.settings'); sh('settings', 'delete', 'global', 'overlay_display_devices'); sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
 
+def baja():
+    """Por qué a veces Inicio no baja."""
+    for i, (x, mueve) in enumerate(((B('touchMap', True), 0), ('', 0), ('', 1), (B('touchMap', True), 1))):
+        prefs(B('motor', False) + x); time.sleep(3); start(0); time.sleep(1.5)
+        if mueve: pad.stick('r', .6, .5, .3)
+        a = shot(f'baja_{i}_antes'); pad.stick('l', 0, .9, 1.6); time.sleep(.5); say('baja', i, x, mueve, diff(a, shot(f'baja_{i}')))
 def herramientas():
     prefs(B('motor', False) + B('macros', True) + S('list_macroIds', '1') + S('macro_1', 'Mi combo|0|1.0|300|0,A,1;90,A,0;500,B,1;590,B,0') + S(f'touch_{CH}_h', 'A,0.5,0.7,0.075,TAP') + B('touchMap', True) + S('list_clipLines', '*mi correo&#10;-hola mundo')); time.sleep(2)
     start(0); time.sleep(1.5); pad.stick('l', 0, .9, 1.6); shot('inicio_herramientas')
@@ -548,7 +554,7 @@ def videopad():
     d = sum(1 for p, q in zip(a.getdata(), b.getdata()) if sum(abs(i - j) for i, j in zip(p, q)) > 60); say('puntos distintos', d); check('en un juego se ven también joysticks y cruceta', d > 2500)
 
 try:
-    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, herramientas, videopad, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas, ventanas): part(f)
+    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, herramientas, videopad, ventanas, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout
