@@ -20,12 +20,25 @@ class WindowMover(private val sv: PadService, private val finger: VirtualFinger)
     fun begin(): Boolean {
         val s = sv.stage ?: return false; val id = s.display.displayId; val x = s.screenX.toInt(); val y = s.screenY.toInt()
         if (sv.systemPointer) { sv.toast("Esto funciona con el cursor de PadCursor", R.drawable.ic_window); return false }
-        if (sv.pro) Motor.windowAt(id, x, y)?.let { (t, b) -> if (Motor.canMove(t, b)) { task = t; if (before != null && lastTask != t) before = null; lastTask = t; take(b); on = true; Report.note("Ventana $t: $b"); return true } }
+        start.setEmpty(); pushedAt = 0L
+        if (sv.pro && !dragOnly) Motor.windowAt(id, x, y)?.let { (t, b) -> if (Motor.canMove(t, b)) { task = t; start.set(b); if (before != null && lastTask != t) before = null; lastTask = t; take(b); on = true; Report.note("Ventana $t: $b"); return true } }
         val b = floating(id, x, y) ?: run { sv.toast("Esto mueve ventanas sueltas, como las de DeX", R.drawable.ic_window); return false }
         task = 0; take(b); hx = b.exactCenterX(); hy = b.top + s.density * 13f; finger.down(id, hx, hy); on = true
         return true
     }
     private var lastTask = 0
+    // Hay equipos que dicen que sí pero no mueven nada: se comprueba una vez y, si pasa, se arrastra de la barra.
+    private val start = Rect(); private var pushedAt = 0L; private var proven = false; private var dragOnly = false
+    private fun prove() {
+        val s = sv.stage ?: return; val now = android.os.SystemClock.uptimeMillis()
+        if (proven || start.isEmpty) return
+        if (pushedAt == 0L) { pushedAt = now; return }
+        if (now - pushedAt < 500 || abs(r.left - start.left) + abs(r.top - start.top) + abs(r.width() - start.width()) < 24) return
+        val still = Motor.windowAt(s.display.displayId, start.centerX(), start.centerY())?.let { it.first == task && it.second == start } == true
+        if (!still) { proven = true; return }
+        dragOnly = true; Report.note("Ventana: el equipo no la movió, se arrastra de su barra"); val b = Rect(start)
+        task = 0; hx = b.exactCenterX(); hy = b.top + s.density * 13f; finger.down(s.display.displayId, hx, hy)
+    }
     private fun take(b: Rect) { r.set(b); sent = Rect(b); fx = b.left.toFloat(); fy = b.top.toFloat(); fw = b.width().toFloat(); fh = b.height().toFloat() }
     private fun floating(display: Int, x: Int, y: Int): Rect? {
         val s = sv.stage ?: return null; val b = Rect()
@@ -38,7 +51,7 @@ class WindowMover(private val sv: PadService, private val finger: VirtualFinger)
         if (task == 0) { if (dx != 0f || dy != 0f) { hx = (hx + dx).coerceIn(s.offX + 1f, s.offX + s.w - 2f); hy = (hy + dy).coerceIn(s.offY + 1f, s.offY + s.h - 2f); finger.move(hx, hy) }; return }
         if (gx != 0f || gy != 0f) { fw = (fw + gx).coerceIn(minOf(s.w, s.h) * 0.28f, s.w.toFloat()); fh = (fh + gy).coerceIn(minOf(s.w, s.h) * 0.24f, s.h.toFloat()) }
         val area = s.area(); fx = (fx + dx).coerceIn(area.left - fw * 0.75f, area.right - fw * 0.25f); fy = (fy + dy).coerceIn(area.top.toFloat(), area.bottom - fh * 0.15f)
-        push()
+        push(); prove()
     }
     private fun push() { r.set(fx.roundToInt(), fy.roundToInt(), (fx + fw).roundToInt(), (fy + fh).roundToInt()); if (r != sent) { sent.set(r); Motor.moveWindow(task, r) } }
     /** Cruceta: a una mitad, a toda el área, o como estaba. */

@@ -1,20 +1,18 @@
-Versión 0.4.0
+Versión 0.5.0
 
 **Nuevo**
-- Atajos: combinaciones de dos o tres botones para lo que quieras. Trae 18 listas y puedes crear, cambiar y quitar.
-- Cada botón también puede hacer algo distinto al presionarlo dos veces.
-- Sensibilidad: 4 sensaciones listas y barras para la curva, aceleración, suavizado, imán en los botones, gatillos, giroscopio y tiempos, con la curva en vivo.
-- Calibrar joysticks: corrige los que se mueven solos o no llegan a la orilla.
-- Igualar colores: acomoda a ojo cada color de la luz de PlayStation y se queda guardado para ese control.
-- Luz del logo de Xbox con el cable USB: brillo, apagado y efectos.
-- Apagar el control solo cuando no lo uses, al apagar la pantalla o con un atajo (Bluetooth y modo avanzado).
-- Tiempo de batería que queda, con su gráfica.
-- Perfiles de ajustes, también automáticos por control, y respaldo en un archivo.
-- Página para probar joysticks, gatillos y vibración.
-- 20 acciones nuevas: turbo, dejar presionado, bajar solo, ir arriba o al final, escribir un texto tuyo, linterna, brillo, cerrar la app, asistente y más.
+- Botones sobre juegos: maneja con tu control juegos que solo se tocan. Pones un círculo encima de cada botón, con palanca, cámara, deslizar y toques seguidos. Trae una plantilla de 4 carriles para juegos tipo FNF. Apagado de inicio.
+- Macros: graba lo que haces con el control y repítelo con un botón. Apagadas de inicio.
+- Mover ventanas en DeX: llévalas, cambia su tamaño y acomódalas a la mitad con el control.
+- Lupa redonda que sigue al cursor, para leer de lejos. Apagada de inicio.
+- Salto de consola: un marco pasa de botón en botón con la cruceta, y la lista avanza sola al llegar al final.
+- Historial de copiado, con textos fijos.
+- Gestos: dibuja una forma con el joystick y hace lo que tú elijas. Trae 12 y puedes crear las tuyas.
+- Control en pantalla, para que tus videos enseñen lo que presionas.
+- Todo está en Inicio, Herramientas.
 
 **Mejorado**
-- Colores de la luz de PlayStation hechos para sus LED, no copiados de la pantalla.
-- La luz se repasa cada cierto tiempo por si el control perdió un aviso.
+- Copiar avisa si no había nada seleccionado, y también funciona con texto marcado en páginas.
+- Presionar A enseguida de la cruceta ya cae en el botón marcado aunque el cursor vaya en camino.
 
-**Instalar:** descarga el APK y ábrelo. Necesita Android 14 o más nuevo. Se instala encima de la 0.3.0 y conserva tus ajustes.
+**Instalar:** descarga el APK y ábrelo. Necesita Android 14 o más nuevo. Se instala encima de la 0.4.0 y conserva tus ajustes.

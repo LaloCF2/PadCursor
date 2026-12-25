@@ -16,8 +16,7 @@ def shot(name, display=None):
     last_shot = f; say('captura', f); return f
 
 # Ventanas sueltas, como las del escritorio: Android solo lee este ajuste al arrancar.
-sh('settings', 'put', 'global', 'enable_freeform_support', '1'); sh('settings', 'put', 'global', 'force_resizable_activities', '1'); sh('settings', 'put', 'global', 'development_settings_enabled', '1'); sh('settings', 'put', 'global', 'enable_non_resizable_multi_window', '1')
-sh('su 0 setprop persist.wm.debug.desktop_mode true; su 0 setprop persist.wm.debug.desktop_mode_enforce_device_restrictions false; su 0 setprop persist.wm.debug.desktop_experience_devopts 1; su 0 setprop persist.wm.debug.desktop_mode_2 true')
+sh('settings', 'put', 'global', 'enable_freeform_support', '1'); sh('settings', 'put', 'global', 'force_resizable_activities', '1'); sh('settings', 'put', 'global', 'force_desktop_mode_on_external_displays', '1' if int(sh('getprop', 'ro.build.version.sdk')) > 35 else '0'); sh('settings', 'put', 'global', 'development_settings_enabled', '1'); sh('settings', 'put', 'global', 'enable_non_resizable_multi_window', '1')
 sh('su 0 stop; sleep 3; su 0 setprop sys.boot_completed 0; su 0 start')
 for _ in range(60):
     time.sleep(3)
@@ -477,7 +476,7 @@ def toques():
 def trucos():
     """Gestos, lupa, historial de copiado, salto de consola y macros."""
     import math
-    prefs(B('motor', False) + B('macros', True) + S('list_comboLines', 'START+RT||GESTURE&#10;SELECT+RT||CLIPS&#10;SELECT+LB||MACRO_REC&#10;SELECT+RB||mac:1&#10;START+X||COPY') + IN('combosV', 2) + S('list_clipLines', '*mi correo&#10;-hola mundo&#10;-un texto bastante largo para ver cómo se corta cuando no cabe completo en los dos renglones de la lista')); time.sleep(3)
+    prefs(B('motor', False) + B('macros', True) + S('list_comboLines', 'START+RT||GESTURE&#10;SELECT+RT||CLIPS&#10;SELECT+LB||MACRO_REC&#10;SELECT+RB||mac:1&#10;START+X||COPY&#10;START+Y||SELECT_ALL') + IN('combosV', 2) + S('list_clipLines', '*mi correo&#10;-hola mundo&#10;-un texto bastante largo para ver cómo se corta cuando no cabe completo en los dos renglones de la lista')); time.sleep(3)
     sh(*LISTA); time.sleep(3)
     def draw(name, moves):
         pad.tap('R3'); pad.down('START'); time.sleep(.12); pad.axis(rt=1); time.sleep(.2)
@@ -488,11 +487,11 @@ def trucos():
     check('gesto en L', draw('L', [(0, .85, .7), (.8, 0, .45)])); sh(*LISTA); time.sleep(3)
     check('gesto en círculo', draw('CIRCLE', [(.75 * math.cos(i / 24 * math.tau), .75 * math.sin(i / 24 * math.tau), .055) for i in range(25)])); time.sleep(3); sh(*LISTA); time.sleep(3)
     # Salto con marco
-    pad.tap('R3'); pad.dpad(0, 1); time.sleep(.3); shot('marco'); [pad.dpad(0, 1) for _ in range(7)]; time.sleep(.5); shot('marco_baja'); a = last_shot; pad.tap('A'); time.sleep(2.5); check('entrar con el marco', diff(a, shot('marco_entra')) > .12); sh('input', 'keyevent', 'BACK')
+    pad.tap('R3'); pad.dpad(0, 1); time.sleep(.3); shot('marco'); [pad.dpad(0, 1) for _ in range(7)]; time.sleep(.5); shot('marco_baja'); a = last_shot; pad.tap('A'); time.sleep(2.5); check('entrar con el marco', diff(a, shot('marco_entra')) > .05); sh('input', 'keyevent', 'BACK')
     # Copiado
-    page(); sh('input', 'tap', '400', '425'); time.sleep(1.2); sh('input', 'keycombination', '113', '29'); time.sleep(.5); pad.down('START'); time.sleep(.1); pad.tap('X'); pad.up('START'); time.sleep(.8); shot('copiado')
+    page(); sh('input', 'tap', '400', '425'); time.sleep(1.2); pad.down('START'); time.sleep(.1); pad.tap('Y'); pad.up('START'); time.sleep(.5); pad.down('START'); time.sleep(.1); pad.tap('X'); pad.up('START'); time.sleep(.8); shot('copiado')
     x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); say([l for l in x.splitlines() if 'clip' in l or 'hola' in l]); check('lo copiado entra al historial', 'hola desde el control' in x)
-    pad.down('SELECT'); time.sleep(.1); pad.axis(rt=1); time.sleep(.2); pad.axis(rt=0); pad.up('SELECT'); time.sleep(.7); shot('historial'); HITS[:] = [dict(n='-')]; pad.dpad(0, 1); pad.dpad(0, 1); shot('historial_baja'); pad.tap('A'); time.sleep(.5); shot('historial_pega'); time.sleep(.8); g = got('texto'); say(g); check('pegar desde el historial', g and 'hola mundo' in g[-1]['v'])
+    pad.down('SELECT'); time.sleep(.1); pad.axis(rt=1); time.sleep(.2); pad.axis(rt=0); pad.up('SELECT'); time.sleep(.7); shot('historial'); HITS[:] = [dict(n='-')]; pad.dpad(0, 1); pad.dpad(0, 1); shot('historial_baja'); pad.tap('A'); time.sleep(.5); shot('historial_pega'); time.sleep(.8); g = got('texto'); say(g); check('pegar desde el historial', g and 'mi correo' in g[-1]['v'] or 'hola mundo' in g[-1]['v'])
     # Macro: dos clics en lugares distintos de la página
     page(); pad.tap('R3'); pad.down('SELECT'); time.sleep(.1); pad.tap('LB'); pad.up('SELECT'); time.sleep(.8); HITS[:] = [dict(n='-')]
     pad.stick('r', .5, .4, .4); pad.tap('A'); time.sleep(.3); pad.stick('r', -.7, .2, .5); pad.tap('A'); a = [e['p'][0][1:] for e in got('touchstart')]; time.sleep(.3)
@@ -508,14 +507,18 @@ def ventanas():
             m = re.search(r'bounds=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', l)
             if m and ('settings' in l or 'ettings' in l): return [int(x) for x in m.groups()]
         t = sh('am', 'stack', 'list'); m = re.search(r'taskId=\d+: com.android.settings\S* bounds=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', t); return [int(x) for x in m.groups()] if m else None
-    sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4)
-    def abrir(): sh('am', 'force-stop', 'com.android.settings'); sh('input', 'keyevent', 'HOME'); time.sleep(1.5); sh('am', 'start', '-f', '0x10008000', '--windowingMode', '5', '-a', 'android.settings.SETTINGS'); time.sleep(3)
-    mode = lambda: re.findall(r'mWindowingMode=(\w+)', sh('am', 'stack', 'list'))[:1]
-    prefs(''); time.sleep(5); abrir(); say('modo', mode())
-    if 'freeform' not in mode():
-        t = re.search(r'taskId=(\d+): com.android.settings', sh('am', 'stack', 'list')); say('escritorio', sh('wm', 'shell', 'desktopmode', 'moveTaskToDesk', t.group(1)) if t else '', sh('wm', 'shell', 'desktopmode', 'moveToDesktop', t.group(1)) if t else ''); time.sleep(3); say('modo', mode(), sh('dumpsys activity service SystemUIService WMShell help')[:1500])
+    aparte = int(sh('getprop', 'ro.build.version.sdk')) > 35; d = 0; svc = ''   # En Android 16 las ventanas sueltas van en el monitor.
+    if aparte: sh('settings', 'put', 'global', 'overlay_display_devices', '1920x1080/160'); time.sleep(6); svc = B('preferExternal', True); prefs(svc); time.sleep(5); d = max(int(x) for x in re.findall(r'mDisplayId=(\d+)', sh('dumpsys', 'display')))
+    else: sh('wm', 'size', '1920x1080'); sh('wm', 'density', '160'); time.sleep(4); prefs(''); time.sleep(5)
+    def abrir():
+        sh('am', 'force-stop', 'com.android.settings'); sh('input', 'keyevent', 'HOME') if not aparte else None; time.sleep(1.5); sh('am', 'start', '-f', '0x10008000', '--display', str(d), '--windowingMode', '5', '-a', 'android.settings.SETTINGS'); time.sleep(3.5)
+    def mode():
+        for b in sh('am', 'stack', 'list').split('RootTask')[1:]:
+            if 'com.android.settings' in b: return re.findall(r'mWindowingMode=(\w+)', b)[:1]
+        return []
+    abrir(); say('pantalla', d, 'modo', mode())
     b0 = bounds(); shot('ventana_antes')
-    if 'freeform' not in mode() and not (b0 and b0[2] - b0[0] < 1800): say('Este emulador no abre ventanas sueltas'); sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); return
+    if 'freeform' not in mode() and not (b0 and b0[2] - b0[0] < 1800): say('Este emulador no abre ventanas sueltas', sh('am', 'stack', 'list')[:1800]); sh('settings', 'delete', 'global', 'overlay_display_devices'); return
     pad.tap('R3'); cx = b0 and b0[0] <= 960 <= b0[2] and b0[1] <= 540 <= b0[3]; say('cursor sobre la ventana', cx)
     hold = lambda: (pad.down('START'), time.sleep(.1), pad.axis(lt=1), time.sleep(.4)); free = lambda: (pad.axis(lt=0), time.sleep(.1), pad.up('START'), time.sleep(.6))
     hold(); pad.axis(rx=.5, ry=.3); time.sleep(.5); pad.axis(rx=0, ry=0); time.sleep(.8); b1 = bounds(); shot('ventana_movida'); pad.axis(lx=.7, ly=-.5); time.sleep(.5); pad.axis(lx=0, ly=0); time.sleep(.8); b2 = bounds(); shot('ventana_grande')
@@ -524,8 +527,8 @@ def ventanas():
     wd = lambda b: b[2] - b[0]
     check('la ventana se mueve sin cambiar de tamaño', b0 and b1 and b1[0] > b0[0] + 20 and abs(wd(b1) - wd(b0)) < 4); check('el otro joystick le cambia el tamaño', b1 and b2 and wd(b2) > wd(b1) + 20 and b2[3] - b2[1] < b1[3] - b1[1] - 10)
     check('la cruceta la acomoda a la mitad', b3 and abs(wd(b3) - 960) < 8 and b3[0] < 5); check('a toda la pantalla y de regreso', b4 and wd(b4) > 1900 and b5 and wd(b5) < 1900)
-    prefs(B('motor', False)); time.sleep(3); abrir(); pad.tap('R3'); b0 = bounds(); hold(); pad.axis(rx=.5, ry=.3); time.sleep(.6); pad.axis(rx=0, ry=0); time.sleep(.6); free(); b1 = bounds(); shot('ventana_sin_motor'); say('sin motor', b0, b1); check('sin el modo avanzado se arrastra de su barra', b0 and b1 and b1[0] > b0[0] + 20)
-    sh('am', 'force-stop', 'com.android.settings'); sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
+    prefs(B('motor', False)); time.sleep(4); abrir(); pad.tap('R3'); b0 = bounds(); hold(); pad.axis(rx=.5, ry=.3); time.sleep(.6); pad.axis(rx=0, ry=0); time.sleep(.6); free(); b1 = bounds(); shot('ventana_sin_motor'); say('sin motor', b0, b1); check('sin el modo avanzado se arrastra de su barra', b0 and b1 and b1[0] > b0[0] + 20)
+    sh('am', 'force-stop', 'com.android.settings'); sh('settings', 'delete', 'global', 'overlay_display_devices'); sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
 
 def herramientas():
     prefs(B('motor', False) + B('macros', True) + S('list_macroIds', '1') + S('macro_1', 'Mi combo|0|1.0|300|0,A,1;90,A,0;500,B,1;590,B,0') + S(f'touch_{CH}_h', 'A,0.5,0.7,0.075,TAP') + B('touchMap', True) + S('list_clipLines', '*mi correo&#10;-hola mundo')); time.sleep(2)

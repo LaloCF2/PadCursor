@@ -22,6 +22,9 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 - **Cada botón** puede hacer algo al presionarlo, al presionarlo dos veces y al mantenerlo, y cada app puede tener sus propios ajustes.
 - **Atajos:** combinaciones de dos o tres botones para lo que quieras, algunas también dentro de los juegos.
 - **Sensibilidad:** curva en vivo, aceleración, suavizado, imán en los botones, y calibración para joysticks gastados.
+- **Juegos que solo se tocan:** pones tus botones encima de los del juego y lo manejas con el control.
+- **Ventanas de DeX** con el control: moverlas, cambiar su tamaño y acomodarlas.
+- **Extras:** macros, lupa, gestos dibujados, historial de copiado y el control en pantalla para grabar videos.
 - **Perfiles y respaldo:** varios juegos de ajustes, uno por control si quieres, y todo en un archivo.
 
 ## Botones de inicio
@@ -58,7 +61,9 @@ Mantén el primero y presiona el segundo. Se cambian en **Control → Atajos**. 
 | LB | Color de la luz | | |
 | RB | Batería | | |
 | Joystick derecho | Ver los atajos | | |
-| Joystick izquierdo | Cambiar de perfil | | |
+| Joystick izquierdo | Cambiar de perfil | Joystick derecho | Control en pantalla |
+| LT | Lupa | LT (mantén) | Mover la ventana |
+| RT | Lo que copiaste | RT (mantén) | Dibujar un gesto |
 
 ## Qué puede hacer cada control
 
@@ -80,6 +85,9 @@ Android no deja que una app común mueva el mouse de verdad. Con Shizuku encendi
 - Desplazar con la rueda de un mouse, sin cortes en ninguna pantalla.
 - Pasar el giroscopio a los juegos como volante o para apuntar.
 - Apagar el control, cerrar la app abierta y cambiar el brillo de la pantalla.
+- Toques sin retraso en los botones puestos sobre juegos.
+- Cambiar el tamaño de las ventanas y acomodarlas.
+- Ver los joysticks en el control en pantalla mientras un juego usa el mando.
 
 Se activa en **Inicio → Modo avanzado**. Shizuku se apaga al reiniciar el teléfono y hay que encenderlo otra vez.
 

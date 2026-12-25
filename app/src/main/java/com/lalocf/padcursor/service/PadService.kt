@@ -813,6 +813,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     fun clickUp() {
         if (!clicking) return
         clicking = false; stage?.cursor?.pressed_ = false
+        // Ya se entró: el marco se va y en la pantalla siguiente se vuelve a empezar desde ahí.
+        stage?.let { s -> if (s.focus.on) h.postDelayed({ if (stage === s) { s.focus.hide(); finder.invalidate() } }, 200) }
         if (onKeys) { onKeys = false; stage?.keyboardTouch(MotionEvent.ACTION_UP); return }
         if (proDown != 0) { proUp(false); lastClick = SystemClock.uptimeMillis(); finder.invalidate(); return }
         lastClick = SystemClock.uptimeMillis(); finder.invalidate()
