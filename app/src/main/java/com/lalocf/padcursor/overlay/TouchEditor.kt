@@ -35,8 +35,8 @@ class TouchEditor(ctx: Context, start: List<Spot>, private val onDone: (List<Spo
     private val board: Board; private val bar = LinearLayout(ctx); private val low = FrameLayout(ctx); private var stamp = 0L
     init {
         Fonts.load(ctx); k = Kit(ctx, pal); board = Board(ctx); addView(board, LayoutParams(-1, -1))
-        bar.apply { gravity = Gravity.CENTER_VERTICAL; background = k.shape(withAlpha(pal.bg, 0.94f), 28); setPadding(k.dp(8), k.dp(7), k.dp(8), k.dp(7)) }
-        addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(bar) }, LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { setMargins(k.dp(10), k.dp(34), k.dp(10), 0) })
+        bar.apply { gravity = Gravity.CENTER_VERTICAL; setPadding(k.dp(8), k.dp(7), k.dp(8), k.dp(7)) }
+        addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; background = k.shape(withAlpha(pal.bg, 0.94f), 32); clipToOutline = true; addView(bar) }, LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { setMargins(k.dp(10), k.dp(34), k.dp(10), 0) })
         addView(low, LayoutParams(-1, -2, Gravity.BOTTOM)); toolbar(false); panel()
     }
     private fun add(v: View) = bar.addView(v, LinearLayout.LayoutParams(-2, -2).apply { if (bar.childCount > 0) leftMargin = k.dp(7) })

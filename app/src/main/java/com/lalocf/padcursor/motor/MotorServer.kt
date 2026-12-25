@@ -35,7 +35,7 @@ class MotorServer : Binder() {
                 TOUCH -> touch(data.readInt(), data.readInt(), data.readInt(), data.readFloat(), data.readFloat())
                 PAD_KEY -> padKey(data.readInt(), data.readInt() == 1, data.readInt())
                 WIN_AT -> { val d = data.readInt(); val x = data.readInt(); val y = data.readInt(); reply?.writeString(windowAt(d, x, y)) }
-                WIN_SET -> { val id = data.readInt(); val r = android.graphics.Rect(data.readInt(), data.readInt(), data.readInt(), data.readInt()); resize(id, r); reply?.writeString("ok") }
+                WIN_SET -> { val id = data.readInt(); val r = android.graphics.Rect(data.readInt(), data.readInt(), data.readInt(), data.readInt()); if (flags and IBinder.FLAG_ONEWAY != 0) later(id, r) else { resize(id, r); reply?.writeString("ok") } }
                 TILT -> game?.tilt(data.readFloat(), data.readFloat(), data.readFloat())
                 VIBRATE_PADS -> { val on = data.readInt(); reply?.writeString(shell("settings", "put", "system", "vibrate_input_devices", "$on")) }
                 PAD_OFF -> { val id = data.readInt(); reply?.writeString(padOff(id)) }
@@ -140,6 +140,16 @@ class MotorServer : Binder() {
     }
     private val resizer by lazy { tasks.javaClass.methods.first { it.name == "resizeTask" && it.parameterTypes.size == 3 } }
     private fun resize(id: Int, r: android.graphics.Rect) { try { resizer.invoke(tasks, id, r, 1) } catch (e: java.lang.reflect.InvocationTargetException) { throw e.cause ?: e } }
+
+    // Cambiar una ventana le toma su tiempo a Android: si llegan varios cambios mientras tanto, solo importa el último.
+    private val winLock = Object(); private var winId = 0; private var winTo: android.graphics.Rect? = null; private var winThread: Thread? = null
+    private fun later(id: Int, r: android.graphics.Rect) {
+        synchronized(winLock) {
+            winId = id; winTo = r
+            if (winThread == null) winThread = Thread({ while (true) { val i: Int; val t: android.graphics.Rect; synchronized(winLock) { while (winTo == null) winLock.wait(); i = winId; t = winTo!!; winTo = null }; try { resize(i, t) } catch (e: Throwable) { android.util.Log.w("PadCursor", "Ventana: $e") } } }, "ventanas").apply { isDaemon = true; start() }
+            winLock.notify()
+        }
+    }
 
     // ---- Ver el control mientras lo usa un juego, sin quitárselo
     private var watcher: IBinder? = null; private var watchV = 0; private var watchP = 0; private var eyes: GameBridge? = null

@@ -1212,7 +1212,11 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         val fx = ((g?.get(0) ?: s.x) + ox).toInt(); val fy = ((g?.get(1) ?: s.y) + oy).toInt()
         finder.jump(s.display.displayId, fx, fy, dx, dy) { r ->
             if (stage !== s || !active) return@jump
-            if (r != null) { glideTo(r.centerX() - ox, r.centerY() - oy); if (frame) { s.focusOn(r); s.cursor.shown = false }; buzz(Feel.MOVE) }
+            if (r != null) { glideTo(r.centerX() - ox, r.centerY() - oy); if (frame) {
+                s.focusOn(r); s.cursor.shown = false; val a = s.area()
+                // A medias en la orilla: la lista se acomoda para que se vea completo.
+                if (dy > 0 && r.bottom > a.bottom - 2 || dy < 0 && r.top < a.top + 2) finder.reveal(r) { q -> if (stage === s && s.focus.on) { glideTo(q.centerX() - ox, q.centerY() - oy); s.focusOn(q) } }
+            }; buzz(Feel.MOVE) }
             else if (frame && Prefs.focusScroll && !again) finder.scrollAt(s.display.displayId, fx, fy, dx, dy) { ok ->
                 // Ya no había nada en esa dirección: la lista avanza y se busca otra vez.
                 if (ok) h.postDelayed({ finder.invalidate(); if (stage === s && active) jump(dx, dy, true) }, 300)

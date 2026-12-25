@@ -91,11 +91,11 @@ class TouchPlayer(private val sv: PadService) : Choreographer.FrameCallback {
     fun stop() { if (lag >= 0) Report.note("Retraso de los botones: ${Math.round(lag)} ms, ${if (direct) "directo" else "por gestos"}"); loops.values.forEach { h.removeCallbacks(it) }; loops.clear(); if (ids.isNotEmpty()) fingers?.clear(); ids.clear(); spots = emptyMap(); fingers = null; looking = false }
     fun has(k: String) = k in spots
 
-    private fun px(p: Spot) = sv.stage!!.let { p.x * it.w + it.offX }
-    private fun py(p: Spot) = sv.stage!!.let { p.y * it.h + it.offY }
+    private fun px(p: Spot) = sv.stage!!.let { (p.x * it.w).coerceIn(3f, it.w - 4f) + it.offX }
+    private fun py(p: Spot) = sv.stage!!.let { (p.y * it.h).coerceIn(3f, it.h - 4f) + it.offY }
     private fun rad(p: Spot) = sv.stage!!.let { p.r * minOf(it.w, it.h) }
-    private fun put(k: String, x: Float, y: Float) {
-        val f = fingers ?: return; val old = ids[k]; if (old != null) { f.move(old, x, y); return }
+    private fun put(k: String, nx: Float, ny: Float) {
+        val f = fingers ?: return; val s = sv.stage ?: return; val x = nx.coerceIn(s.offX + 1f, s.offX + s.w - 2f); val y = ny.coerceIn(s.offY + 1f, s.offY + s.h - 2f); val old = ids[k]; if (old != null) { f.move(old, x, y); return }
         val id = (0..9).firstOrNull { it !in ids.values } ?: return; ids[k] = id; f.down(id, x, y)
     }
     private fun lift(k: String) { ids.remove(k)?.let { fingers?.up(it) } }

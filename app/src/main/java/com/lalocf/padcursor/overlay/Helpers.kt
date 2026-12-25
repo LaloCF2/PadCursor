@@ -35,7 +35,8 @@ class FocusView(ctx: Context) : View(ctx) {
         val k = 1f - Math.exp((-dt * 20f).toDouble()).toFloat()
         now.left += (to.left - now.left) * k; now.top += (to.top - now.top) * k; now.right += (to.right - now.right) * k; now.bottom += (to.bottom - now.bottom) * k
         fade = (fade + (if (on) dt else -dt) * 9f).coerceIn(0f, 1f); press = (press - dt * 6f).coerceAtLeast(0f)
-        val u = unit; val gap = (9f - 7f * press) * u; val r = minOf(26f * u, (minOf(now.width(), now.height()) / 2f + gap)); val l = now.left - gap; val tp = now.top - gap; val ri = now.right + gap; val b = now.bottom + gap
+        val u = unit; val gap = (9f - 7f * press) * u; val r = minOf(26f * u, (minOf(now.width(), now.height()) / 2f + gap)); val m = 9f * u
+        val l = (now.left - gap).coerceAtLeast(m); val tp = (now.top - gap).coerceAtLeast(m); val ri = (now.right + gap).coerceAtMost(width - m).coerceAtLeast(l + 1f); val b = (now.bottom + gap).coerceAtMost(height - m).coerceAtLeast(tp + 1f)
         p.color = withAlpha(0xFF0B1030.toInt(), 0.55f * fade); p.strokeWidth = 11f * u; c.drawRoundRect(l, tp, ri, b, r, r, p)
         p.color = withAlpha(Prefs.color, fade); p.strokeWidth = 6f * u; c.drawRoundRect(l, tp, ri, b, r, r, p)
         if (abs(now.left - to.left) + abs(now.top - to.top) + abs(now.right - to.right) + abs(now.bottom - to.bottom) > 0.8f || (on && fade < 1f) || (!on && fade > 0f) || press > 0f) invalidate()

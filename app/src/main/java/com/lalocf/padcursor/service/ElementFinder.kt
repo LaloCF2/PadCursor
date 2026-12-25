@@ -17,6 +17,8 @@ class ElementFinder(private val service: AccessibilityService) {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var cache: List<Rect> = emptyList()
+    /** Los mismos elementos de cache, en el mismo orden. */
+    private var nodes: List<AccessibilityNodeInfo> = emptyList()
     @Volatile private var cacheAt = 0L
     @Volatile private var cacheDisplay = -1
     @Volatile private var working = false
@@ -38,6 +40,15 @@ class ElementFinder(private val service: AccessibilityService) {
                 nearest(cache, fromX, fromY, dx, dy)
             }.getOrNull()
             main.post { working = false; result(target) }
+        }
+    }
+
+    /** Pide que ese elemento se vea completo y regresa dónde quedó. */
+    fun reveal(r: Rect, result: (Rect) -> Unit) {
+        if (worker.isShutdown) return
+        worker.execute {
+            val now = runCatching { val n = nodes.getOrNull(cache.indexOf(r)) ?: return@runCatching null; if (!n.performAction(AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)) return@runCatching null; Thread.sleep(180); if (n.refresh()) Rect().also { n.getBoundsInScreen(it) } else null }.getOrNull()
+            if (now != null && now != r && !now.isEmpty) main.post { invalidate(); result(now) }
         }
     }
 
@@ -125,7 +136,7 @@ class ElementFinder(private val service: AccessibilityService) {
 
     private fun collect(displayId: Int): List<Rect> {
         val windows = service.windowsOnAllDisplays.get(displayId) ?: return emptyList()
-        val out = ArrayList<Rect>()
+        val out = ArrayList<Rect>(); val from = ArrayList<AccessibilityNodeInfo>()
         val above = ArrayList<Rect>()
         val limit = SystemClock.uptimeMillis() + 600
         for (w in windows) {
@@ -141,13 +152,14 @@ class ElementFinder(private val service: AccessibilityService) {
                         val r = Rect(); n.getBoundsInScreen(r)
                         val cx = r.centerX(); val cy = r.centerY()
                         val whole = r.width() > wb.width() * 0.95 && r.height() > wb.height() * 0.9
-                        if (r.width() > 6 && r.height() > 6 && !whole && wb.contains(cx, cy) && above.none { it.contains(cx, cy) }) out.add(r)
+                        if (r.width() > 6 && r.height() > 6 && !whole && wb.contains(cx, cy) && above.none { it.contains(cx, cy) }) { out.add(r); from.add(n) }
                     }
                     for (i in 0 until n.childCount) n.getChild(i)?.let { stack.add(it) }
                 }
             }
             above.add(wb)
         }
+        nodes = from
         return out
     }
 

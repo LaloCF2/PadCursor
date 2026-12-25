@@ -143,7 +143,7 @@ fun MainActivity.shortcut(a: PadAction, sub: String, redo: () -> Unit): View = s
 fun MainActivity.shortcut(b: Bind, sub: String, redo: () -> Unit): View {
     val k = kit; val c = Prefs.combos.firstOrNull { it.bind == b }; val solo = PadButton.values().firstOrNull { Pad.kind.has(it) && Prefs.action(it) == b }; val f = { newCombo(b, redo) }
     if (c == null && solo == null) return k.panel(k.link("Ponerle un atajo", sub, R.drawable.ic_combo) { f() })
-    return k.panel(k.row(KeysView(this, pal, c?.keys ?: listOf(solo!!.name), 17f), k.text(sub, 15.5).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(14); rightMargin = k.dp(8) } }, k.text("Cambiar", 15, pal.accentText, Fonts.bold)).apply { setPadding(k.dp(18), k.dp(14), k.dp(18), k.dp(14)); background = k.pressable(null, 14); isClickable = true; isFocusable = true; setOnClickListener { f() } })
+    return k.panel(k.col(k.row(KeysView(this, pal, c?.keys ?: listOf(solo!!.name), 17f), View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }, k.text("Cambiar", 15, pal.accentText, Fonts.bold)), k.note(sub)).apply { setPadding(k.dp(18), k.dp(11), k.dp(18), k.dp(14)); background = k.pressable(null, 14); isClickable = true; isFocusable = true; setOnClickListener { f() } })
 }
 
 // ---------------------------------------------------------------- Botones sobre juegos
