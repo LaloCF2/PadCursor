@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_cursor_atajos_trucos_cursor_atajos_trucos' }
-          - { api: 36, rama: capturas36, corta: 'xbox_cursor_atajos_trucos_cursor_atajos_trucos' }
+          - { api: 34, rama: capturas, corta: '' }
+          - { api: 36, rama: capturas36, corta: 'xbox_cursor_atajos_toques_trucos_herramientas_videopad_suave_externa_equipos_avanzado_ventanas' }
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

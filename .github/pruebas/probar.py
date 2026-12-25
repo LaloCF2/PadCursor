@@ -232,6 +232,7 @@ def temblor():
 def atajos():
     """Combinaciones de botones, doble toque, ayuda, perfiles y las hojas nuevas."""
     prefs(B('motor', False) + S('twice_X', 'MUTE')); vol = lambda: int(re.findall(r'volume is (\d+)', sh('cmd', 'media_session', 'volume', '--stream', '3', '--get'))[-1]); fired = lambda c: f'Atajo {c}|' in notes()
+    sh('cmd', 'media_session', 'volume', '--stream', '3', '--set', '5')
     sh(*LISTA); time.sleep(3); pad.stick('r', 0, .2, .2); a0 = act(); v = vol()
     pad.down('SELECT'); time.sleep(.1); pad.axis(hx=0, hy=-1); time.sleep(.1); pad.axis(hx=0, hy=0); time.sleep(.5); v1 = vol(); pad.axis(hx=0, hy=-1); time.sleep(1.3); pad.axis(hx=0, hy=0); v2 = vol(); shot('atajo_volumen'); pad.up('SELECT'); time.sleep(1)
     say('volumen', v, v1, v2); check('Ver y cruceta arriba suben el volumen', v1 == v + 1); check('mantenerlo lo repite', v2 > v1 + 1); check('al soltar Ver no se va al inicio', act() == a0)
