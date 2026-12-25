@@ -101,11 +101,21 @@ class ElementFinder(private val service: AccessibilityService) {
     fun scrollAt(displayId: Int, x: Int, y: Int, dx: Int, dy: Int, result: (Boolean) -> Unit) = act(result) {
         val exact = when { dy > 0 -> AccessibilityAction.ACTION_SCROLL_DOWN; dy < 0 -> AccessibilityAction.ACTION_SCROLL_UP; dx > 0 -> AccessibilityAction.ACTION_SCROLL_RIGHT; else -> AccessibilityAction.ACTION_SCROLL_LEFT }
         val simple = if (dx + dy > 0) AccessibilityAction.ACTION_SCROLL_FORWARD else AccessibilityAction.ACTION_SCROLL_BACKWARD
-        val list = nodesAt(displayId, x, y).filter { it.isScrollable }.reversed()
+        fun move(n: AccessibilityNodeInfo, byHand: Boolean) = if (exact in n.actionList) n.performAction(exact.id) else byHand && n.actionList.none { it in DIRECTIONS } && simple in n.actionList && n.performAction(simple.id)
+        val t0 = SystemClock.uptimeMillis(); val at = Rect(x, y, displayId, dx * 2 + dy)
+        // Mientras se siga desplazando lo mismo no hace falta volver a buscar la lista.
+        val same = held?.takeIf { heldAt == at && t0 - heldTime < 1500 }
+        if (same != null && move(same, true)) { heldTime = SystemClock.uptimeMillis(); return@act true }
+        var path = nodesAt(displayId, x, y)
+        if (path.isEmpty()) { Thread.sleep(160); path = nodesAt(displayId, x, y) }
         // Del más interno al más externo, hasta que alguno se mueva.
-        list.any { n -> exact in n.actionList && n.performAction(exact.id) } ||
-            list.any { n -> n.actionList.none { it in DIRECTIONS } && simple in n.actionList && n.performAction(simple.id) }
+        val list = path.filter { it.isScrollable }.reversed()
+        val hit = list.firstOrNull { move(it, false) } ?: list.firstOrNull { move(it, true) }
+        held = hit; heldAt = at; heldTime = SystemClock.uptimeMillis()
+        val took = heldTime - t0; if (hit == null || took > 350) android.util.Log.i("PadCursor", "Desplazar por pasos: ${path.size} elementos, ${list.size} listas, ${if (hit != null) "sí" else "no"}, $took ms")
+        hit != null
     }
+    private var held: AccessibilityNodeInfo? = null; private var heldAt = Rect(); private var heldTime = 0L
 
     private fun act(result: (Boolean) -> Unit, f: () -> Boolean) = worker.execute {
         val ok = runCatching(f).getOrDefault(false)
