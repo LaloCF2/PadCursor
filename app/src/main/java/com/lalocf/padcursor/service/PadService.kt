@@ -610,7 +610,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             Pad.use(e.device); sync(); extras.refresh(true); changed()
         }
         lastMotion = SystemClock.uptimeMillis()
-        if (lastMotion - e.eventTime > 150) Log.i("PadCursor", "Movimiento del control ${lastMotion - e.eventTime} ms tarde")
+        if (lastMotion - e.eventTime > 150) android.util.Log.i("PadCursor", "Movimiento del control ${lastMotion - e.eventTime} ms tarde")
         extras.used()
         Pad.readMotion(e); dirKeys(e.eventTime)
         if (!active) {
