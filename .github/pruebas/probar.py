@@ -51,7 +51,7 @@ class PadSim:
         e = []
         for k, x in v.items(): e += [3, s.AX[k], int(x * (1023 if k in ('lt', 'rt') else 1 if k in ('hx', 'hy') else 32767))]
         s.ev(*e)
-    def stick(s, which, x, y, t): s.axis(**{which + 'x': x, which + 'y': y}); time.sleep(t); s.axis(**{which + 'x': 0, which + 'y': 0}); time.sleep(.25)
+    def stick(s, which, x, y, t): t0 = time.time(); s.axis(**{which + 'x': x, which + 'y': y}); time.sleep(t); t1 = time.time(); s.axis(**{which + 'x': 0, which + 'y': 0}); t1 - t0 > t + .1 and print('palanca', round(t1 - t0, 2), 'en vez de', t); time.sleep(.25)
     def shake(s, which='l', base=(0, 0), hz=90):
         """Imita el temblor de un joystick real: muchos eventos por segundo aunque casi no se mueva."""
         s.go = True
@@ -430,6 +430,7 @@ def web():
     threading.Thread(target=http.server.ThreadingHTTPServer(('127.0.0.1', 8765), H).serve_forever, daemon=True).start()
     subprocess.run(['adb', 'reverse', 'tcp:8765', 'tcp:8765'], capture_output=True); sh('am', 'set-debug-app', '--persistent', CH); sh('pm', 'grant', CH, 'android.permission.POST_NOTIFICATIONS')
     sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line")
+LISTA_Y = [347]
 def page(clean=True):
     if not HITS: web()
     if clean: sh('am', 'force-stop', CH)
@@ -437,7 +438,7 @@ def page(clean=True):
     for _ in range(25):
         time.sleep(1)
         if any(x['n'] == 'lista' for x in HITS): break
-    time.sleep(1.5); say('página', HITS[-1]); HITS.clear(); HITS.append(dict(n='-'))
+    time.sleep(1.5); say('página', HITS[-1]); LISTA_Y[0] = HITS[-1].get('y', 347); HITS.clear(); HITS.append(dict(n='-'))
 def got(*n): time.sleep(.35); r = [x for x in HITS if x['n'] in n]; return r
 def near(p, x, y, m=40): return abs(p[1] - x) < m and abs(p[2] - y) < m
 MAP = 'LEFT,0.15,0.55,0.075,TAP;RIGHT,0.85,0.55,0.075,TAP;DOWN,0.35,0.55,0.075,TAP;A,0.5,0.7,0.075,TAP;B,0.8,0.7,0.075,TAP;X,0.2,0.7,0.075,TURBO;Y,0.5,0.4,0.1,UP;LS,0.3,0.85,0.12,JOY;RS,0.6,0.55,0.12,LOOK'
@@ -490,7 +491,7 @@ def trucos():
     # Salto con marco
     pad.tap('R3'); pad.dpad(0, 1); time.sleep(.3); shot('marco'); [pad.dpad(0, 1) for _ in range(7)]; time.sleep(.5); shot('marco_baja'); a = last_shot; pad.tap('A'); time.sleep(2.5); check('entrar con el marco', diff(a, shot('marco_entra')) > .05); sh('input', 'keyevent', 'BACK')
     # Copiado
-    page(); sh('input', 'tap', '400', '355' if int(sh('getprop', 'ro.build.version.sdk')) > 35 else '426'); time.sleep(1.2); pad.down('START'); time.sleep(.1); pad.tap('Y'); pad.up('START'); time.sleep(.5); pad.down('START'); time.sleep(.1); pad.tap('X'); pad.up('START'); time.sleep(.8); shot('copiado')
+    page(); sh('input', 'tap', '400', str(int(LISTA_Y[0]) + 80)); time.sleep(1.2); pad.down('START'); time.sleep(.1); pad.tap('Y'); pad.up('START'); time.sleep(.5); pad.down('START'); time.sleep(.1); pad.tap('X'); pad.up('START'); time.sleep(.8); shot('copiado')
     x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); say([l for l in x.splitlines() if 'clip' in l or 'hola' in l]); check('lo copiado entra al historial', 'hola desde el control' in x)
     pad.down('SELECT'); time.sleep(.1); pad.axis(rt=1); time.sleep(.2); pad.axis(rt=0); pad.up('SELECT'); time.sleep(.7); shot('historial'); HITS[:] = [dict(n='-')]; pad.dpad(0, 1); pad.dpad(0, 1); shot('historial_baja'); pad.tap('A'); time.sleep(.5); shot('historial_pega'); time.sleep(.8); g = got('texto'); say(g); check('pegar desde el historial', g and 'mi correo' in g[-1]['v'] or 'hola mundo' in g[-1]['v'])
     # Macro: dos clics en lugares distintos de la página
