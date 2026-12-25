@@ -26,11 +26,15 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     TO_BOTTOM("Ir hasta abajo", R.drawable.ic_to_bottom, ActionGroup.MOUSE),
     GYRO("Apuntar inclinando (mantén)", R.drawable.ic_gyro, ActionGroup.MOUSE),
 
+    GESTURE("Dibujar un gesto (mantén)", R.drawable.ic_draw, ActionGroup.MOUSE),
+    LENS("Lupa sí o no", R.drawable.ic_lens, ActionGroup.MOUSE),
+
     KEYBOARD("Abrir teclado", R.drawable.ic_keyboard, ActionGroup.WRITE),
     COPY("Copiar", R.drawable.ic_copy, ActionGroup.WRITE),
     PASTE("Pegar", R.drawable.ic_paste, ActionGroup.WRITE),
     CUT("Cortar", R.drawable.ic_cut, ActionGroup.WRITE),
     SELECT_ALL("Seleccionar todo", R.drawable.ic_select_all, ActionGroup.WRITE),
+    CLIPS("Lo que copiaste", R.drawable.ic_clips, ActionGroup.WRITE),
     TYPE("Escribir un texto tuyo", R.drawable.ic_text, ActionGroup.WRITE),
 
     BACK("Atrás", R.drawable.ic_back, ActionGroup.SYSTEM),
@@ -41,6 +45,7 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     NOTIFICATIONS("Notificaciones", R.drawable.ic_bell, ActionGroup.SYSTEM),
     QUICK_SETTINGS("Ajustes rápidos", R.drawable.ic_tune, ActionGroup.SYSTEM),
     ALL_APPS("Todas las apps", R.drawable.ic_apps, ActionGroup.SYSTEM),
+    WINDOW("Mover la ventana (mantén)", R.drawable.ic_window, ActionGroup.SYSTEM),
     SPLIT("Pantalla dividida", R.drawable.ic_split, ActionGroup.SYSTEM),
     SCREENSHOT("Captura de pantalla", R.drawable.ic_screenshot, ActionGroup.SYSTEM),
     ASSIST("Asistente de voz", R.drawable.ic_mic, ActionGroup.SYSTEM),
@@ -70,13 +75,17 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     GYRO_ON("Giroscopio sí o no", R.drawable.ic_gyro, ActionGroup.PAD),
     POINTER("Cambiar de cursor", R.drawable.ic_cursor, ActionGroup.PAD),
     NEXT_DISPLAY("Pasar a otra pantalla", R.drawable.ic_screens, ActionGroup.PAD),
+    TOUCH_EDIT("Poner botones sobre el juego", R.drawable.ic_touch, ActionGroup.PAD),
+    MACRO_REC("Grabar una macro", R.drawable.ic_record, ActionGroup.PAD),
+    MACRO("Repetir una macro", R.drawable.ic_macro, ActionGroup.PAD),
+    PAD_VIEW("Control en pantalla sí o no", R.drawable.ic_pad_view, ActionGroup.PAD),
     PAUSE("Pausar PadCursor", R.drawable.ic_pause, ActionGroup.PAD),
     OPEN_APP("Abrir PadCursor", R.drawable.ic_gamepad, ActionGroup.PAD),
     OPEN_OTHER("Abrir una app", R.drawable.ic_app, ActionGroup.PAD),
     NONE("Nada", R.drawable.ic_none, ActionGroup.PAD);
 
     /** Acciones que duran mientras el botón está presionado. */
-    val held get() = this == CLICK || this == SLOW || this == FAST || this == GYRO || this == TURBO
+    val held get() = this == CLICK || this == SLOW || this == FAST || this == GYRO || this == TURBO || this == GESTURE || this == WINDOW
     /** Al mantener el botón se repite. */
     val repeats get() = this == VOL_UP || this == VOL_DOWN || this == BRIGHT_UP || this == BRIGHT_DOWN || this == LIGHT_UP || this == LIGHT_DOWN || this == PAGE_UP || this == PAGE_DOWN
     /** Solo sirve con el modo avanzado. */

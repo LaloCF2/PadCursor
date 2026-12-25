@@ -15,6 +15,13 @@ def shot(name, display=None):
     with open(f, 'wb') as o: subprocess.run(['adb', 'exec-out', 'screencap', '-p'] + (['-d', display] if display else []), stdout=o, timeout=60)
     last_shot = f; say('captura', f); return f
 
+# Ventanas sueltas, como las del escritorio: Android solo lee este ajuste al arrancar.
+sh('settings', 'put', 'global', 'enable_freeform_support', '1'); sh('settings', 'put', 'global', 'force_resizable_activities', '1')
+sh('su 0 stop; sleep 3; su 0 setprop sys.boot_completed 0; su 0 start')
+for _ in range(60):
+    time.sleep(3)
+    if sh('getprop', 'sys.boot_completed') == '1': break
+time.sleep(10); say('arranque', sh('getprop', 'sys.boot_completed'))
 # Shizuku se instala antes que la app (define su permiso) y arranca con el permiso normal de adb, como en un teléfono.
 SHZ = 'moe.shizuku.privileged.api'
 if os.path.exists('shizuku.apk'): say('shizuku', subprocess.run(['adb', 'install', '-r', 'shizuku.apk'], capture_output=True, text=True).stdout)
@@ -406,8 +413,121 @@ def pantallas():
     sh('cmd', 'uimode', 'night', 'yes'); time.sleep(2)
     for t in range(6): start(t); shot(f'oscuro_{t}')
 
+# ---- Página que cuenta cada toque que le llega: así se comprueba qué recibe de verdad una app táctil.
+HITS = []
+PAGE = b"""<!doctype html><meta name=viewport content="width=device-width,user-scalable=no"><style>body{margin:0;height:100vh;background:#122;color:#fff;font:18px sans-serif;touch-action:none;overflow:hidden}input{position:absolute;top:40px;left:16px;width:78%;font-size:22px}i{position:absolute;width:60px;height:60px;border-radius:50%;background:#f80;margin:-30px}</style>
+<input id=t value="hola desde el control"><div id=o></div><script>
+let q=[],k=devicePixelRatio;const put=e=>{q.push(e)};setInterval(()=>{if(q.length){fetch('/r',{method:'POST',body:JSON.stringify(q)});q=[]}},60);
+for(const n of ['touchstart','touchmove','touchend','touchcancel'])addEventListener(n,e=>{if(e.target.id=='t')return;put({n,t:Math.round(e.timeStamp),c:e.touches.length,p:[...e.changedTouches].map(a=>[a.identifier,Math.round(a.clientX*k),Math.round(a.clientY*k)])});e.preventDefault();o.innerHTML=[...e.touches].map(a=>`<i style="left:${a.clientX}px;top:${a.clientY}px"></i>`).join('')},{passive:false});
+t.oninput=()=>put({n:'texto',v:t.value});put({n:'lista',w:innerWidth*k,h:innerHeight*k,y:Math.round((screen.height-innerHeight)*k)})</script>"""
+CH = 'com.android.chrome'
+def web():
+    import http.server
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(s): s.send_response(200); s.send_header('Content-Type', 'text/html'); s.end_headers(); s.wfile.write(PAGE)
+        def do_POST(s): HITS.extend(json.loads(s.rfile.read(int(s.headers['Content-Length'])))); s.send_response(204); s.end_headers()
+        def log_message(s, *a): pass
+    threading.Thread(target=http.server.ThreadingHTTPServer(('127.0.0.1', 8765), H).serve_forever, daemon=True).start()
+    subprocess.run(['adb', 'reverse', 'tcp:8765', 'tcp:8765'], capture_output=True); sh('am', 'set-debug-app', '--persistent', CH)
+    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line")
+def page(clean=True):
+    if not HITS: web()
+    if clean: sh('am', 'force-stop', CH)
+    HITS.clear(); HITS.append(dict(n='-')); sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'http://localhost:8765/', '-p', CH); 
+    for _ in range(25):
+        time.sleep(1)
+        if any(x['n'] == 'lista' for x in HITS): break
+    time.sleep(1.5); say('página', HITS[-1]); HITS.clear(); HITS.append(dict(n='-'))
+def got(*n): time.sleep(.35); r = [x for x in HITS if x['n'] in n]; return r
+def near(p, x, y, m=40): return abs(p[1] - x) < m and abs(p[2] - y) < m
+MAP = 'LEFT,0.15,0.55,0.075,TAP;RIGHT,0.85,0.55,0.075,TAP;DOWN,0.35,0.55,0.075,TAP;A,0.5,0.7,0.075,TAP;B,0.8,0.7,0.075,TAP;X,0.2,0.7,0.075,TURBO;Y,0.5,0.4,0.1,UP;LS,0.3,0.85,0.12,JOY;RS,0.6,0.55,0.12,LOOK'
+
+def toques():
+    """Botones colocados sobre una app táctil, con el modo avanzado y sin él."""
+    for motor in (False, True):
+        tag = 'avanzado' if motor else 'normal'; prefs(B('motor', motor) + B('touchMap', True) + S(f'touch_{CH}_v', MAP)); time.sleep(3); page(); shot(f'toques_{tag}')
+        w, hh = [int(x) for x in re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1]]; x0 = lambda e: e['p'][0]
+        pad.down('A'); time.sleep(1); pad.up('A'); g = got('touchstart', 'touchmove', 'touchend', 'touchcancel'); say(tag, 'mantener', g[:2], g[-1:], len(g))
+        st = [e for e in g if e['n'] == 'touchstart']; en = [e for e in g if e['n'] == 'touchend']
+        check(f'{tag}: el botón toca y se mantiene', len(st) == 1 and len(en) == 1 and 800 < en[0]['t'] - st[0]['t'] < 1300 and abs(x0(st[0])[1] - w * .5) < 30)
+        HITS[:] = [dict(n='-')]
+        for _ in range(12): pad.down('A'); time.sleep(.045); pad.up('A'); time.sleep(.045)
+        g = got('touchstart', 'touchend'); check(f'{tag}: 12 toques rápidos llegan los 12 ({sum(e["n"] == "touchstart" for e in g)})', sum(e['n'] == 'touchstart' for e in g) == 12)
+        HITS[:] = [dict(n='-')]; pad.down('A'); time.sleep(.12); pad.down('B'); time.sleep(.12); pad.axis(hx=-1, hy=0); time.sleep(.35); shot(f'toques_tres_{tag}'); pad.axis(hx=0, hy=0); pad.up('A'); pad.up('B')
+        g = got('touchstart', 'touchend', 'touchcancel'); say(tag, 'tres', g); check(f'{tag}: tres botones a la vez', max([e['c'] for e in g] or [0]) == 3 and not any(e['n'] == 'touchcancel' for e in g))
+        HITS[:] = [dict(n='-')]; pad.axis(hx=-1, hy=1); time.sleep(.3); pad.axis(hx=0, hy=0); g = got('touchstart'); check(f'{tag}: la cruceta en diagonal toca dos', len(g) == 2)
+        HITS[:] = [dict(n='-')]; pad.axis(lx=.9); time.sleep(.4); pad.axis(lx=0, ly=-.9); time.sleep(.4); pad.axis(lx=0, ly=0); g = got('touchstart', 'touchmove', 'touchend'); xs = [p[1] for e in g for p in e['p']]; ys = [p[2] for e in g for p in e['p']]
+        say(tag, 'palanca', xs[:1], max(xs or [0]), min(ys or [0]), max(ys or [0])); check(f'{tag}: la palanca sigue al joystick', xs and max(xs) - xs[0] > 90 and max(ys) - min(ys) > 90)
+        HITS[:] = [dict(n='-')]; pad.axis(rx=.9); time.sleep(1); pad.axis(rx=0); g = got('touchstart', 'touchmove'); say(tag, 'cámara', len(g)); check(f'{tag}: la cámara arrastra y vuelve a empezar', len([e for e in g if e['n'] == 'touchstart']) > 1 and len(g) > 12)
+        HITS[:] = [dict(n='-')]; pad.down('X'); time.sleep(.9); pad.up('X'); n = len(got('touchstart')); check(f'{tag}: tocar seguido ({n})', n >= 6)
+        HITS[:] = [dict(n='-')]; pad.tap('Y'); g = got('touchstart', 'touchmove', 'touchend'); ys = [p[2] for e in g for p in e['p']]; check(f'{tag}: deslizar hacia arriba', ys and ys[0] - min(ys) > 120)
+        pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6); HITS[:] = [dict(n='-')]; pad.stick('r', .3, 0, .3); shot(f'toques_cursor_{tag}'); pad.tap('A'); check(f'{tag}: Ver y Menú regresan el cursor', len(got('touchstart')) == 1 and orange(last_shot) > 300)
+        pad.down('START'); pad.down('SELECT'); time.sleep(.15); pad.up('START'); pad.up('SELECT'); time.sleep(.6); HITS[:] = [dict(n='-')]; pad.tap('A'); g = got('touchstart'); check(f'{tag}: y vuelven los botones', len(g) == 1 and abs(x0(g[0])[1] - w * .5) < 30)
+        sh('input', 'keyevent', 'HOME'); time.sleep(2); say([l for l in notes().splitlines() if 'Retraso' in l][-1:]); pad.tap('A')
+    # Acomodarlos con el control
+    prefs(S('list_comboLines', 'SELECT+LB||TOUCH_EDIT') + IN('combosV', 2)); time.sleep(3); page(); pad.down('SELECT'); time.sleep(.1); pad.tap('LB'); pad.up('SELECT'); time.sleep(1); shot('editor_vacio')
+    pad.tap('A'); shot('editor_boton'); pad.axis(rx=.8, ry=.8); time.sleep(.5); shot('editor_moviendo'); pad.axis(rx=0, ry=0); time.sleep(.4); pad.dpad(-1, 0); pad.axis(ly=-1); time.sleep(.2); pad.axis(ly=0); time.sleep(.5); shot('editor_varios')
+    pad.down('START'); time.sleep(1); pad.up('START'); time.sleep(.8); shot('editor_listo'); x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); l = [y for y in x.splitlines() if 'touch_' in y]; say(l); check('el editor guarda los botones', l and 'A,' in l[0] and 'LEFT,' in l[0] and 'LS,' in l[0])
+    HITS[:] = [dict(n='-')]; pad.tap('A'); check('y funcionan enseguida', len(got('touchstart')) == 1)
+    lanes = ';'.join(f'{k},{.125 + i * .25},0.5,0.075,TAP' for i, k in enumerate(('LEFT', 'DOWN', 'UP', 'RIGHT'))) + ';' + ';'.join(f'{k},{.125 + i * .25},0.74,0.075,TAP' for i, k in enumerate('XAYB'))
+    prefs(B('touchMap', True) + S(f'touch_{CH}_h', lanes) + B('padView', True)); sh('settings', 'put', 'system', 'accelerometer_rotation', '0'); sh('settings', 'put', 'system', 'user_rotation', '1'); time.sleep(3); page(); HITS[:] = [dict(n='-')]
+    pad.down('A'); pad.axis(hx=1, hy=0); time.sleep(.5); shot('carriles_horizontal'); pad.up('A'); pad.axis(hx=0, hy=0); check('carriles en horizontal', max([e['c'] for e in got('touchstart')] or [0]) == 2); sh('settings', 'put', 'system', 'user_rotation', '0'); time.sleep(2)
+
+def trucos():
+    """Gestos, lupa, historial de copiado, salto de consola y macros."""
+    import math
+    prefs(B('motor', False) + B('macros', True) + S('list_comboLines', 'START+RT||GESTURE&#10;SELECT+RT||CLIPS&#10;SELECT+LB||MACRO_REC&#10;SELECT+RB||mac:1&#10;START+X||COPY') + IN('combosV', 2) + S('list_clipLines', '*mi correo&#10;-hola mundo&#10;-un texto bastante largo para ver cómo se corta cuando no cabe completo en los dos renglones de la lista')); time.sleep(3)
+    sh(*LISTA); time.sleep(3)
+    def draw(name, moves):
+        pad.tap('R3'); pad.down('START'); time.sleep(.12); pad.axis(rt=1); time.sleep(.2)
+        for x, y, t in moves: pad.axis(rx=x, ry=y); time.sleep(t)
+        shot('gesto_' + name) if name in ('L', 'CIRCLE') else None
+        pad.axis(rx=0, ry=0); time.sleep(.1); pad.axis(rt=0); time.sleep(.1); pad.up('START'); time.sleep(1.1); l = [x for x in notes().splitlines() if 'Gesto' in x][-1:]; say(name, l); return l and f'Gesto {name}:' in l[0]
+    check('gesto a la derecha', draw('RIGHT', [(.8, 0, .5)])); sh(*LISTA); time.sleep(3)
+    check('gesto en L', draw('L', [(0, .85, .7), (.8, 0, .45)])); sh(*LISTA); time.sleep(3)
+    check('gesto en círculo', draw('CIRCLE', [(.75 * math.cos(i / 24 * math.tau), .75 * math.sin(i / 24 * math.tau), .055) for i in range(25)])); time.sleep(3); sh(*LISTA); time.sleep(3)
+    # Salto con marco
+    pad.tap('R3'); pad.dpad(0, 1); time.sleep(.3); shot('marco'); [pad.dpad(0, 1) for _ in range(7)]; time.sleep(.5); shot('marco_baja'); a0 = act(); pad.tap('A'); time.sleep(2); check('entrar con el marco', act() != a0); sh('input', 'keyevent', 'BACK')
+    # Copiado
+    page(); sh('input', 'tap', '400', '330'); time.sleep(1.2); sh('input', 'keycombination', '113', '29'); time.sleep(.5); pad.down('START'); time.sleep(.1); pad.tap('X'); pad.up('START'); time.sleep(.8); shot('copiado')
+    x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); say([l for l in x.splitlines() if 'clip' in l or 'hola' in l]); check('lo copiado entra al historial', 'hola desde el control' in x)
+    pad.down('SELECT'); time.sleep(.1); pad.axis(rt=1); time.sleep(.2); pad.axis(rt=0); pad.up('SELECT'); time.sleep(.7); shot('historial'); HITS[:] = [dict(n='-')]; pad.dpad(0, 1); pad.dpad(0, 1); shot('historial_baja'); pad.tap('A'); time.sleep(.8); g = got('texto'); say(g); check('pegar desde el historial', g and 'hola mundo' in g[-1]['v'])
+    # Macro: dos clics en lugares distintos de la página
+    pad.tap('B') if False else None; page(); pad.tap('R3'); pad.down('SELECT'); time.sleep(.1); pad.tap('LB'); pad.up('SELECT'); time.sleep(.8); HITS[:] = [dict(n='-')]
+    pad.stick('r', .5, .4, .4); pad.tap('A'); time.sleep(.3); pad.stick('r', -.7, .2, .5); pad.tap('A'); a = [e['p'][0][1:] for e in got('touchstart')]; time.sleep(.3)
+    pad.down('SELECT'); time.sleep(.1); pad.tap('LB'); pad.up('SELECT'); time.sleep(.8); shot('macro_guardada'); pad.stick('r', .3, -.8, .5); HITS[:] = [dict(n='-')]
+    pad.down('SELECT'); time.sleep(.1); pad.tap('RB'); pad.up('SELECT'); time.sleep(5); b = [e['p'][0][1:] for e in got('touchstart')]; say('macro', a, b); check('la macro repite los clics en el mismo lugar', len(a) == 2 and len(b) == 2 and all(abs(p - q) < 12 for i, j in zip(a, b) for p, q in zip(i, j)))
+    # Lupa
+    prefs(B('motor', False) + B('lens', True)); time.sleep(2); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.stick('r', -.3, .2, .3); time.sleep(1); shot('lupa'); film('lupa', lambda: pad.stick('r', -.35, .5, 1), 4); check('la lupa no gasta de más ni falla', 'Lupa: error' not in notes())
+
+def ventanas():
+    """Ventanas sueltas: el escritorio de Android en el emulador."""
+    def bounds():
+        for l in sh('am', 'stack', 'list').splitlines():
+            m = re.search(r'bounds=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', l)
+            if m and ('settings' in l or 'ettings' in l): return [int(x) for x in m.groups()]
+        t = sh('am', 'stack', 'list'); m = re.search(r'taskId=\d+: com.android.settings\S* bounds=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', t); return [int(x) for x in m.groups()] if m else None
+    prefs(''); time.sleep(5); sh('input', 'keyevent', 'HOME'); time.sleep(1); say(sh('am', 'start', '-f', '0x10008000', '--windowingMode', '5', '-a', 'android.settings.SETTINGS')); time.sleep(3); say(sh('am', 'stack', 'list')[:1500]); pad.tap('R3'); b0 = bounds(); shot('ventana_antes')
+    pad.down('START'); time.sleep(.1); pad.axis(lt=1); time.sleep(.3); pad.axis(rx=.5, ry=.4); time.sleep(.5); pad.axis(rx=0, ry=0); time.sleep(.5); b1 = bounds(); shot('ventana_movida'); pad.axis(lx=-.7, ly=-.6); time.sleep(.5); pad.axis(lx=0, ly=0); time.sleep(.5); b2 = bounds(); shot('ventana_chica'); pad.dpad(-1, 0); time.sleep(.6); b3 = bounds(); shot('ventana_media'); pad.axis(lt=0); time.sleep(.1); pad.up('START'); time.sleep(.5)
+    say('ventana', b0, b1, b2, b3, [l for l in notes().splitlines() if 'entana' in l][-4:])
+    wd = lambda b: b[2] - b[0]
+    check('la ventana se mueve sin cambiar de tamaño', b0 and b1 and b1[0] > b0[0] + 20 and abs(wd(b1) - wd(b0)) < 4); check('el otro joystick le cambia el tamaño', b1 and b2 and wd(b2) < wd(b1) - 20); check('la cruceta la acomoda a la mitad', b3 and abs(wd(b3) - 540) < 8 and b3[0] < 5)
+
+def herramientas():
+    prefs(B('motor', False) + B('macros', True) + S('list_macroIds', '1') + S('macro_1', 'Mi combo|0|1.0|300|0,A,1;90,A,0;500,B,1;590,B,0') + S(f'touch_{CH}_h', 'A,0.5,0.7,0.075,TAP') + B('touchMap', True) + S('list_clipLines', '*mi correo&#10;-hola mundo')); time.sleep(2)
+    start(0); pad.stick('l', 0, .9, 1.3); shot('inicio_herramientas')
+    for i in range(8): subprocess.run(['adb', 'shell', f'am start -W -f 0x10008000 -n {PKG}/.ui.MainActivity --es sheet herramienta --ei at {i}'], capture_output=True, timeout=90); time.sleep(1.4); shot(f'herramienta_{i}')
+
+def videopad():
+    """El control en pantalla, también cuando el juego se queda con el mando."""
+    juego = '<set name="pausedApps"><string>com.android.settings</string></set>'
+    prefs(B('padView', True)); time.sleep(4); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.axis(rx=.8, ry=-.5); pad.down('X'); time.sleep(.3); shot('video_app'); pad.up('X'); pad.axis(rx=0, ry=0)
+    prefs(B('padView', True) + S('padViewPlace', 'BOTTOM') + juego); time.sleep(4); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(4); from PIL import Image
+    box = lambda f: Image.open(f).convert('RGB').crop((280, 1950, 800, 2330)); a = box(shot('video_juego_quieto')); pad.axis(lx=-.9, ly=.3, lt=1, hx=1, hy=0); pad.down('Y'); time.sleep(.4); b = box(shot('video_juego')); pad.up('Y'); pad.axis(lx=0, ly=0, lt=0, hx=0, hy=0)
+    d = sum(1 for p, q in zip(a.getdata(), b.getdata()) if sum(abs(i - j) for i, j in zip(p, q)) > 60); say('puntos distintos', d); check('en un juego se ven también joysticks y cruceta', d > 2500)
+
 try:
-    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
+    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, ventanas, herramientas, videopad, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout

@@ -21,5 +21,7 @@ class Combo(val keys: List<String>, val bind: Bind, val game: Boolean = false) {
             "SELECT+LB||LIGHT", "SELECT+RB||BATTERY", "SELECT+R3||HELP", "SELECT+L3||PROFILE",
             "START+UP||TO_TOP", "START+DOWN||TO_BOTTOM", "START+A||RIGHT_CLICK", "START+X||COPY", "START+Y||PASTE", "START+B||PAD_OFF",
         )
+        /** Llegaron en la 0.5.0: a quien ya tenía sus combinaciones se le agregan solo las que no chocan. */
+        val added = listOf("SELECT+LT||LENS", "SELECT+RT||CLIPS", "START+LT||WINDOW", "START+RT||GESTURE", "START+R3||PAD_VIEW")
     }
 }

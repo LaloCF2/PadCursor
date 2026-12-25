@@ -148,8 +148,8 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
             KeyFn.ENTER -> enter()
             KeyFn.CLOSE -> s.closeKeyboard()
             KeyFn.SELECT_ALL -> menu(android.R.id.selectAll, "Todo seleccionado")
-            KeyFn.COPY -> menu(android.R.id.copy, "Copiado")
-            KeyFn.CUT -> menu(android.R.id.cut, "Cortado")
+            KeyFn.COPY -> this.text.copy(false) { ok -> word.clear(); refresh(); s.toast(if (ok) "Copiado" else "Selecciona primero el texto", R.drawable.ic_copy) }
+            KeyFn.CUT -> this.text.copy(true) { ok -> word.clear(); refresh(); s.toast(if (ok) "Cortado" else "Selecciona primero el texto", R.drawable.ic_cut) }
             KeyFn.PASTE -> menu(android.R.id.paste, null)
             KeyFn.UNDO -> menu(android.R.id.undo, null)
             KeyFn.DELETE_WORD -> { this.text.key(KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON); word.clear(); refresh() }

@@ -97,6 +97,24 @@ object Motor {
     fun closeApp(pkg: String) = call(MotorServer.CLOSE_APP, { writeString(pkg) }) { readString() }
     /** Sube o baja el brillo de la pantalla; regresa cómo quedó, de 0 a 100. */
     fun bright(step: Int) = call(MotorServer.BRIGHT, { writeInt(step) }) { readString() }?.toIntOrNull()
+    /** Un dedo de varios: kind es DOWN, MOVE, UP o CANCEL de MotorServer. */
+    fun touch(kind: Int, id: Int, display: Int, x: Float, y: Float) = post(MotorServer.TOUCH) { writeInt(kind); writeInt(id); writeInt(display); writeFloat(x); writeFloat(y) }
+    fun padKey(code: Int, down: Boolean, display: Int) = post(MotorServer.PAD_KEY) { writeInt(code); writeInt(if (down) 1 else 0); writeInt(display) }
+    /** Número de la ventana suelta en ese punto y sus orillas, o null si no hay. */
+    fun windowAt(display: Int, x: Int, y: Int): Pair<Int, android.graphics.Rect>? {
+        val s = call(MotorServer.WIN_AT, { writeInt(display); writeInt(x); writeInt(y) }) { readString() } ?: return null
+        val n = s.split(',').mapNotNull { it.toIntOrNull() }; if (n.size != 5) { if (s.isNotEmpty()) Report.note("Ventana: $s"); return null }
+        return n[0] to android.graphics.Rect(n[1], n[2], n[3], n[4])
+    }
+    private fun Parcel.window(id: Int, r: android.graphics.Rect) { writeInt(id); writeInt(r.left); writeInt(r.top); writeInt(r.right); writeInt(r.bottom) }
+    fun moveWindow(id: Int, r: android.graphics.Rect) = post(MotorServer.WIN_SET) { window(id, r) }
+    /** Igual, pero espera y dice si Android lo permitió. */
+    fun canMove(id: Int, r: android.graphics.Rect): Boolean { val a = call(MotorServer.WIN_SET, { window(id, r) }) { readString() }; if (a != "ok") Report.note("Mover ventana: $a"); return a == "ok" }
+    /** Avisa cómo va el control aunque lo esté usando un juego; con null deja de mirar. */
+    fun watch(vendor: Int, product: Int, f: ((FloatArray, Int, Int, Int) -> Unit)?) {
+        val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code != 2) return super.onTransact(code, d, r, fl); val a = d.createFloatArray() ?: return true; if (a.size == 6) g(a, d.readInt(), d.readInt(), d.readInt()); return true } } }
+        post(MotorServer.WATCH) { writeInt(vendor); writeInt(product); writeStrongBinder(b) }
+    }
     fun usbGrant(name: String) = call(MotorServer.USB_GRANT, { writeString(name); writeInt(android.os.Process.myUid()) }) { readString() }
     fun vibratePads(on: Boolean) = call(MotorServer.VIBRATE_PADS, { writeInt(if (on) 1 else 0) }) { readString() }
 }

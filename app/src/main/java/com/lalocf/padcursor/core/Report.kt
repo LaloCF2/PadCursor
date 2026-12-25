@@ -51,6 +51,8 @@ object Report {
         }
         appendLine("Luz de Xbox por cable: ${com.lalocf.padcursor.service.XboxLight.state}, error ${com.lalocf.padcursor.service.XboxLight.error ?: "ninguno"}")
         appendLine("Atajos: " + Prefs.combos.joinToString { it.keys.joinToString("+") + " " + it.bind.action.name }.ifEmpty { "ninguno" })
+        appendLine("Botones sobre juegos: ${if (Prefs.touchMap) "sí" else "no"}, en ${Prefs.touchApps().joinToString().ifEmpty { "ninguno" }}, retraso ${com.lalocf.padcursor.service.PadService.instance?.touchLag?.takeIf { it >= 0 }?.let { "${Math.round(it)} ms" } ?: "sin medir"}")
+        appendLine("Macros: ${if (Prefs.macros) "sí" else "no"}, ${Macros.all.size}. Lupa: ${Prefs.lens}. Control en pantalla: ${Prefs.padView}")
         appendLine("Perfil: ${Profiles.current.ifEmpty { "ninguno" }}")
         appendLine("Notas:")
         synchronized(notes) { notes.forEach { appendLine("  $it") } }

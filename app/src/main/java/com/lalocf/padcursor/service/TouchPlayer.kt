@@ -1,0 +1,149 @@
+package com.lalocf.padcursor.service
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.accessibilityservice.GestureDescription.StrokeDescription
+import android.graphics.Path
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.Choreographer
+import com.lalocf.padcursor.core.Pad
+import com.lalocf.padcursor.core.Prefs
+import com.lalocf.padcursor.core.Report
+import com.lalocf.padcursor.core.Spot
+import com.lalocf.padcursor.core.SpotKind
+import com.lalocf.padcursor.motor.Motor
+import com.lalocf.padcursor.motor.MotorServer
+import kotlin.math.hypot
+
+/** Varios dedos independientes sobre la pantalla. */
+interface Fingers { fun down(id: Int, x: Float, y: Float); fun move(id: Int, x: Float, y: Float); fun up(id: Int); fun clear() }
+
+/** Con el modo avanzado cada dedo se manda en el momento, sin esperar a los demás. */
+class DirectFingers(private val display: Int) : Fingers {
+    override fun down(id: Int, x: Float, y: Float) = Motor.touch(MotorServer.DOWN, id, display, x, y)
+    override fun move(id: Int, x: Float, y: Float) = Motor.touch(MotorServer.MOVE, id, display, x, y)
+    override fun up(id: Int) = Motor.touch(MotorServer.UP, id, display, 0f, 0f)
+    override fun clear() = Motor.touch(MotorServer.CANCEL, 0, display, 0f, 0f)
+}
+
+/**
+ * Sin el modo avanzado se encadenan gestos cortos con todos los dedos juntos. Un dedo nuevo espera a que acabe el
+ * trazo en curso, unos cuantos milisegundos.
+ */
+class GestureFingers(private val sv: AccessibilityService, private val display: Int, private val onCut: () -> Unit) : Fingers {
+    private class F(var x: Float, var y: Float) { var cx = x.toInt(); var cy = y.toInt(); var stroke: StrokeDescription? = null; var seen = false; var up = false; var again: FloatArray? = null; var side = 1 }
+    private val main = Handler(Looper.getMainLooper()); private val fs = LinkedHashMap<Int, F>(); private var flying = false; private var epoch = 0
+    override fun down(id: Int, x: Float, y: Float) { val f = fs[id]; if (f == null) fs[id] = F(x, y) else if (f.up) f.again = floatArrayOf(x, y) else { f.x = x; f.y = y }; pump() }
+    override fun move(id: Int, x: Float, y: Float) { val f = fs[id] ?: return; f.again?.let { it[0] = x; it[1] = y } ?: run { f.x = x; f.y = y } }
+    override fun up(id: Int) { val f = fs[id] ?: return; if (f.up && f.again != null) { f.again = null; return }; f.up = true; pump() }
+    override fun clear() { fs.values.forEach { it.up = true; it.again = null }; pump() }
+
+    private fun pump() {
+        if (flying || fs.isEmpty()) return
+        val g = GestureDescription.Builder().setDisplayId(display); val going = fs.values.any { it.stroke != null }; val closing = ArrayList<Int>()
+        for ((id, f) in fs) {
+            val old = f.stroke; val path = Path().apply { moveTo(f.cx.toFloat(), f.cy.toFloat()) }
+            f.stroke = when {
+                // Android no admite un dedo nuevo en el mismo instante en que continúa otro.
+                old == null -> StrokeDescription(path, if (going) 1 else 0, T - 1, true)
+                f.up && f.seen -> { closing.add(id); old.continueStroke(path, 0, T, false) }
+                else -> { var nx = f.x.toInt().coerceAtLeast(0); val ny = f.y.toInt().coerceAtLeast(0); if (nx == f.cx && ny == f.cy) { nx = (nx + f.side).coerceAtLeast(0); f.side = -f.side }; path.lineTo(nx.toFloat(), ny.toFloat()); f.cx = nx; f.cy = ny; old.continueStroke(path, 0, T, true) }
+            }
+            g.addStroke(f.stroke!!)
+        }
+        flying = true; val e = epoch
+        val ok = sv.dispatchGesture(g.build(), object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(d: GestureDescription?) {
+                if (e != epoch) return; flying = false
+                fs.values.forEach { it.seen = true }
+                for (id in closing) { val a = fs.remove(id)?.again; if (a != null) fs[id] = F(a[0], a[1]) }
+                pump()
+            }
+            override fun onCancelled(d: GestureDescription?) { if (e == epoch) cut() }
+        }, main)
+        if (!ok) main.post { if (e == epoch) cut() }
+    }
+    /** Android soltó todos los dedos: se vuelven a poner los que siguen presionados. */
+    private fun cut() {
+        epoch++; flying = false; val keep = fs.filterValues { !it.up || it.again != null }.mapValues { (_, f) -> f.again?.let { F(it[0], it[1]) } ?: F(f.x, f.y) }
+        fs.clear(); fs.putAll(keep); onCut(); main.postDelayed({ pump() }, 30)
+    }
+    private companion object { const val T = 12L }
+}
+
+/** Convierte los botones y joysticks en toques sobre los lugares que eligió el usuario. */
+class TouchPlayer(private val sv: PadService) : Choreographer.FrameCallback {
+    private var spots = emptyMap<String, Spot>(); private var fingers: Fingers? = null; private var direct = false
+    private val h = Handler(Looper.getMainLooper()); private val ids = HashMap<String, Int>(); private val loops = HashMap<String, Runnable>()
+    val on get() = spots.isNotEmpty()
+    /** Lo que tarda PadCursor en pasar un botón a la pantalla, en milisegundos. */
+    var lag = -1f; private set
+    private var cuts = 0; private var warned = false
+
+    fun load(l: List<Spot>) {
+        val s = sv.stage; stop(); if (l.isEmpty() || s == null) return
+        direct = sv.pro; cuts = 0; lag = -1f
+        fingers = if (direct) DirectFingers(s.display.displayId) else GestureFingers(sv, s.display.displayId) { if (++cuts == 6 && !warned) { warned = true; Report.note("Android corta los toques del juego"); sv.toast("Para que no se corten los toques, usa el modo avanzado", com.lalocf.padcursor.R.drawable.ic_info) } }
+        spots = l.associateBy { it.key }
+    }
+    fun stop() { if (lag >= 0) Report.note("Retraso de los botones: ${Math.round(lag)} ms, ${if (direct) "directo" else "por gestos"}"); loops.values.forEach { h.removeCallbacks(it) }; loops.clear(); if (ids.isNotEmpty()) fingers?.clear(); ids.clear(); spots = emptyMap(); fingers = null; looking = false }
+    fun has(k: String) = k in spots
+
+    private fun px(p: Spot) = sv.stage!!.let { p.x * it.w + it.offX }
+    private fun py(p: Spot) = sv.stage!!.let { p.y * it.h + it.offY }
+    private fun rad(p: Spot) = sv.stage!!.let { p.r * minOf(it.w, it.h) }
+    private fun put(k: String, x: Float, y: Float) {
+        val f = fingers ?: return; val old = ids[k]; if (old != null) { f.move(old, x, y); return }
+        val id = (0..9).firstOrNull { it !in ids.values } ?: return; ids[k] = id; f.down(id, x, y)
+    }
+    private fun lift(k: String) { ids.remove(k)?.let { fingers?.up(it) } }
+
+    /** Regresa true si ese botón tiene un lugar en la pantalla. at = cuándo lo presionó el usuario. */
+    fun key(k: String, down: Boolean, at: Long): Boolean {
+        val p = spots[k] ?: return false; if (sv.stage == null) return true
+        loops.remove(k)?.let { h.removeCallbacks(it) }
+        when (p.kind) {
+            SpotKind.TAP -> if (down) { put(k, px(p), py(p)); clock(at) } else lift(k)
+            SpotKind.TURBO -> if (down) { val r = object : Runnable { var n = 0; override fun run() { if (n++ % 2 == 0) put(k, px(p), py(p)) else lift(k); h.postDelayed(this, 38) } }; loops[k] = r; r.run() } else lift(k)
+            SpotKind.UP, SpotKind.DOWN, SpotKind.LEFT, SpotKind.RIGHT -> if (down) {
+                val dx = if (p.kind == SpotKind.LEFT) -1 else if (p.kind == SpotKind.RIGHT) 1 else 0; val dy = if (p.kind == SpotKind.UP) -1 else if (p.kind == SpotKind.DOWN) 1 else 0
+                val x = px(p); val y = py(p); val len = rad(p) * 2.6f; lift(k)
+                val r = object : Runnable { var i = 0; override fun run() { if (i > SWIPE) { lift(k); loops.remove(k); return }; put(k, x + dx * len * i / SWIPE, y + dy * len * i / SWIPE); i++; h.postDelayed(this, 11) } }; loops[k] = r; r.run(); clock(at)
+            } else if (ids.containsKey(k)) lift(k)
+            else -> {}
+        }
+        return true
+    }
+    private fun clock(at: Long) { if (at <= 0) return; val d = (SystemClock.uptimeMillis() - at).toFloat().coerceIn(0f, 200f); lag = if (lag < 0) d else lag * 0.85f + d * 0.15f }
+
+    /** Los joysticks se movieron. */
+    fun motion() {
+        if (sv.stage == null) return
+        for (k in STICKS) {
+            val p = spots[k] ?: continue; val x = if (k == Spot.LS) Pad.lx else Pad.rx; val y = if (k == Spot.LS) Pad.ly else Pad.ry; val m = hypot(x, y)
+            if (p.kind == SpotKind.JOY) {
+                if (m > Prefs.deadzone) { val c = if (m > 1f) 1f / m else 1f; if (k !in ids) put(k, px(p), py(p)); put(k, px(p) + x * c * rad(p), py(p) + y * c * rad(p)) } else lift(k)
+            } else if (m > Prefs.deadzone && !looking) { looking = true; last = 0; Choreographer.getInstance().postFrameCallback(this) }
+        }
+    }
+    // La cámara: el dedo avanza a la velocidad del joystick y, al llegar a la orilla de su zona, vuelve a empezar.
+    private var looking = false; private var last = 0L; private var ax = 0f; private var ay = 0f; private var skip = 0
+    override fun doFrame(ns: Long) {
+        val s = sv.stage; val k = STICKS.firstOrNull { spots[it]?.kind == SpotKind.LOOK }; val p = spots[k]
+        if (!looking || s == null || p == null) { looking = false; return }
+        val dt = if (last == 0L) 0.008f else ((ns - last) / 1e9f).coerceIn(0.001f, 0.04f); last = ns
+        val x = if (k == Spot.LS) Pad.lx else Pad.rx; val y = if (k == Spot.LS) Pad.ly else Pad.ry; val m = hypot(x, y); val dz = Prefs.deadzone
+        if (m <= dz) { looking = false; lift(k!!); return }
+        if (skip > 0) skip--
+        else if (k !in ids) { ax = 0f; ay = 0f; put(k!!, px(p), py(p)) }
+        else {
+            val c = ((m - dz) / (Prefs.outer - dz).coerceAtLeast(0.1f)).coerceIn(0f, 1f).let { it * it } / m * minOf(s.w, s.h) * 1.3f * Prefs.touchLook * dt
+            ax += x * c; ay += y * c
+            if (hypot(ax, ay) > rad(p) * 1.6f) { lift(k!!); skip = 2 } else put(k!!, px(p) + ax, py(p) + ay)
+        }
+        Choreographer.getInstance().postFrameCallback(this)
+    }
+    private companion object { val STICKS = arrayOf(Spot.LS, Spot.RS); const val SWIPE = 7 }
+}

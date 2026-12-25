@@ -87,7 +87,7 @@ class MainActivity : Activity() {
         window.setDecorFitsSystemWindows(false)
         build()
         // Abrir directo una hoja, por ejemplo desde un aviso.
-        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "perfiles" -> profileSheet(); "combinacion" -> newCombo { show(Tab.PAD) }; "calibrar" -> StickCheck(this).start(); "colores" -> matchColors(intent.getIntExtra("at", 0)); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
+        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "perfiles" -> profileSheet(); "combinacion" -> newCombo { show(Tab.PAD) }; "calibrar" -> StickCheck(this).start(); "herramienta" -> tool(Tool.values()[intent.getIntExtra("at", 0).coerceIn(0, Tool.values().size - 1)]); "colores" -> matchColors(intent.getIntExtra("at", 0)); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab.ordinal) }
 

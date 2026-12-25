@@ -1,0 +1,57 @@
+package com.lalocf.padcursor.service
+
+import android.graphics.Rect
+import android.view.accessibility.AccessibilityWindowInfo
+import com.lalocf.padcursor.R
+import com.lalocf.padcursor.core.Report
+import com.lalocf.padcursor.motor.Motor
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Mueve la ventana que está bajo el cursor, en DeX o en el escritorio de Android. Con el modo avanzado cambia su
+ * lugar y su tamaño directo; sin él, la arrastra de su barra de arriba.
+ */
+class WindowMover(private val sv: PadService, private val finger: VirtualFinger) {
+    var on = false; private set
+    private var task = 0; private val r = Rect(); private var fx = 0f; private var fy = 0f; private var fw = 0f; private var fh = 0f; private var sent = Rect()
+    private var hx = 0f; private var hy = 0f; private var before: Rect? = null
+
+    fun begin(): Boolean {
+        val s = sv.stage ?: return false; val id = s.display.displayId; val x = s.screenX.toInt(); val y = s.screenY.toInt()
+        if (sv.systemPointer) { sv.toast("Esto funciona con el cursor de PadCursor", R.drawable.ic_window); return false }
+        if (sv.pro) Motor.windowAt(id, x, y)?.let { (t, b) -> if (Motor.canMove(t, b)) { task = t; if (before != null && lastTask != t) before = null; lastTask = t; take(b); on = true; Report.note("Ventana $t: $b"); return true } }
+        val b = floating(id, x, y) ?: run { sv.toast("Esto mueve ventanas sueltas, como las de DeX", R.drawable.ic_window); return false }
+        task = 0; take(b); hx = b.exactCenterX(); hy = b.top + s.density * 13f; finger.down(id, hx, hy); on = true
+        return true
+    }
+    private var lastTask = 0
+    private fun take(b: Rect) { r.set(b); sent = Rect(b); fx = b.left.toFloat(); fy = b.top.toFloat(); fw = b.width().toFloat(); fh = b.height().toFloat() }
+    private fun floating(display: Int, x: Int, y: Int): Rect? {
+        val s = sv.stage ?: return null; val b = Rect()
+        for (w in sv.windowsOnAllDisplays.get(display) ?: return null) { if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue; w.getBoundsInScreen(b); if (!b.contains(x, y)) continue; return if (b.width() < s.w * 0.97f || b.height() < s.h * 0.8f) b else null }
+        return null
+    }
+    /** El joystick del cursor la lleva y el otro cambia su tamaño. */
+    fun frame(dx: Float, dy: Float, gx: Float, gy: Float) {
+        val s = sv.stage ?: return
+        if (task == 0) { if (dx != 0f || dy != 0f) { hx = (hx + dx).coerceIn(s.offX + 1f, s.offX + s.w - 2f); hy = (hy + dy).coerceIn(s.offY + 1f, s.offY + s.h - 2f); finger.move(hx, hy) }; return }
+        if (gx != 0f || gy != 0f) { fw = (fw + gx).coerceIn(minOf(s.w, s.h) * 0.28f, s.w.toFloat()); fh = (fh + gy).coerceIn(minOf(s.w, s.h) * 0.24f, s.h.toFloat()) }
+        val area = s.area(); fx = (fx + dx).coerceIn(area.left - fw * 0.75f, area.right - fw * 0.25f); fy = (fy + dy).coerceIn(area.top.toFloat(), area.bottom - fh * 0.15f)
+        push()
+    }
+    private fun push() { r.set(fx.roundToInt(), fy.roundToInt(), (fx + fw).roundToInt(), (fy + fh).roundToInt()); if (r != sent) { sent.set(r); Motor.moveWindow(task, r) } }
+    /** Cruceta: a una mitad, a toda el área, o como estaba. */
+    fun snap(x: Int, y: Int) {
+        val s = sv.stage ?: return
+        if (task == 0) { sv.toast("Acomodarla así necesita el modo avanzado", R.drawable.ic_window); return }
+        val a = s.area(); if (before == null || abs(fw - a.width() / 2f) > 3f && abs(fw - a.width()) > 3f) before = Rect(r)
+        when {
+            x != 0 -> { fw = a.width() / 2f; fh = a.height().toFloat(); fx = if (x < 0) a.left.toFloat() else a.left + fw; fy = a.top.toFloat() }
+            y < 0 -> { fx = a.left.toFloat(); fy = a.top.toFloat(); fw = a.width().toFloat(); fh = a.height().toFloat() }
+            else -> { val b = before; if (b != null && (b.width() < a.width() - 3)) take(b) else { fw = a.width() * 0.6f; fh = a.height() * 0.7f; fx = a.left + (a.width() - fw) / 2; fy = a.top + (a.height() - fh) / 2 } }
+        }
+        sent = Rect(); push(); s.moveTo(r.centerX() - s.offX, r.centerY() - s.offY)
+    }
+    fun end() { if (!on) return; on = false; if (task == 0) finger.up() }
+}

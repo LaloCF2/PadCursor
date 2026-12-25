@@ -13,8 +13,11 @@ import java.nio.ByteOrder
  * Puente para jugar: toma el control real para sí y le entrega al juego uno virtual igual, al que se le suma
  * el giro. Así el juego ve un solo joystick que ya viene inclinado, sin enterarse de nada más.
  * La vibración que pide el juego regresa al control real.
+ * Con grab en false solo mira: el juego conserva su control y aquí se avisa qué se está presionando.
  */
-class GameBridge(private val vendor: Int, private val product: Int, private val back: IBinder?) {
+class GameBridge(private val vendor: Int, private val product: Int, private val back: IBinder?, private val grab: Boolean = true) {
+    /** A quién avisarle cómo va el control. */
+    @Volatile var watcher: IBinder? = null
     private var fd: FileDescriptor? = null
     private var out: Uhid? = null
     @Volatile private var open = false
@@ -30,9 +33,10 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
     fun start(): String {
         val node = find() ?: return "no se encontró el control"
         val f = Os.open(node, OsConstants.O_RDONLY, 0); fd = f   // Shizuku solo puede abrirlo para leer; con eso basta para tomarlo.
+        if (!grab) { open = true; thread = Thread({ loop(f) }, "mirar").apply { isDaemon = true; start() }; return "" }
         // EVIOCGRAB: desde aquí Android deja de recibir el control real; al cerrar el archivo lo recupera.
-        val grab = Os::class.java.getMethod("ioctlInt", FileDescriptor::class.java, Int::class.javaPrimitiveType)
-        try { grab.invoke(null, f, 0x40044590) } catch (e: Exception) { runCatching { Os.close(f) }; fd = null; return "no se pudo tomar el control: ${e.cause ?: e}" }
+        val take = Os::class.java.getMethod("ioctlInt", FileDescriptor::class.java, Int::class.javaPrimitiveType)
+        try { take.invoke(null, f, 0x40044590) } catch (e: Exception) { runCatching { Os.close(f) }; fd = null; return "no se pudo tomar el control: ${e.cause ?: e}" }
         out = Uhid("PadCursor Gamepad", 0x045e, 0x0b13, Uhid.BUS_BLUETOOTH, MAP) { d -> rumble(d) }
         open = true
         thread = Thread({ loop(f) }, "puente").apply { isDaemon = true; priority = Thread.MAX_PRIORITY; start() }
@@ -69,14 +73,17 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
     private fun loop(f: FileDescriptor) {
         val raw = ByteArray(24 * 64); val b = ByteBuffer.wrap(raw).order(ByteOrder.nativeOrder())
         val poll = StructPollfd().apply { fd = f; events = OsConstants.POLLIN.toShort() }
-        send()
+        send(); var told = 0L; var dirty = true
         while (open) try {
-            if (Os.poll(arrayOf(poll), 200) <= 0) continue
+            val got = Os.poll(arrayOf(poll), if (dirty && watcher != null) 12 else 200) > 0
+            // Para dibujarlo basta con avisar unas 60 veces por segundo.
+            if (dirty && watcher != null) { val t = android.os.SystemClock.uptimeMillis(); if (t - told >= 14) { told = t; dirty = false; tell() } }
+            if (!got) continue
             val n = Os.read(f, raw, 0, raw.size); if (n <= 0) break
             for (i in 0 until n / 24) {
                 val type = b.getShort(i * 24 + 16).toInt(); val code = b.getShort(i * 24 + 18).toInt() and 0xFFFF; val v = b.getInt(i * 24 + 20)
                 when (type) {
-                    0 -> if (code == 0) send()
+                    0 -> if (code == 0) { dirty = true; send() }
                     1 -> { val k = swap(code) - 0x130; if (k in 0..14) buttons = if (v != 0) buttons or (1 shl k) else buttons and (1 shl k).inv() }
                     3 -> value[code] = v
                 }
@@ -89,15 +96,24 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
     private fun axis(c: Int): Float { val a = axes[c] ?: return 0f; val v = value[c] ?: return 0f; val mid = (a.max + a.min) / 2f; return ((v - mid) / ((a.max - a.min) / 2f)).coerceIn(-1f, 1f) }
     private fun trigger(c: Int): Float { val a = axes[c] ?: return 0f; return (((value[c] ?: a.min) - a.min).toFloat() / (a.max - a.min).coerceAtLeast(1)).coerceIn(0f, 1f) }
 
+    private fun tell() {
+        val w = watcher ?: return; val r = 3 in axes && 4 in axes; val p = Parcel.obtain()
+        try {
+            p.writeFloatArray(floatArrayOf(axis(0), axis(1), axis(if (r) 3 else 2), axis(if (r) 4 else 5), pull(if (r) 2 else 10, 8), pull(if (r) 5 else 9, 9)))
+            p.writeInt(value[0x10]?.coerceIn(-1, 1) ?: 0); p.writeInt(value[0x11]?.coerceIn(-1, 1) ?: 0); p.writeInt(buttons); w.transact(2, p, null, IBinder.FLAG_ONEWAY)
+        } catch (_: Exception) { watcher = null } finally { p.recycle() }
+    }
+    private fun pull(axisCode: Int, digital: Int) = maxOf(trigger(axisCode), if (axisCode !in axes && buttons and (1 shl digital) != 0) 1f else 0f)
+
     fun tilt(s: Float, x: Float, y: Float) { steer = s; aimX = x; aimY = y; if (open) send() }
 
     private fun send() {
+        if (!grab) return
         val r = 3 in axes && 4 in axes   // RX y RY: entonces Z y RZ son los gatillos
         val d = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN)
         fun put(v: Float) { d.putShort(((v.coerceIn(-1f, 1f) + 1f) * 32767.5f).toInt().coerceIn(0, 65535).toShort()) }
         d.put(1)
         put(axis(0) + steer); put(axis(1)); put(axis(if (r) 3 else 2) + aimX); put(axis(if (r) 4 else 5) + aimY)
-        fun pull(axisCode: Int, digital: Int) = maxOf(trigger(axisCode), if (axisCode !in axes && buttons and (1 shl digital) != 0) 1f else 0f)
         d.putShort((pull(if (r) 2 else 10, 8) * 1023).toInt().toShort()); d.putShort((pull(if (r) 5 else 9, 9) * 1023).toInt().toShort())
         val hx = value[0x10]?.coerceIn(-1, 1) ?: 0; val hy = value[0x11]?.coerceIn(-1, 1) ?: 0
         d.put(HAT[(hy + 1) * 3 + hx + 1].toByte()); d.putShort(buttons.toShort())

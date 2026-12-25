@@ -42,6 +42,8 @@ enum class Touchy(val title: String, val note: String, val curve: Float, val smo
     PRECISE("Preciso", "Lento al centro, para botones chiquitos.", 2.7f, 1.15f, 0f, 0.35f), EVEN("Equilibrado", "El de siempre.", 2f, 1f, 0f, 0f),
     QUICK("Ágil", "Responde de inmediato y acelera a fondo.", 1.5f, 0.45f, 0.6f, 0f), LAZY("Relajado", "Suave, para ver videos o leer.", 2.2f, 2f, 0f, 0.2f), CUSTOM("A mi gusto", "", 0f, 0f, 0f, 0f)
 }
+enum class PadViewPlace(val title: String, val x: Float, val y: Float) { TOP_LEFT("Arriba izquierda", 0f, 0f), TOP("Arriba", 0.5f, 0f), TOP_RIGHT("Arriba derecha", 1f, 0f), BOTTOM_LEFT("Abajo izquierda", 0f, 1f), BOTTOM("Abajo", 0.5f, 1f), BOTTOM_RIGHT("Abajo derecha", 1f, 1f) }
+enum class PadViewStyle(val title: String) { FULL("Completo"), LINE("Solo contorno"), KEYS("Solo botones") }
 enum class XboxGlow(val title: String, val code: Int) { STILL("Fija", 1), BLINK("Parpadeo lento", 4), FADE("Respirar", 8), FAST("Respirar rápido", 9) }
 enum class Saver(val title: String) { OFF("Nunca"), AUTO("Con poca batería"), ON("Siempre") }
 enum class PadUse(val title: String) { CURSOR("Mover el cursor"), SYSTEM("Dejarlo a Android") }
@@ -93,7 +95,14 @@ object Prefs {
         override fun getString(k: String?, d: String?) = runCatching { s.getString(k, d) }.getOrDefault(d)
         override fun getStringSet(k: String?, d: MutableSet<String>?) = runCatching { s.getStringSet(k, d) }.getOrDefault(d)
     }
-    fun init(ctx: Context) { sp = Safe(ctx.getSharedPreferences("padcursor", Context.MODE_PRIVATE)) }
+    fun init(ctx: Context) { sp = Safe(ctx.getSharedPreferences("padcursor", Context.MODE_PRIVATE)); upgrade() }
+    /** Agrega las combinaciones nuevas a una lista guardada con una versión anterior, sin tocar las del usuario. */
+    private fun upgrade() {
+        if (sp.getInt("combosV", 1) >= 2) return
+        val old = sp.getString("list_comboLines", null); val e = sp.edit().putInt("combosV", 2)
+        if (old != null) { val now = old.split('\n').mapNotNull { Combo.parse(it) }; e.putString("list_comboLines", (now + Combo.added.mapNotNull { Combo.parse(it) }.filter { n -> now.none { it.same(n.keys) } }).joinToString("\n") { it.line }) }
+        e.apply(); comboCache = null
+    }
     fun listen(l: () -> Unit) { listeners.add(l) }
     fun unlisten(l: () -> Unit) { listeners.remove(l) }
     private fun changed() { listeners.forEach { it() } }
@@ -178,7 +187,7 @@ object Prefs {
     fun setSticks(pad: String, v: FloatArray?) = put { if (v == null) remove("cal_$pad") else putString("cal_$pad", v.joinToString(",")) }
 
     // ---- Combinaciones
-    private var comboLines by L(Combo.defaults)
+    private var comboLines by L(Combo.defaults + Combo.added)
     private var comboCache: List<Combo>? = null; init { forget.add { comboCache = null } }
     var combos: List<Combo>
         get() = comboCache ?: comboLines.mapNotNull { Combo.parse(it) }.also { comboCache = it }
@@ -319,6 +328,42 @@ object Prefs {
     fun mouseSide(back: Boolean) = Bind.parse(sp.getString("mouse_$back", null))
     fun setMouseSide(back: Boolean, b: Bind?) = put { if (b == null || b.action == PadAction.NONE) remove("mouse_$back") else putString("mouse_$back", b.key) }
 
+    // ---- Botones sobre juegos táctiles (apagado de inicio)
+    var touchMap by B(false)
+    var touchShow by F(0.4f)
+    var touchLook by F(1f)
+    fun touchLine(p: String, wide: Boolean) = sp.getString("touch_${p}_${if (wide) "h" else "v"}", null)
+    fun setTouchLine(p: String, wide: Boolean, v: String?) = put { val k = "touch_${p}_${if (wide) "h" else "v"}"; if (v == null) remove(k) else putString(k, v) }
+
+    fun touchApps() = sp.all.keys.filter { it.startsWith("touch_") }.map { it.removePrefix("touch_").dropLast(2) }.distinct().sorted()
+
+    // ---- Macros (apagadas de inicio)
+    var macros by B(false)
+    var macroIds by L(emptyList())
+    fun macroLine(id: Int) = sp.getString("macro_$id", null)
+    fun setMacroLine(id: Int, v: String?) = put { if (v == null) remove("macro_$id") else putString("macro_$id", v) }
+
+    // ---- Lupa, salto de consola, gestos y copiado
+    var lens by B(false)
+    var lensScale by F(2f)
+    var lensSize by F(1f)
+    /** Marco alrededor del botón al que saltó la cruceta, como en una consola. */
+    var focusFrame by B(true)
+    var focusScroll by B(true)
+    var ownStrokes by L(emptyList())
+    fun strokeBind(id: String) = Bind.parse(sp.getString("stroke_$id", null))
+    fun setStrokeBind(id: String, b: Bind?) = put { if (b == null) remove("stroke_$id") else putString("stroke_$id", b.key) }
+    var clipsOn by B(true)
+    /** Lo copiado se queda en el equipo: no va en los perfiles ni en el respaldo. */
+    var clipLines by L(emptyList(), quiet = true)
+
+    // ---- Control en pantalla
+    var padView by B(false)
+    var padViewSize by F(0.42f)
+    var padViewAlpha by F(0.9f)
+    var padViewPlace by E(PadViewPlace.values(), PadViewPlace.TOP_RIGHT)
+    var padViewStyle by E(PadViewStyle.values(), PadViewStyle.FULL)
+
     // ---- App
     var theme by E(ThemeMode.values(), ThemeMode.AUTO)
     var backdrop by E(Backdrop.values(), Backdrop.BLUE)
@@ -350,7 +395,7 @@ object Prefs {
 
     // ---- Perfiles y respaldo
     /** Lo que es de cada equipo y no de un perfil. */
-    private val fixed = listOf("cal_", "led_", "use_", "map_", "axes_", "gear", "learned", "list_recent", "paused")
+    private val fixed = listOf("cal_", "led_", "use_", "map_", "axes_", "gear", "learned", "list_recent", "list_clip", "paused")
     private fun own(k: String) = k == "pausedApps" || fixed.none { k.startsWith(it) }
     fun dump() = org.json.JSONObject().also { j ->
         sp.all.filterKeys(::own).forEach { (k, v) ->
@@ -370,6 +415,7 @@ object Prefs {
                 }
             }
         }
+        upgrade()
     }
 
     fun resetAll() { forget.forEach { it() }; put { clear() }; forget.forEach { it() } }

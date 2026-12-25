@@ -15,6 +15,17 @@ import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.core.Report
 import com.lalocf.padcursor.core.ScreenKind
 import com.lalocf.padcursor.core.Screens
+import com.lalocf.padcursor.core.PadViewStyle
+import com.lalocf.padcursor.core.Spot
+import com.lalocf.padcursor.overlay.ClipsView
+import com.lalocf.padcursor.overlay.FocusView
+import com.lalocf.padcursor.overlay.InkView
+import com.lalocf.padcursor.overlay.LensView
+import com.lalocf.padcursor.overlay.TouchEditor
+import com.lalocf.padcursor.overlay.TouchHints
+import com.lalocf.padcursor.ui.ControllerView
+import com.lalocf.padcursor.ui.Fonts
+import com.lalocf.padcursor.ui.Pal
 import com.lalocf.padcursor.overlay.CursorLayer
 import com.lalocf.padcursor.overlay.CursorSurface
 import com.lalocf.padcursor.overlay.CursorView
@@ -36,6 +47,10 @@ class Stage(private val service: PadService, val display: Display) {
     val wheel = WheelView(ctx)
     val switcher = SwitcherView(ctx)
     val help = HelpView(ctx)
+    val focus = FocusView(ctx)
+    val ink = InkView(ctx)
+    val clips = ClipsView(ctx)
+    val lens = LensView(ctx)
     private val pill = PillView(ctx)
     private var kb: KeyboardView? = null
     private var attached = false
@@ -53,6 +68,11 @@ class Stage(private val service: PadService, val display: Display) {
     var y = 0f; private set
     val screenX get() = x + origin[0]
     val screenY get() = y + origin[1]
+    val offX get() = origin[0].toFloat()
+    val offY get() = origin[1].toFloat()
+    val density = ctx.resources.displayMetrics.density
+    /** La pantalla sin sus barras: hasta dónde puede crecer una ventana. */
+    fun area(): Rect { val m = wm.maximumWindowMetrics; val i = m.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars()); return Rect(origin[0] + i.left, origin[1] + i.top, origin[0] + w - i.right, origin[1] + h - i.bottom) }
 
     private val params = LayoutParams(
         LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -71,10 +91,10 @@ class Stage(private val service: PadService, val display: Display) {
         val b = wm.maximumWindowMetrics.bounds
         w = b.width(); h = b.height(); x = w / 2f; y = h / 2f
         cursor = runCatching { CursorSurface(ctx, wm, LayoutParams().apply { copyFrom(params); title = "PadCursor cursor" }) { service.cool } }.getOrElse { Report.note("Cursor en capa completa: $it"); CursorLayer(ctx).also { layer = it } }
-        listOfNotNull<View>(wheel, switcher, help, layer, pill).forEach { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        listOfNotNull<View>(lens, focus, ink, wheel, switcher, help, clips, layer, pill).forEach { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         // Mientras no hay rueda ni avisos, esta ventana se esconde por completo para no gastar nada.
-        root.viewTreeObserver.addOnGlobalLayoutListener { if (layer == null && root.visibility == View.VISIBLE && !wheel.isShown && !switcher.isShown && !help.isShown && !pill.isShown) root.visibility = View.GONE }
+        root.viewTreeObserver.addOnGlobalLayoutListener { if (layer == null && root.visibility == View.VISIBLE && !wheel.isShown && !switcher.isShown && !help.isShown && !pill.isShown && !focus.isShown && !ink.isShown && !clips.isShown && !lens.isShown) root.visibility = View.GONE }
         ctx.registerComponentCallbacks(configs)
         wm.addView(root, params); wm.addView(awake, awakeParams); attached = true
         if (layer == null) root.visibility = View.GONE
@@ -86,7 +106,7 @@ class Stage(private val service: PadService, val display: Display) {
     }
 
     fun detach() {
-        hideKeyboard(false)
+        hideKeyboard(false); closeEditor(); hints(null); padView(false)
         if (::cursor.isInitialized) cursor.close()
         ctx.unregisterComponentCallbacks(configs)
         if (attached) { runCatching { wm.removeViewImmediate(root) }; runCatching { wm.removeViewImmediate(awake) } }
@@ -102,7 +122,9 @@ class Stage(private val service: PadService, val display: Display) {
         if (nw <= 0 || nh <= 0) return
         val fx = x / w.coerceAtLeast(1); val fy = y / h.coerceAtLeast(1)
         w = nw; h = nh; kind = Screens.kind(ctx, display)
-        applyStyle(); cursor.jumped(); moveTo(fx * w, fy * h)
+        applyStyle(); cursor.jumped(); moveTo(fx * w, fy * h); focus.hide()
+        if (viewer != null) { padView(false); padView(true) }
+        service.turned()
         kb?.let { v -> v.post { layoutKeyboard() } }
     }
 
@@ -112,6 +134,7 @@ class Stage(private val service: PadService, val display: Display) {
         // En pantallas grandes todo se ve de más lejos o más cerca según el tamaño real: la rueda ocupa menos.
         wheel.radius = unit * (if (kind == ScreenKind.PHONE) 285f else 215f) * Prefs.wheelSize
         switcher.unit = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f
+        focus.unit = unit; lens.unit = unit; ink.unit = unit; clips.unit = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f
         cursor.restyle()
         kb?.let { it.glass = if (gameGlass) Prefs.kbGameOpacity else Prefs.kbOpacity; it.restyle(); layoutKeyboard() }
     }
@@ -129,6 +152,34 @@ class Stage(private val service: PadService, val display: Display) {
 
     // --- Rueda y cambiador de apps ---
     fun openSwitcher(l: List<String>, start: Int) { raise(); switcher.show(l, start) }
+    fun openClips() { raise(); clips.show() }
+    fun lensAt(x: Float, y: Float) { raise(); lens.at(x, y) }
+    fun startInk() { raise(); ink.begin(x, y) }
+    fun focusOn(r: Rect) { raise(); focus.show(r, offX, offY) }
+
+    // --- Capas aparte: se quitan por completo cuando no se usan ---
+    private fun layerParams(name: String, touch: Boolean) = LayoutParams().apply { copyFrom(params); title = name; if (touch) flags = flags and LayoutParams.FLAG_NOT_TOUCHABLE.inv() }
+    private fun drop(v: View?) { v?.let { runCatching { wm.removeViewImmediate(it) } } }
+
+    private var hints: View? = null
+    /** Dónde está cada botón puesto sobre el juego; null los quita. */
+    fun hints(l: List<Spot>?) { drop(hints); hints = null; if (l.isNullOrEmpty() || Prefs.touchShow < 0.03f) return; val v = TouchHints(ctx, l); hints = v; runCatching { wm.addView(v, layerParams("PadCursor botones", false)) } }
+
+    var editor: TouchEditor? = null; private set
+    fun openEditor(l: List<Spot>, done: (List<Spot>) -> Unit) { closeEditor(); val v = TouchEditor(ctx, l) { closeEditor(); done(it) }; editor = v; runCatching { wm.addView(v, layerParams("PadCursor editor", true)) }.onFailure { editor = null; Report.note("Editor: $it") } }
+    fun closeEditor() { drop(editor); editor = null }
+
+    private var viewer: ControllerView? = null; private var viewerLook = ""
+    /** El control dibujado en una esquina, para que se vea en los videos. */
+    fun padView(on: Boolean) {
+        val look = "${Prefs.padViewSize}${Prefs.padViewAlpha}${Prefs.padViewPlace}${Prefs.padViewStyle}${Prefs.color}${Prefs.backdrop}$w"
+        if (on && viewer != null && look == viewerLook) return
+        drop(viewer); viewer = null; if (!on) return
+        Fonts.load(ctx); viewerLook = look; val s = (minOf(w, h) * Prefs.padViewSize).toInt().coerceAtLeast(120); val hh = s * 272 / 400; val m = (24f * unit).toInt(); val a = area(); val at = Prefs.padViewPlace
+        val v = ControllerView(ctx, Pal(true, Prefs.color, Prefs.backdrop), Prefs.padViewStyle).apply { alpha = Prefs.padViewAlpha }
+        val lp = layerParams("PadCursor control", false).apply { width = s; height = hh; x = a.left - origin[0] + m + ((a.width() - s - m * 2) * at.x).toInt(); y = a.top - origin[1] + m + ((a.height() - hh - m * 2) * at.y).toInt() }
+        viewer = v; runCatching { wm.addView(v, lp) }.onFailure { viewer = null }
+    }
     fun openHelp() { raise(); help.show() }
     fun openWheel() { raise(); wheel.show(x, y, w.toFloat(), h.toFloat()) }
 

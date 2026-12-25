@@ -1,7 +1,6 @@
 package com.lalocf.padcursor.service
 
 import android.accessibilityservice.AccessibilityService
-import android.graphics.Point
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
@@ -25,7 +24,7 @@ class ElementFinder(private val service: AccessibilityService) {
     fun invalidate() { cacheAt = 0 }
     fun close() { worker.shutdownNow() }
 
-    fun jump(displayId: Int, fromX: Int, fromY: Int, dx: Int, dy: Int, result: (Point?) -> Unit) {
+    fun jump(displayId: Int, fromX: Int, fromY: Int, dx: Int, dy: Int, result: (Rect?) -> Unit) {
         if (working) return
         working = true
         worker.execute {
@@ -152,7 +151,7 @@ class ElementFinder(private val service: AccessibilityService) {
         return out
     }
 
-    private fun nearest(all: List<Rect>, x: Int, y: Int, dx: Int, dy: Int): Point? {
+    private fun nearest(all: List<Rect>, x: Int, y: Int, dx: Int, dy: Int): Rect? {
         var best: Rect? = null; var bestScore = Float.MAX_VALUE
         for (r in all) {
             val ox = r.centerX() - x; val oy = r.centerY() - y
@@ -163,7 +162,7 @@ class ElementFinder(private val service: AccessibilityService) {
             val score = along + across * 2.4f + abs(if (dx != 0) oy else ox) * 0.15f
             if (score < bestScore) { bestScore = score; best = r }
         }
-        return best?.let { Point(it.centerX(), it.centerY()) }
+        return best
     }
     private fun gap(v: Int, a: Int, b: Int) = if (v < a) a - v else if (v > b) v - b else 0
 }

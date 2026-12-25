@@ -29,8 +29,13 @@ class MotorServer : Binder() {
                 KEY -> key(data.readInt(), data.readInt())
                 MOUSE_ON -> { if (data.readInt() == 1) mouse = mouse ?: Uhid("PadCursor Mouse", 0x1209, 0x5061, Uhid.BUS_VIRTUAL, MOUSE_MAP) {} else { mouse?.close(); mouse = null }; reply?.writeInt(1) }
                 MOUSE -> moveMouse(data.readInt(), data.readInt(), data.readInt(), data.readInt(), data.readInt())
-                GAME_ON -> { val v = data.readInt(); val p = data.readInt(); val cb = data.readStrongBinder(); game?.close(); val g = GameBridge(v, p, cb); game = g; reply?.writeString(g.start()) }
-                GAME_OFF -> { game?.close(); game = null; reply?.writeInt(1) }
+                GAME_ON -> { val v = data.readInt(); val p = data.readInt(); val cb = data.readStrongBinder(); game?.close(); eyes?.close(); eyes = null; val g = GameBridge(v, p, cb).also { it.watcher = watcher }; game = g; reply?.writeString(g.start()) }
+                GAME_OFF -> { game?.close(); game = null; look(); reply?.writeInt(1) }
+                WATCH -> { watchV = data.readInt(); watchP = data.readInt(); watcher = data.readStrongBinder(); game?.watcher = watcher; look() }
+                TOUCH -> touch(data.readInt(), data.readInt(), data.readInt(), data.readFloat(), data.readFloat())
+                PAD_KEY -> padKey(data.readInt(), data.readInt() == 1, data.readInt())
+                WIN_AT -> { val d = data.readInt(); val x = data.readInt(); val y = data.readInt(); reply?.writeString(windowAt(d, x, y)) }
+                WIN_SET -> { val id = data.readInt(); val r = android.graphics.Rect(data.readInt(), data.readInt(), data.readInt(), data.readInt()); resize(id, r); reply?.writeString("ok") }
                 TILT -> game?.tilt(data.readFloat(), data.readFloat(), data.readFloat())
                 VIBRATE_PADS -> { val on = data.readInt(); reply?.writeString(shell("settings", "put", "system", "vibrate_input_devices", "$on")) }
                 PAD_OFF -> { val id = data.readInt(); reply?.writeString(padOff(id)) }
@@ -38,7 +43,7 @@ class MotorServer : Binder() {
                 BRIGHT -> { val d = data.readInt(); reply?.writeString(bright(d)) }
                 USB_GRANT -> { val n = data.readString().orEmpty(); val uid = data.readInt(); reply?.writeString(usbGrant(n, uid)) }
                 VERSION_ASK -> reply?.writeInt(VERSION)
-                DESTROY -> { mouse?.close(); game?.close(); exitProcess(0) }
+                DESTROY -> { mouse?.close(); game?.close(); eyes?.close(); exitProcess(0) }
                 else -> return super.onTransact(code, data, reply, flags)
             }
         } catch (e: Throwable) {
@@ -88,6 +93,58 @@ class MotorServer : Binder() {
         }
     }
 
+    // ---- Varios dedos a la vez, para los botones puestos sobre un juego
+    private val fingers = LinkedHashMap<Int, FloatArray>(); private var fingersAt = 0L
+    private val many = Array(10) { MotionEvent.PointerProperties() }; private val spots = Array(10) { MotionEvent.PointerCoords() }
+    private fun touch(kind: Int, id: Int, display: Int, x: Float, y: Float) {
+        if (kind == CANCEL) { if (fingers.isNotEmpty()) sendTouch(MotionEvent.ACTION_CANCEL, display); fingers.clear(); return }
+        val f = fingers[id]
+        when (kind) {
+            DOWN, MOVE -> {
+                if (f != null) { f[0] = x; f[1] = y; sendTouch(MotionEvent.ACTION_MOVE, display); return }
+                if (kind == MOVE || fingers.size >= 10) return
+                fingers[id] = floatArrayOf(x, y); if (fingers.size == 1) fingersAt = SystemClock.uptimeMillis()
+                sendTouch(if (fingers.size == 1) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_POINTER_DOWN or ((fingers.size - 1) shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), display)
+            }
+            UP -> { if (f == null) return; val i = fingers.keys.indexOf(id); sendTouch(if (fingers.size == 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_POINTER_UP or (i shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), display); fingers.remove(id) }
+        }
+    }
+    private fun sendTouch(action: Int, display: Int) {
+        var i = 0; for ((id, p) in fingers) { many[i].apply { clear(); this.id = id; toolType = MotionEvent.TOOL_TYPE_FINGER }; spots[i].apply { clear(); x = p[0]; y = p[1]; pressure = 1f; size = 1f }; i++ }
+        val e = MotionEvent.obtain(fingersAt, SystemClock.uptimeMillis(), action, i, many, spots, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        setDisplay.invoke(e, display); inject.invoke(inputManager, e, 0); e.recycle()
+    }
+    /** Botón de control, para repetir una macro dentro de un juego que sí acepta mando. */
+    private var padAt = 0L
+    private fun padKey(code: Int, down: Boolean, display: Int) {
+        val now = SystemClock.uptimeMillis(); if (down) padAt = now
+        val e = KeyEvent(if (padAt == 0L) now else padAt, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, code, 0, 0, -1, 0, 0, if (code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) InputDevice.SOURCE_DPAD else InputDevice.SOURCE_GAMEPAD)
+        setDisplay.invoke(e, display); inject.invoke(inputManager, e, 0)
+    }
+
+    // ---- Ventanas sueltas (DeX y escritorio de Android)
+    private val tasks by lazy { Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null)!! }
+    /** La ventana suelta que está en ese punto: "tarea,izquierda,arriba,derecha,abajo", o vacío. */
+    private fun windowAt(display: Int, x: Int, y: Int): String {
+        val m = tasks.javaClass.methods.first { it.name == "getTasks" && it.parameterTypes.size >= 3 }
+        val l = m.invoke(tasks, *(arrayOf<Any>(40, false, false, display).copyOf(m.parameterTypes.size))) as List<*>
+        for (t in l) {
+            t as android.app.ActivityManager.RunningTaskInfo; val k = t.javaClass
+            if (k.getField("displayId").getInt(t) != display || !k.getField("isVisible").getBoolean(t)) continue
+            val w = k.getMethod("getConfiguration").invoke(t).let { it.javaClass.getField("windowConfiguration").get(it)!! }
+            val b = w.javaClass.getMethod("getBounds").invoke(w) as android.graphics.Rect; if (!b.contains(x, y)) continue
+            // 5 = ventana suelta. Si la de arriba ocupa toda la pantalla, no hay nada que mover.
+            return if (w.javaClass.getMethod("getWindowingMode").invoke(w) == 5) "${t.taskId},${b.left},${b.top},${b.right},${b.bottom}" else ""
+        }
+        return ""
+    }
+    private val resizer by lazy { tasks.javaClass.methods.first { it.name == "resizeTask" && it.parameterTypes.size == 3 } }
+    private fun resize(id: Int, r: android.graphics.Rect) { try { resizer.invoke(tasks, id, r, 1) } catch (e: java.lang.reflect.InvocationTargetException) { throw e.cause ?: e } }
+
+    // ---- Ver el control mientras lo usa un juego, sin quitárselo
+    private var watcher: IBinder? = null; private var watchV = 0; private var watchP = 0; private var eyes: GameBridge? = null
+    private fun look() { eyes?.close(); eyes = null; val w = watcher ?: return; if (game == null) { val g = GameBridge(watchV, watchP, null, false).also { it.watcher = w }; val r = g.start(); if (r.isEmpty()) eyes = g else android.util.Log.w("PadCursor", "Ver el control: $r") } }
+
     // ---- Apagar el control
     /** Al cortarle el Bluetooth, un control de PlayStation se apaga; uno de Xbox busca unos segundos y luego también. */
     private fun padOff(id: Int): String {
@@ -124,9 +181,10 @@ class MotorServer : Binder() {
     private var game: GameBridge? = null
 
     companion object {
-        const val VERSION = 4
+        const val VERSION = 5
         const val POINTER = 1; const val KEY = 2; const val MOUSE_ON = 3; const val MOUSE = 4; const val GAME_ON = 5; const val GAME_OFF = 6; const val TILT = 7; const val VIBRATE_PADS = 8; const val VERSION_ASK = 9
         const val PAD_OFF = 10; const val CLOSE_APP = 11; const val BRIGHT = 12; const val USB_GRANT = 13
+        const val TOUCH = 14; const val PAD_KEY = 15; const val WIN_AT = 16; const val WIN_SET = 17; const val WATCH = 18
         /** Código con el que Shizuku pide cerrar el proceso. */
         const val DESTROY = 16777115
         const val HOVER = 0; const val DOWN = 1; const val MOVE = 2; const val UP = 3; const val SCROLL = 4; const val LEAVE = 5; const val CANCEL = 6

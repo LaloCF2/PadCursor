@@ -137,6 +137,7 @@ fun MainActivity.pickBind(title: String, cur: Bind, hold: Boolean = false, onPic
         body.addView(Grid(this, k.dp(210), k.dp(8), 2).apply {
             PadAction.values().filter { it.group == g && !(hold && it == PadAction.CLICK) }.forEach { act ->
                 if (act == PadAction.TYPE) addView(cell(if (cur.text != null) cur else Bind.of(act), cur.text != null) { pickText(title, cur.text.orEmpty(), onPick) })
+                else if (act == PadAction.MACRO) addView(cell(if (cur.macro > 0) cur else Bind.of(act), cur.macro > 0) { pickMacro(title, onPick) })
                 else if (act == PadAction.OPEN_OTHER) addView(cell(if (cur.app != null) cur else Bind.of(act), cur.app != null) { pickApp(title) { onPick(Bind.app(it)) } })
                 else { val b = Bind.of(act); addView(cell(b, b == cur) { done(b) }) }
             }
@@ -278,6 +279,7 @@ class AppsPage(private val a: MainActivity) {
             k.pick("Cruceta aquí", listOf<DpadMode?>(null) + DpadMode.values(), Prefs.appDpad(r.pkg), { it?.title ?: "Igual que siempre" }) { Prefs.setAppDpad(r.pkg, it); done() },
             k.pick("Giro del control aquí", listOf<GameGyro?>(null) + GameGyro.values(), Prefs.appGyro(r.pkg), { it?.title ?: "Igual que siempre" }, "Solo en modo juego, con un control que tenga giroscopio y el modo avanzado.") { Prefs.setAppGyro(r.pkg, it); done() },
             k.toggle("Siempre en el cambiador de apps", null, r.pkg in Prefs.pinned) { Prefs.pinned = if (it) Prefs.pinned + r.pkg else Prefs.pinned - r.pkg; done() },
+            if (r.pkg in Prefs.touchApps()) k.link("Botones sobre la pantalla", "Cambiarlos o quitarlos.", R.drawable.ic_touch) { a.touchApp(r.pkg) } else k.link("Poner botones sobre la pantalla", "Si solo se puede tocar, para manejarla con el control.", R.drawable.ic_touch) { a.editTouch(r.pkg) },
         )).apply { setPadding(0, 0, 0, k.dp(12)) }
         a.openSheet(r.name, body)
     }

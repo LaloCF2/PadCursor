@@ -87,6 +87,27 @@ class TextBridge(private val service: AccessibilityService) {
     }
 
     fun menu(id: Int) { ic?.performContextMenuAction(id) }
+    /** Copia o corta lo seleccionado y lo guarda en el historial, menos si es una contraseña. */
+    fun copy(cut: Boolean, result: (Boolean) -> Unit) {
+        val c = ic.takeIf { inputType != InputType.TYPE_NULL }; val secret = isPassword
+        worker.execute {
+            var t: String? = null
+            if (c != null) runCatching { c.getSurroundingText(4000, 4000, 0)?.let { s -> val a = minOf(s.selectionStart, s.selectionEnd); val b = maxOf(s.selectionStart, s.selectionEnd); if (a >= 0 && b > a) t = s.text.substring(a, b.coerceAtMost(s.text.length)) } }
+            if (t != null) main.post { menu(if (cut) android.R.id.cut else android.R.id.copy) }
+            else if (!cut) runCatching { t = pageSelection() }
+            val s = t; main.post { if (s != null && !secret) com.lalocf.padcursor.core.Clips.add(s); result(s != null) }
+        }
+    }
+    /** Texto marcado en una página o mensaje, donde no se puede escribir. */
+    private fun pageSelection(): String? {
+        val q = ArrayDeque<AccessibilityNodeInfo>(); q.add(service.rootInActiveWindow ?: return null); var n = 0
+        while (q.isNotEmpty() && n++ < 600) {
+            val x = q.removeFirst(); val a = x.textSelectionStart; val b = x.textSelectionEnd; val t = x.text
+            if (t != null && a >= 0 && b > a && b <= t.length && !x.isPassword) return if (x.performAction(AccessibilityNodeInfo.ACTION_COPY)) t.substring(a, b) else null
+            for (i in 0 until x.childCount) x.getChild(i)?.let { q.add(it) }
+        }
+        return null
+    }
 
     /** Lee el texto alrededor del cursor para mostrarlo arriba del teclado. */
     fun read(result: (before: String, after: String) -> Unit) {

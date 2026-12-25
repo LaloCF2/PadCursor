@@ -33,6 +33,7 @@ class HomePage(private val a: MainActivity) {
         val body = k.col().apply { if (!a.wide) setPadding(side, 0, side, 0) }
         if (s == null) body.addView(setup(), k.lp(top = 24)) else {
             body.addView(tiles(), k.lp(top = if (a.wide) 18 else 16))
+            body.addView(k.section("Herramientas"), k.lp(top = 28)); body.addView(a.toolTiles(), k.lp(top = 12))
             body.addView(k.section("Equipos conectados"), k.lp(top = 28)); body.addView(a.gearPanel { a.show(Tab.HOME) }, k.lp(top = 12))
             body.addView(screens(s), k.lp(top = 28))
         }
@@ -55,6 +56,8 @@ class HomePage(private val a: MainActivity) {
             s == null -> "Tu control, ahora también mouse y teclado" to "Actívalo una sola vez y funciona encima de cualquier app."
             !Pad.connected -> "Conecta tu control" to "Por Bluetooth o por cable. Sirve casi cualquiera."
             s.typingInGame -> "Escribiendo en el juego" to "Al cerrar el teclado, el control vuelve al juego."
+            s.editing -> "Acomodando botones" to "Termina en el juego para seguir."
+            s.touching -> "Botones sobre el juego" to "$c cambia al cursor."
             s.autoPausedBy != null -> "El control es del juego" to "$c trae el cursor. ${Pad.kind.label(PadButton.SELECT)} + ${Pad.kind.name(PadButton.Y)} abre el teclado."
             !s.active -> "En pausa" to "Presiona $c para seguir."
             else -> "Listo para usarse" to "Puedes salir: sigue funcionando en todas tus apps."

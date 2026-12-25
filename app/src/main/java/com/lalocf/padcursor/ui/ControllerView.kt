@@ -17,12 +17,13 @@ import com.lalocf.padcursor.core.Glyphs
 import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.PadKind
+import com.lalocf.padcursor.core.PadViewStyle
 import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.overlay.GlyphPainter
 
 /** El control en vivo, con la forma y los símbolos del que esté conectado: lo que mueves en la mano se mueve aquí. */
 @SuppressLint("ViewConstructor")
-class ControllerView(ctx: Context, private val pal: Pal) : View(ctx) {
+class ControllerView(ctx: Context, private val pal: Pal, private val look: PadViewStyle = PadViewStyle.FULL) : View(ctx) {
     var onPick: ((PadButton) -> Unit)? = null
     var onDpad: (() -> Unit)? = null
     var selected: PadButton? = null; set(v) { field = v; invalidate() }
@@ -119,11 +120,13 @@ class ControllerView(ctx: Context, private val pal: Pal) : View(ctx) {
             ring(b, r, 9f, c)
             label(c, kind.label(b), r.centerX(), r.centerY() + 4f + push * 2f, 10.5f, mix(pal.ink, pal.onAccent, push))
         }
+        if (look == PadViewStyle.FULL) {
         p.style = Paint.Style.FILL; p.shader = skin; p.color = -1; c.drawPath(body, p); p.shader = null
         // Empuñaduras más oscuras
         c.save(); c.clipPath(body); fill(withAlpha(if (pal.dark) 0xFF000000.toInt() else pal.shellEdge, if (pal.dark) 0.10f else 0.25f))
         c.drawOval(-26f, 128f, 74f, 292f, p); c.drawOval(326f, 128f, 426f, 292f, p); c.restore()
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = pal.shellEdge; c.drawPath(body, p)
+        }
+        if (look != PadViewStyle.KEYS) { val full = look == PadViewStyle.FULL; p.style = Paint.Style.STROKE; p.strokeWidth = if (full) 2f else 5f; p.color = if (full) pal.shellEdge else withAlpha(0xFF0B1030.toInt(), 0.6f); c.drawPath(body, p); if (!full) { p.strokeWidth = 2.6f; p.color = -1; c.drawPath(body, p) } }
 
         // Luz: con el color que tenga la del mando de verdad
         if (kind.pad) {
