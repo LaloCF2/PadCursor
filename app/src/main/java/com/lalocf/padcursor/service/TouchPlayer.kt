@@ -33,11 +33,11 @@ class DirectFingers(private val display: Int) : Fingers {
  * trazo en curso, unos cuantos milisegundos.
  */
 class GestureFingers(private val sv: AccessibilityService, private val display: Int, private val onCut: () -> Unit) : Fingers {
-    private class F(var x: Float, var y: Float) { var cx = x.toInt(); var cy = y.toInt(); var stroke: StrokeDescription? = null; var seen = false; var up = false; var again: FloatArray? = null; var side = 1 }
+    private class F(var x: Float, var y: Float) { var cx = x.toInt(); var cy = y.toInt(); var stroke: StrokeDescription? = null; var seen = false; var up = false; var again: FloatArray? = null; var tap = false; var side = 1 }
     private val main = Handler(Looper.getMainLooper()); private val fs = LinkedHashMap<Int, F>(); private var flying = false; private var epoch = 0
-    override fun down(id: Int, x: Float, y: Float) { val f = fs[id]; if (f == null) fs[id] = F(x, y) else if (f.up) f.again = floatArrayOf(x, y) else { f.x = x; f.y = y }; pump() }
+    override fun down(id: Int, x: Float, y: Float) { val f = fs[id]; if (f == null) fs[id] = F(x, y) else if (f.up) { f.again = floatArrayOf(x, y); f.tap = false } else { f.x = x; f.y = y }; pump() }
     override fun move(id: Int, x: Float, y: Float) { val f = fs[id] ?: return; f.again?.let { it[0] = x; it[1] = y } ?: run { f.x = x; f.y = y } }
-    override fun up(id: Int) { val f = fs[id] ?: return; if (f.up && f.again != null) { f.again = null; return }; f.up = true; pump() }
+    override fun up(id: Int) { val f = fs[id] ?: return; if (f.up) { if (f.again != null) f.tap = true; return }; f.up = true; pump() }
     override fun clear() { fs.values.forEach { it.up = true; it.again = null }; pump() }
 
     private fun pump() {
@@ -58,7 +58,8 @@ class GestureFingers(private val sv: AccessibilityService, private val display: 
             override fun onCompleted(d: GestureDescription?) {
                 if (e != epoch) return; flying = false
                 fs.values.forEach { it.seen = true }
-                for (id in closing) { val a = fs.remove(id)?.again; if (a != null) fs[id] = F(a[0], a[1]) }
+                // Un toque muy rápido que llegó mientras se cerraba el anterior: se hace completo.
+                for (id in closing) { val o = fs.remove(id) ?: continue; val a = o.again; if (a != null) fs[id] = F(a[0], a[1]).apply { up = o.tap } }
                 pump()
             }
             override fun onCancelled(d: GestureDescription?) { if (e == epoch) cut() }
@@ -67,7 +68,7 @@ class GestureFingers(private val sv: AccessibilityService, private val display: 
     }
     /** Android soltó todos los dedos: se vuelven a poner los que siguen presionados. */
     private fun cut() {
-        epoch++; flying = false; val keep = fs.filterValues { !it.up || it.again != null }.mapValues { (_, f) -> f.again?.let { F(it[0], it[1]) } ?: F(f.x, f.y) }
+        epoch++; flying = false; val keep = fs.filterValues { !it.up || it.again != null }.mapValues { (_, f) -> f.again?.let { a -> F(a[0], a[1]).apply { up = f.tap } } ?: F(f.x, f.y) }
         fs.clear(); fs.putAll(keep); onCut(); main.postDelayed({ pump() }, 30)
     }
     private companion object { const val T = 12L }

@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  * Mueve la ventana que está bajo el cursor, en DeX o en el escritorio de Android. Con el modo avanzado cambia su
  * lugar y su tamaño directo; sin él, la arrastra de su barra de arriba.
  */
-class WindowMover(private val sv: PadService, private val finger: VirtualFinger) {
+class WindowMover(private val sv: PadService) {
     var on = false; private set
     private var task = 0; private val r = Rect(); private var fx = 0f; private var fy = 0f; private var fw = 0f; private var fh = 0f; private var sent = Rect()
     private var hx = 0f; private var hy = 0f; private var before: Rect? = null
@@ -23,7 +23,7 @@ class WindowMover(private val sv: PadService, private val finger: VirtualFinger)
         start.setEmpty(); pushedAt = 0L
         if (sv.pro && !dragOnly) Motor.windowAt(id, x, y)?.let { (t, b) -> if (Motor.canMove(t, b)) { task = t; start.set(b); if (before != null && lastTask != t) before = null; lastTask = t; take(b); on = true; Report.note("Ventana $t: $b"); return true } }
         val b = floating(id, x, y) ?: run { sv.toast("Esto mueve ventanas sueltas, como las de DeX", R.drawable.ic_window); return false }
-        task = 0; take(b); hx = b.exactCenterX(); hy = b.top + s.density * 13f; finger.down(id, hx, hy); on = true
+        task = 0; take(b); hx = b.exactCenterX(); hy = b.top + s.density * 13f; sv.dragFrom(hx, hy); on = true
         return true
     }
     private var lastTask = 0
@@ -37,7 +37,7 @@ class WindowMover(private val sv: PadService, private val finger: VirtualFinger)
         val still = Motor.windowAt(s.display.displayId, start.centerX(), start.centerY())?.let { it.first == task && it.second == start } == true
         if (!still) { proven = true; return }
         dragOnly = true; Report.note("Ventana: el equipo no la movió, se arrastra de su barra"); val b = Rect(start)
-        task = 0; hx = b.exactCenterX(); hy = b.top + s.density * 13f; finger.down(s.display.displayId, hx, hy)
+        task = 0; hx = b.exactCenterX(); hy = b.top + s.density * 13f; sv.dragFrom(hx, hy)
     }
     private fun take(b: Rect) { r.set(b); sent = Rect(b); fx = b.left.toFloat(); fy = b.top.toFloat(); fw = b.width().toFloat(); fh = b.height().toFloat() }
     private fun floating(display: Int, x: Int, y: Int): Rect? {
@@ -48,7 +48,7 @@ class WindowMover(private val sv: PadService, private val finger: VirtualFinger)
     /** El joystick del cursor la lleva y el otro cambia su tamaño. */
     fun frame(dx: Float, dy: Float, gx: Float, gy: Float) {
         val s = sv.stage ?: return
-        if (task == 0) { if (dx != 0f || dy != 0f) { hx = (hx + dx).coerceIn(s.offX + 1f, s.offX + s.w - 2f); hy = (hy + dy).coerceIn(s.offY + 1f, s.offY + s.h - 2f); finger.move(hx, hy) }; return }
+        if (task == 0) { if (dx != 0f || dy != 0f) { hx = (hx + dx).coerceIn(s.offX + 1f, s.offX + s.w - 2f); hy = (hy + dy).coerceIn(s.offY + 1f, s.offY + s.h - 2f); sv.dragTo(hx, hy) }; return }
         if (gx != 0f || gy != 0f) { fw = (fw + gx).coerceIn(minOf(s.w, s.h) * 0.28f, s.w.toFloat()); fh = (fh + gy).coerceIn(minOf(s.w, s.h) * 0.24f, s.h.toFloat()) }
         val area = s.area(); fx = (fx + dx).coerceIn(area.left - fw * 0.75f, area.right - fw * 0.25f); fy = (fy + dy).coerceIn(area.top.toFloat(), area.bottom - fh * 0.15f)
         push(); prove()
@@ -66,5 +66,5 @@ class WindowMover(private val sv: PadService, private val finger: VirtualFinger)
         }
         sent = Rect(); push(); s.moveTo(r.centerX() - s.offX, r.centerY() - s.offY)
     }
-    fun end() { if (!on) return; on = false; if (task == 0) finger.up() }
+    fun end() { if (!on) return; on = false; if (task == 0) sv.dragEnd() }
 }

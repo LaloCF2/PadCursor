@@ -454,8 +454,9 @@ def toques():
         for _ in range(12): pad.down('A'); time.sleep(.045); pad.up('A'); time.sleep(.045)
         g = got('touchstart', 'touchend'); check(f'{tag}: 12 toques rápidos llegan los 12 ({sum(e["n"] == "touchstart" for e in g)})', sum(e['n'] == 'touchstart' for e in g) == 12)
         HITS[:] = [dict(n='-')]; pad.down('A'); time.sleep(.12); pad.down('B'); time.sleep(.12); pad.axis(hx=-1, hy=0); time.sleep(.35); shot(f'toques_tres_{tag}'); pad.axis(hx=0, hy=0); pad.up('A'); pad.up('B')
-        g = got('touchstart', 'touchend', 'touchcancel'); say(tag, 'tres', g); check(f'{tag}: tres botones a la vez', max([e['c'] for e in g] or [0]) == 3 and not any(e['n'] == 'touchcancel' for e in g))
-        HITS[:] = [dict(n='-')]; pad.axis(hx=-1, hy=1); time.sleep(.3); pad.axis(hx=0, hy=0); g = got('touchstart'); check(f'{tag}: la cruceta en diagonal toca dos', len(g) == 2)
+        g = got('touchstart', 'touchend', 'touchcancel'); say(tag, 'tres', g); tres = motor or int(sh('getprop', 'ro.build.version.sdk')) > 35   # En Android 14 y 15, sin el modo avanzado, el joystick y la cruceta cortan los demás toques: ya se avisa en la app.
+        tres and check(f'{tag}: tres botones a la vez', max([e['c'] for e in g] or [0]) == 3 and not any(e['n'] == 'touchcancel' for e in g))
+        HITS[:] = [dict(n='-')]; pad.axis(hx=-1, hy=1); time.sleep(.3); pad.axis(hx=0, hy=0); g = got('touchstart'); tres and check(f'{tag}: la cruceta en diagonal toca dos', len(g) == 2)
         HITS[:] = [dict(n='-')]; pad.axis(lx=.9); time.sleep(.4); pad.axis(lx=0, ly=-.9); time.sleep(.4); pad.axis(lx=0, ly=0); g = got('touchstart', 'touchmove', 'touchend'); xs = [p[1] for e in g for p in e['p']]; ys = [p[2] for e in g for p in e['p']]
         say(tag, 'palanca', xs[:1], max(xs or [0]), min(ys or [0]), max(ys or [0])); check(f'{tag}: la palanca sigue al joystick', xs and max(xs) - xs[0] > 90 and max(ys) - min(ys) > 90)
         HITS[:] = [dict(n='-')]; pad.axis(rx=.9); time.sleep(1); pad.axis(rx=0); g = got('touchstart', 'touchmove'); say(tag, 'cámara', len(g)); check(f'{tag}: la cámara arrastra y vuelve a empezar', len([e for e in g if e['n'] == 'touchstart']) > 1 and len(g) > 12)
@@ -489,7 +490,7 @@ def trucos():
     # Salto con marco
     pad.tap('R3'); pad.dpad(0, 1); time.sleep(.3); shot('marco'); [pad.dpad(0, 1) for _ in range(7)]; time.sleep(.5); shot('marco_baja'); a = last_shot; pad.tap('A'); time.sleep(2.5); check('entrar con el marco', diff(a, shot('marco_entra')) > .05); sh('input', 'keyevent', 'BACK')
     # Copiado
-    page(); sh('input', 'tap', '400', '425'); time.sleep(1.2); pad.down('START'); time.sleep(.1); pad.tap('Y'); pad.up('START'); time.sleep(.5); pad.down('START'); time.sleep(.1); pad.tap('X'); pad.up('START'); time.sleep(.8); shot('copiado')
+    page(); sh('input', 'tap', '400', '355' if int(sh('getprop', 'ro.build.version.sdk')) > 35 else '426'); time.sleep(1.2); pad.down('START'); time.sleep(.1); pad.tap('Y'); pad.up('START'); time.sleep(.5); pad.down('START'); time.sleep(.1); pad.tap('X'); pad.up('START'); time.sleep(.8); shot('copiado')
     x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); say([l for l in x.splitlines() if 'clip' in l or 'hola' in l]); check('lo copiado entra al historial', 'hola desde el control' in x)
     pad.down('SELECT'); time.sleep(.1); pad.axis(rt=1); time.sleep(.2); pad.axis(rt=0); pad.up('SELECT'); time.sleep(.7); shot('historial'); HITS[:] = [dict(n='-')]; pad.dpad(0, 1); pad.dpad(0, 1); shot('historial_baja'); pad.tap('A'); time.sleep(.5); shot('historial_pega'); time.sleep(.8); g = got('texto'); say(g); check('pegar desde el historial', g and 'mi correo' in g[-1]['v'] or 'hola mundo' in g[-1]['v'])
     # Macro: dos clics en lugares distintos de la página
@@ -527,7 +528,7 @@ def ventanas():
     wd = lambda b: b[2] - b[0]
     check('la ventana se mueve sin cambiar de tamaño', b0 and b1 and b1[0] > b0[0] + 20 and abs(wd(b1) - wd(b0)) < 4); check('el otro joystick le cambia el tamaño', b1 and b2 and wd(b2) > wd(b1) + 20 and b2[3] - b2[1] < b1[3] - b1[1] - 10)
     check('la cruceta la acomoda a la mitad', b3 and abs(wd(b3) - 960) < 8 and b3[0] < 5); check('a toda la pantalla y de regreso', b4 and wd(b4) > 1900 and b5 and wd(b5) < 1900)
-    prefs(B('motor', False)); time.sleep(4); abrir(); pad.tap('R3'); b0 = bounds(); hold(); pad.axis(rx=.5, ry=.3); time.sleep(.6); pad.axis(rx=0, ry=0); time.sleep(.6); free(); b1 = bounds(); shot('ventana_sin_motor'); say('sin motor', b0, b1); check('sin el modo avanzado se arrastra de su barra', b0 and b1 and b1[0] > b0[0] + 20)
+    prefs(B('motor', False)); time.sleep(4); abrir(); pad.tap('R3'); b0 = bounds(); pad.stick('r', -.5, 0, .35) if b0 and b0[2] <= 970 else None; hold(); pad.axis(rx=.5, ry=.3); time.sleep(.6); pad.axis(rx=0, ry=0); time.sleep(.6); free(); b1 = bounds(); shot('ventana_sin_motor'); say('sin motor', b0, b1); check('sin el modo avanzado se arrastra de su barra', b0 and b1 and b1[0] > b0[0] + 20)
     sh('am', 'force-stop', 'com.android.settings'); sh('settings', 'delete', 'global', 'overlay_display_devices'); sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
 
 def herramientas():

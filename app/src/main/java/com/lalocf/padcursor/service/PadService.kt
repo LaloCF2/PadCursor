@@ -142,7 +142,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         instance = this
         finder = ElementFinder(this); text = TextBridge(this); extras = PadExtras(this); kb = KeyboardController(this, text)
         finger = VirtualFinger(this).apply { onCancelled = { touchCut() }; onLifted = { if (!waiting) touch = null } }
-        mover = WindowMover(this, finger)
+        mover = WindowMover(this)
         scroller = Scroller(this, finger, finder, { fragile }) { touchCut() }
         getSystemService(InputManager::class.java).registerInputDeviceListener(deviceListener, h)
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, h)
@@ -663,7 +663,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         }
     }
     /** No hay teclado, rueda ni cambiador abiertos: los botones hacen lo suyo. */
-    private fun idle() = stage?.let { !it.wheel.open && !it.switcher.open && !it.help.open && !it.clips.open } == true && !kb.open
+    private fun idle() = stage?.let { !it.wheel.open && !it.switcher.open && !it.help.open && !it.clips.open && !it.ink.drawing } == true && !mover.on && !kb.open
     /** Botones que ya hicieron su acción al presionarse. */
     private val acted: EnumSet<PadButton> = EnumSet.noneOf(PadButton::class.java)
     /** Botones gastados en una combinación: al soltarlos ya no hacen nada. */
@@ -829,6 +829,11 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         t.add(s.screenX, s.screenY)
         if (t.cutAt == 0L) finger.move(s.screenX, s.screenY)
     }
+
+    /** Arrastra algo que no está bajo el cursor (la barra de una ventana), con los mismos cuidados que un clic. */
+    fun dragFrom(x: Float, y: Float) { val s = stage ?: return; touch = Touch(s.display.displayId, x, y); finger.down(s.display.displayId, x, y) }
+    fun dragTo(x: Float, y: Float) { val t = touch ?: return; t.add(x, y); if (t.cutAt == 0L) finger.move(x, y) }
+    fun dragEnd() { val t = touch ?: run { finger.up(); return }; if (t.cutAt != 0L) finishCut(t) else { t.released = true; finger.up() } }
 
     // Con el motor avanzado: botón de mouse presionado (1 izquierdo, 2 derecho) y si se está tocando como dedo.
     private var proDown = 0; private var proTouch = false; private var hoverX = -1f; private var hoverY = -1f

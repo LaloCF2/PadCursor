@@ -116,7 +116,7 @@ class TouchHints(ctx: Context, private val spots: List<Spot>) : View(ctx) {
 /** Círculo que agranda lo que hay debajo del cursor. */
 class LensView(ctx: Context) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); private val path = Path(); private val m = android.graphics.Matrix()
-    private var img: android.graphics.Bitmap? = null; private var ix = 0f; private var iy = 0f; private var k = 1f; private var x = 0f; private var y = 0f
+    private val cursor = CursorPainter(); private var img: android.graphics.Bitmap? = null; private var ix = 0f; private var iy = 0f; private var k = 1f; private var x = 0f; private var y = 0f
     var unit = 1f; var shown = false; private set
     init { visibility = GONE }
     fun at(nx: Float, ny: Float) { x = nx; y = ny; if (!shown) { shown = true; visibility = VISIBLE; animate().cancel(); alpha = 0f; animate().alpha(1f).setDuration(140).withEndAction(null).start() }; invalidate() }
@@ -129,5 +129,6 @@ class LensView(ctx: Context) : View(ctx) {
         // El punto que está bajo el cursor queda en el centro.
         m.setScale(k * z, k * z); m.postTranslate(x - (x - ix) * z, y - (y - iy) * z); p.style = Paint.Style.FILL; c.drawBitmap(b, m, p); c.restore()
         p.style = Paint.Style.STROKE; p.strokeWidth = 13f * unit; p.color = withAlpha(0xFF0B1030.toInt(), 0.5f); c.drawCircle(x, y, r, p); p.strokeWidth = 7f * unit; p.color = Prefs.color; c.drawCircle(x, y, r, p)
+        cursor.draw(c, x, y, 17f * unit, Prefs.style, Prefs.color, 0.9f, 0f)
     }
 }
