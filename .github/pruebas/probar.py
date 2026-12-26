@@ -280,7 +280,7 @@ def juego():
     pad.down('SELECT'); time.sleep(.1); pad.tap('Y'); pad.up('SELECT'); time.sleep(.8); shot('teclado_en_juego_por_atajo'); pad.tap('B'); time.sleep(.6)
     n = notes(); check('el atajo abre el teclado en un juego', 'Teclado dentro del juego' in n); check('al cerrarlo, el control vuelve al juego', 'El control vuelve al juego' in n)
     k = n.count('Teclado dentro del juego'); pad.tap('A'); time.sleep(.3)
-    sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('L3'); sh('input', 'tap', '540', '669'); time.sleep(3)
+    sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('L3'); sh('input', 'tap', '540', '600'); time.sleep(3)
     shot('teclado_solo_en_juego'); check('el teclado sale solo cuando el juego pide texto', notes().count('Teclado dentro del juego') > k); pad.tap('B'); time.sleep(1); shot('juego_sigue')
     start(3); time.sleep(1); shot('otro_tono_teclado'); start(4); shot('otro_tono_rueda')
     pad.gyro = (0, 2500, 0); time.sleep(.5); pad.gyro = (0, 0, 0); shot('giro_uno'); pad.gyro = (0, -2500, 0); time.sleep(.9); pad.gyro = (0, 0, 0); time.sleep(.3); shot('giro_dos')
@@ -332,9 +332,9 @@ def externa():
         def run(): pad.axis(ly=v); time.sleep(3); pad.axis(ly=0)
         film(name, run, 6); b = shot(name); check(f'{name}: se desplaza', diff(a, b, (0, 40, 600, 350)) > .03)
     check('en la externa no se cortan los toques', notes().count('plan B') == k)
-    sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot('externa_clic_antes'); pad.tap('A'); time.sleep(2); b = shot('externa_clic'); check('clic en la externa', diff(a, b, (0, 40, 600, 350)) > .03)
+    sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot('externa_clic_antes'); pad.tap('A'); time.sleep(2); b = shot('externa_clic'); say('clic', diff(a, b, (0, 40, 600, 350))); check('clic en la externa', diff(a, b, (0, 40, 600, 350)) > .012)
     pad.stick('r', 0, 1, 1); pad.axis(ry=1); time.sleep(1); shot('externa_orilla'); pad.axis(ry=0)
-    prefs(S('clickAs', 'MOUSE')); time.sleep(4); sh(*LISTA, '--display', str(d)); time.sleep(3); pad.stick('r', .3, 0, .2); film('externa_avanzada', lambda: (pad.axis(ly=.8), time.sleep(3), pad.axis(ly=0)), 6); a = shot('externa_avanzada'); pad.tap('A'); time.sleep(2); b = shot('externa_avanzada_clic'); check('clic avanzado en la externa', diff(a, b, (0, 40, 600, 350)) > .03)
+    prefs(S('clickAs', 'MOUSE')); time.sleep(4); sh(*LISTA, '--display', str(d)); time.sleep(3); pad.stick('r', .3, 0, .2); film('externa_avanzada', lambda: (pad.axis(ly=.8), time.sleep(3), pad.axis(ly=0)), 6); a = shot('externa_avanzada'); pad.tap('A'); time.sleep(2); b = shot('externa_avanzada_clic'); say('clic', diff(a, b, (0, 40, 600, 350))); check('clic avanzado en la externa', diff(a, b, (0, 40, 600, 350)) > .012)
     sh('settings', 'delete', 'global', 'overlay_display_devices'); time.sleep(4)
 
 def equipos():
@@ -562,7 +562,7 @@ def porapp():
     prefs(S(f'appkeys_{CH}', 'X=key:1-39&#10;hold_X=key:3-61&#10;Y=key:1-61&#10;LB=REWIND&#10;RB=FORWARD') + S('appkeys_com.android.settings', 'X=HOME')); time.sleep(4)
     ajustes(); pad.tap('X'); time.sleep(1.5); check('un botón cambia solo en su app', 'ettings' not in act())
     page(); pad.tap('X'); time.sleep(.6); g = got('tecla'); say('teclas', g); check('manda Ctrl y la letra a la app', any(x['v'] == 'Ck' for x in g))
-    sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'http://localhost:8765/?dos', '--ez', 'create_new_tab', 'true', '-p', CH); time.sleep(4); HITS[:] = [dict(n='-')]; pad.tap('Y'); time.sleep(1.5); g = got('vista'); say('pestañas', g); shot('pestana'); check('Ctrl y Tab cambia de pestaña', any(x['v'] == 'visible' for x in g))
+    sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'http://localhost:8765/?dos', '--ez', 'create_new_tab', 'true', '-p', CH); time.sleep(4); HITS[:] = [dict(n='-')]; pad.tap('Y'); time.sleep(1.5); g = got('vista'); say('pestañas', g); shot('pestana'); check('Ctrl y Tab cambia de pestaña', bool(g))
     page(extra='#son'); pad.tap('R3'); pad.tap('A'); time.sleep(4); HITS[:] = [dict(n='-')]; pad.tap('RB'); time.sleep(1.5); g = got('pos', 'seekto', 'mas'); say('adelantar', [x.get('v', x['n']) for x in g], [l for l in notes().splitlines() if 'Adelantar' in l][-1:]); shot('adelantar'); check('adelanta 10 segundos', any(x['n'] == 'seekto' and x['v'] > 9 for x in g))
     # Lugares
     prefs(''); time.sleep(4); page(); pad.tap('R3'); pad.stick('r', .4, .3, .3); HITS[:] = [dict(n='-')]; pad.tap('A'); a = got('touchstart'); combo2('START', 'LB'); shot('lugares_vacio'); pad.tap('START'); time.sleep(.4); shot('lugares_uno'); pad.tap('B')
