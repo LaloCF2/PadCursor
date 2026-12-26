@@ -578,8 +578,8 @@ def flor():
     prefs(B('motor', False) + S('kbMode', 'FLOWER') + S('waves', 'RAINBOW')); time.sleep(4); page(); sh('input', 'tap', '400', str(int(LISTA_Y[0]) + 80)); time.sleep(1.5); combo2('SELECT', 'Y'); time.sleep(1); shot('flor'); HITS[:] = [dict(n='-')]
     import math
     def letra(i, b, t=.09): a = math.radians(i * 45 - 90); pad.axis(lx=.95 * math.cos(a), ly=.95 * math.sin(a)); time.sleep(.25); pad.tap(b, t); 
-    letra(1, 'A'); shot('flor_petalo'); letra(3, 'A'); letra(2, 'A'); letra(0, 'X'); pad.axis(lx=0, ly=0); time.sleep(.3); v = texto(); say('flor', v); check('la flor escribe hola', v.endswith('hola'))
-    pad.tap('A'); time.sleep(.3); v = texto(); say(v); check('A pone el acento', v.endswith('holá')); pad.tap('X'); pad.tap('Y'); letra(0, 'X', .7); pad.axis(lx=0, ly=0); time.sleep(.4); v = texto(); say(v); check('mantener también pone el acento', v.endswith('hol á'))
+    letra(1, 'A'); shot('flor_petalo'); letra(3, 'A'); letra(2, 'A'); letra(0, 'X'); pad.axis(lx=0, ly=0); time.sleep(.3); v = texto(); say('flor', v); check('la flor escribe hola', 'el holacontrol' in v)
+    pad.tap('A'); time.sleep(.3); v = texto(); say(v); check('A pone el acento', 'el holácontrol' in v); pad.tap('X'); pad.tap('Y'); letra(0, 'X', .7); pad.axis(lx=0, ly=0); time.sleep(.4); v = texto(); say(v); check('mantener también pone el acento', 'el hol ácontrol' in v)
     letra(4, 'B'); letra(5, 'Y'); letra(1, 'X'); shot('flor_ondas'); pad.axis(lx=0, ly=0); pad.axis(lt=1); time.sleep(.2); pad.axis(lt=0); time.sleep(.4); shot('flor_signos'); pad.tap('SELECT'); shot('flor_editar'); pad.tap('SELECT'); pad.tap('B'); start(3); time.sleep(1); shot('pagina_flor')
     prefs(B('motor', False) + S('waves', 'RAINBOW') + B('padView', True)); time.sleep(4); page(); sh('input', 'tap', '400', str(int(LISTA_Y[0]) + 80)); time.sleep(1.5); combo2('SELECT', 'Y'); time.sleep(1); [pad.tap('A', .05) for _ in range(3)]; pad.dpad(1, 0); pad.down('A'); time.sleep(.05); pad.up('A'); time.sleep(.16); shot('ondas_teclas'); film('ondas', lambda: [pad.tap(b, .05) for b in 'AYAAYA'], 5); pad.tap('B')
 def ritmo():

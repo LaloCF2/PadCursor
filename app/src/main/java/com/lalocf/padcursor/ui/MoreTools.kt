@@ -120,7 +120,9 @@ fun MainActivity.pickKeys(title: String, cur: KeyStroke?, onPick: (Bind) -> Unit
 private val COMMON = listOf("Pestaña siguiente" to KeyStroke(KeyStroke.CTRL, 61), "Pestaña anterior" to KeyStroke(KeyStroke.CTRL or KeyStroke.SHIFT, 61), "Pestaña nueva" to KeyStroke(KeyStroke.CTRL, 48), "Cerrar pestaña" to KeyStroke(KeyStroke.CTRL, 51), "Recargar" to KeyStroke(KeyStroke.CTRL, 46), "Buscar en la página" to KeyStroke(KeyStroke.CTRL, 34), "Cambiar de ventana en DeX" to KeyStroke(KeyStroke.ALT, 61), "Guardar" to KeyStroke(KeyStroke.CTRL, 47), "Deshacer" to KeyStroke(KeyStroke.CTRL, 54))
 
 // ---------------------------------------------------------------- Cambiar botones en juegos
-private fun swapName(n: String) = PadButton.values().firstOrNull { it.name == n }?.let { Pad.kind.name(it) } ?: Dir.values().firstOrNull { it.name == n }?.let { "Cruceta ${it.title.lowercase()}" } ?: "Nada"
+/** "A" en vez de "Botón A"; en PlayStation, "cruz". */
+fun shortName(b: PadButton) = if (!b.face) Pad.kind.name(b) else if (Pad.kind.glyphs == com.lalocf.padcursor.core.Glyphs.PLAY) Pad.kind.name(b).lowercase() else Pad.kind.label(b)
+private fun swapName(n: String) = PadButton.values().firstOrNull { it.name == n }?.let { shortName(it) } ?: Dir.values().firstOrNull { it.name == n }?.let { "Cruceta ${it.title.lowercase()}" } ?: "Nada"
 private fun swapText(p: String): String { val s = Swap.parse(Prefs.swapLine(p)) ?: return "Sin cambios"; return (s.to.map { "${swapName(it.key)} hace de ${swapName(it.value)}" } + s.turbo.map { "${swapName(it)} se repite" } + (if (s.sticks) listOf("joysticks al revés") else emptyList()) + (if (s.flipY) listOf("cámara invertida") else emptyList())).let { l -> l.take(2).joinToString() + if (l.size > 2) " y ${l.size - 2} más" else "" } }
 fun MainActivity.swapSheet(pkg: String) {
     val k = kit; val s = Swap.parse(Prefs.swapLine(pkg)) ?: Swap(); fun keep(n: Swap, redo: Boolean = true) { Prefs.setSwapLine(pkg, n.line); if (redo) swapSheet(pkg) }

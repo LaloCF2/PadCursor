@@ -46,7 +46,7 @@ enum class Tool(val title: String, val icon: Int, val group: ToolGroup, val stat
     GESTURES("Gestos dibujados", R.drawable.ic_draw, ToolGroup.DAILY, { "${Strokes.all.size} formas" }),
     PAD_VIEW("Control en pantalla", R.drawable.ic_pad_view, ToolGroup.WINDOWS, { if (Prefs.padView) "Encendido" else "Apagado" }),
     APP_KEYS("Botones por app", R.drawable.ic_app_keys, ToolGroup.DAILY, { Prefs.keyApps().size.let { if (it == 0) "Iguales en todas" else if (it == 1) "En 1 app" else "En $it apps" } }),
-    TAGS("Etiquetas", R.drawable.ic_tag, ToolGroup.DAILY, { "Entrar sin mover el cursor" }),
+    TAGS("Etiquetas", R.drawable.ic_tag, ToolGroup.DAILY, { "Entra directo" }),
     PLACES("Lugares guardados", R.drawable.ic_place, ToolGroup.DAILY, { Prefs.placeApps().size.let { if (it == 0) "Ninguno todavía" else if (it == 1) "En 1 app" else "En $it apps" } }),
     LAYOUTS("Acomodos de ventanas", R.drawable.ic_layouts, ToolGroup.WINDOWS, { Layouts.all.size.let { if (it == 0) "Para DeX" else if (it == 1) "1 guardado" else "$it guardados" } }),
     SWAP("Cambiar botones", R.drawable.ic_swap, ToolGroup.GAMES, { if (!Prefs.swaps) "Apagado" else Prefs.swapApps().size.let { if (it == 0) "Encendido" else if (it == 1) "En 1 juego" else "En $it juegos" } }),
