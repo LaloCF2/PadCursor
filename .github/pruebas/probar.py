@@ -326,11 +326,17 @@ def externa():
     prefs(B('motor', False)); time.sleep(3)
     ids = [int(x) for x in re.findall(r'mDisplayId=(\d+)', sh('dumpsys', 'display'))]; d = max(ids); say('pantallas', sorted(set(ids)))
     sh(*LISTA, '--display', str(d)); time.sleep(4); pad.stick('r', .3, 0, .2); shot('externa'); check('pasa solo a la pantalla externa', f'Pantalla {d} lista' in notes())
+    def caja():
+        for b in sh('am', 'stack', 'list').split('RootTask')[1:]:
+            if 'com.android.settings' in b and f'displayId={d}' in b: return (re.search(r'taskId=(\d+)', b) or [0, 0])[1], [int(x) for x in re.search(r'bounds=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', b).groups()]
+        return 0, None
+    t, b0 = caja(); say('caja', t, b0); t and sh('am', 'task', 'resize', t, '440', '60', '900', '600'); time.sleep(1.5); t, b0 = caja()
     k = notes().count('plan B')
     for name, v in (('externa_lenta', .55), ('externa_rapida', 1)):
         sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot(name + '_antes')
         def run(): pad.axis(ly=v); time.sleep(3); pad.axis(ly=0)
         film(name, run, 6); b = shot(name); check(f'{name}: se desplaza', diff(a, b, (0, 40, 600, 350)) > .03)
+    b1 = caja()[1]; say('caja', b0, b1); check('desplazar no le cambia el tamaño a la ventana', b0 == b1)
     check('en la externa no se cortan los toques', notes().count('plan B') == k)
     sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot('externa_clic_antes'); pad.tap('A'); time.sleep(2); b = shot('externa_clic'); say('clic', diff(a, b, (0, 40, 600, 350))); check('clic en la externa', diff(a, b, (0, 40, 600, 350)) > .012)
     pad.stick('r', 0, 1, 1); pad.axis(ry=1); time.sleep(1); shot('externa_orilla'); pad.axis(ry=0)

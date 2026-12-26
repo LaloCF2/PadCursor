@@ -1120,11 +1120,21 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         else toast(if (Pad.kind == PadKind.XBOX) "La luz de Xbox solo cambia con el cable puesto" else "Este control no deja cambiar su luz", R.drawable.ic_light)
     }
 
+    /** Orillas de la ventana suelta que está bajo el cursor, o null si la app ocupa toda la pantalla. */
+    fun windowUnder(s: Stage): Rect? {
+        val b = Rect(); val x = s.screenX.toInt(); val y = s.screenY.toInt()
+        for (w in runCatching { windowsOnAllDisplays.get(s.display.displayId) }.getOrNull() ?: return null) {
+            if (w.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            w.getBoundsInScreen(b); if (!b.contains(x, y)) continue
+            return if (b.width() < s.w * 0.97f || b.height() < s.h * 0.8f) b else null
+        }
+        return null
+    }
     /** Avanza o regresa una página donde está el cursor. */
     private fun page(d: Int) {
         val s = stage ?: return
         finder.scrollAt(s.display.displayId, s.screenX.toInt(), s.screenY.toInt(), 0, d) { ok ->
-            if (!ok && !finger.busy) { val len = s.h * 0.4f * -d; val y0 = s.h * (if (d > 0) 0.7f else 0.3f); finger.play(s.display.displayId, VirtualFinger.line(s.screenX, y0 + s.screenY - s.y, s.screenX, y0 + len + s.screenY - s.y, 220)) }
+            if (!ok && !finger.busy) { val b = windowUnder(s); val top = if (b != null) b.top - s.offY else 0f; val high = b?.height()?.toFloat() ?: s.h.toFloat(); val len = high * 0.4f * -d; val y0 = top + high * (if (d > 0) 0.7f else 0.3f); finger.play(s.display.displayId, VirtualFinger.line(s.screenX, y0 + s.screenY - s.y, s.screenX, y0 + len + s.screenY - s.y, 220)) }
         }
     }
 
@@ -1392,6 +1402,8 @@ class Scroller(private val sv: PadService, private val finger: VirtualFinger, pr
             side = nowSide
             // Se dejan libres las orillas para no activar los gestos de Android.
             safe.set(s.w * 0.06f, s.h * 0.10f, s.w * 0.94f, s.h * 0.90f)
+            // En una ventana suelta el dedo no debe salirse: en la orilla le cambiaría el tamaño y afuera movería otra app.
+            sv.windowUnder(s)?.let { b -> val d = s.density; val l = b.left - s.offX + 20 * d; val t = b.top - s.offY + 52 * d; val r = b.right - s.offX - 20 * d; val m = b.bottom - s.offY - 24 * d; if (r - l > 60 * d && m - t > 60 * d) safe.set(maxOf(l, 1f), maxOf(t, 1f), minOf(r, s.w - 2f), minOf(m, s.h - 2f)) }
             belt.start(s.display.displayId, s.x.coerceIn(safe.left, safe.right), s.y.coerceIn(safe.top, safe.bottom), safe, s.screenX - s.x, s.screenY - s.y, s.slop * 1.15f)
         } else if (nowSide != side && abs(abs(x) - abs(y)) > 0.25f) { belt.stop(false); return true }
         belt.speed(if (side) x * full * dir else 0f, if (side) 0f else y * full * dir)
