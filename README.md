@@ -24,6 +24,11 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 - **Sensibilidad:** curva en vivo, aceleración, suavizado, imán en los botones, y calibración para joysticks gastados.
 - **Juegos que solo se tocan:** pones tus botones encima de los del juego y lo manejas con el control.
 - **Ventanas de DeX** con el control: moverlas, cambiar su tamaño y acomodarlas.
+- **Botones por app:** cada botón hace una cosa distinta en cada app, también teclas de computadora como Ctrl + Tab.
+- **Etiquetas y lugares:** entras a cualquier botón con una clave corta, o brincas a puntos guardados.
+- **Acomodos de ventanas:** guardas cómo están en DeX y se abren igual.
+- **Teclado de flor**, además del normal, y ondas de color al escribir.
+- **Para jugar:** cambiar botones dentro de un juego, dos controles en juegos que se tocan y una prueba de ritmo.
 - **Extras:** macros, lupa, gestos dibujados, historial de copiado y el control en pantalla para grabar videos.
 - **Perfiles y respaldo:** varios juegos de ajustes, uno por control si quieres, y todo en un archivo.
 
@@ -64,6 +69,10 @@ Mantén el primero y presiona el segundo. Se cambian en **Control → Atajos**. 
 | Joystick izquierdo | Cambiar de perfil | Joystick derecho | Control en pantalla |
 | LT | Lupa | LT (mantén) | Mover la ventana |
 | RT | Lo que copiaste | RT (mantén) | Dibujar un gesto |
+| | | RB | Etiquetas en los botones |
+| | | LB | Mis lugares |
+| | | Cruceta derecha | Siguiente lugar |
+| | | Cruceta izquierda | Acomodos de ventanas |
 
 ## Qué puede hacer cada control
 
@@ -86,7 +95,8 @@ Android no deja que una app común mueva el mouse de verdad. Con Shizuku encendi
 - Pasar el giroscopio a los juegos como volante o para apuntar.
 - Apagar el control, cerrar la app abierta y cambiar el brillo de la pantalla.
 - Toques sin retraso en los botones puestos sobre juegos.
-- Cambiar el tamaño de las ventanas y acomodarlas.
+- Cambiar el tamaño de las ventanas, acomodarlas y abrirlas como las guardaste.
+- Cambiar botones dentro de los juegos y mandar teclas de computadora.
 - Ver los joysticks en el control en pantalla mientras un juego usa el mando.
 
 Se activa en **Inicio → Modo avanzado**. Shizuku se apaga al reiniciar el teléfono y hay que encenderlo otra vez.

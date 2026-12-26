@@ -67,14 +67,15 @@ class TagsView(ctx: Context) : View(ctx) {
     private fun starts(t: Tag) = t.keys.size >= typed.size && typed.indices.all { t.keys[it] == typed[it] }
 
     override fun onDraw(c: Canvas) {
-        val pal = Pal(true, Prefs.color, Prefs.backdrop); val u = unit; val r = 19f * u; val edge = if (removing) 0xFFFF5D6C.toInt() else pal.accent
+        val pal = Pal(true, Prefs.color, Prefs.backdrop); val u = unit; val r = 23f * u; val edge = if (removing) 0xFFFF5D6C.toInt() else pal.accent
         if (places) c.drawColor(withAlpha(0xFF0B1030.toInt(), 0.38f))
         val used = ArrayList<Rect>()
         for (t in list) {
             if (!starts(t)) continue
             val keys = t.keys.drop(typed.size); val w = KeysPainter.rowWidth(r, keys) + 20f * u; val h = r * 2 + 14f * u
             // Arriba a la izquierda del botón; si otra etiqueta ya está ahí, se recorre.
-            var x = (if (t.box != null) t.box.left + 4f * u else t.x - w / 2).coerceIn(4f * u, (width - w - 4f * u).coerceAtLeast(4f * u)); var y = (if (t.box != null) t.y - h / 2 else t.y - h - 16f * u).coerceIn(4f * u, (height - h - 4f * u).coerceAtLeast(4f * u))
+            val small = t.box != null && t.box.width() < 190 * u   // En un ícono suelto va abajo, para no taparlo.
+            var x = (if (small || t.box == null) t.x - w / 2 else t.box.left + 4f * u).coerceIn(4f * u, (width - w - 4f * u).coerceAtLeast(4f * u)); var y = (if (small) t.box!!.bottom - h * 0.45f else if (t.box != null) t.y - h / 2 else t.y - h - 16f * u).coerceIn(4f * u, (height - h - 4f * u).coerceAtLeast(4f * u))
             val at = Rect(); var tries = 0
             while (true) { at.set(x.toInt(), y.toInt(), (x + w).toInt(), (y + h).toInt()); val hit = used.firstOrNull { Rect.intersects(it, at) }; if (hit == null || tries++ > 5) break; if (hit.right + w + 6f * u < width) x = hit.right + 3f * u else y = (hit.bottom + 3f * u).coerceAtMost(height - h) }
             used.add(at)

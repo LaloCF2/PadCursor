@@ -64,7 +64,10 @@ class WindowMover(private val sv: PadService) {
             y < 0 -> { fx = a.left.toFloat(); fy = a.top.toFloat(); fw = a.width().toFloat(); fh = a.height().toFloat() }
             else -> { val b = before; if (b != null && (b.width() < a.width() - 3)) take(b) else { fw = a.width() * 0.6f; fh = a.height() * 0.7f; fx = a.left + (a.width() - fw) / 2; fy = a.top + (a.height() - fh) / 2 } }
         }
-        sent = Rect(); push(); s.moveTo(r.centerX() - s.offX, r.centerY() - s.offY)
+        sent = Rect(); push(); s.moveTo(r.centerX() - s.offX, r.centerY() - s.offY); settle(Rect(r), task)
     }
-    fun end() { if (!on) return; on = false; if (task == 0) sv.dragEnd() }
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    /** Si el equipo iba ocupado y se le pasó el último cambio, se le vuelve a pedir. */
+    private fun settle(to: Rect, id: Int) { h.removeCallbacksAndMessages(null); for (ms in longArrayOf(550, 1400)) h.postDelayed({ if (id != 0 && r == to && sv.pro) { val d = sv.stage?.display?.displayId ?: return@postDelayed; val b = Motor.windows(d).firstOrNull { it.task == id }?.bounds; if (b != null && abs(b.width() - to.width()) + abs(b.left - to.left) + abs(b.height() - to.height()) > 12) Motor.moveWindow(id, to) } }, ms) }
+    fun end() { if (!on) return; on = false; if (task == 0) sv.dragEnd() else settle(Rect(r), task) }
 }

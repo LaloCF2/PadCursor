@@ -207,7 +207,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
     var petal = -1; private set
     private var stickX = 0f; private var stickY = 0f
     private val grow = FloatArray(8); private val petalAt = Array(8) { FloatArray(2) }; private var fx = 0f; private var fy = 0f; private var petalR = 0f; private var ringR = 0f
-    private fun layPetals() { val s = minOf(width.toFloat(), height - headH); fx = width / 2f; fy = headH + (height - headH) / 2f; petalR = s * 0.142f; ringR = s * 0.335f; for (i in 0..7) { val a = Math.toRadians(i * 45.0 - 90); petalAt[i][0] = fx + ringR * Math.cos(a).toFloat(); petalAt[i][1] = fy + ringR * Math.sin(a).toFloat() } }
+    private fun layPetals() { val s = minOf(width.toFloat(), height - headH); fx = width / 2f; fy = headH + (height - headH) / 2f; petalR = s * 0.127f; ringR = s * 0.338f; for (i in 0..7) { val a = Math.toRadians(i * 45.0 - 90); petalAt[i][0] = fx + ringR * Math.cos(a).toFloat(); petalAt[i][1] = fy + ringR * Math.sin(a).toFloat() } }
     private fun petals() = if (page == Page.SYMBOLS) SIGNS else LETTERS
     /** Regresa true si cambió de pétalo. */
     fun aim(x: Float, y: Float): Boolean {
@@ -242,7 +242,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
                 val lx = x + OFF[n][0] * r * 0.56f; val ly = y + OFF[n][1] * r * 0.56f; val b = sides[n]; val hit = i == hitPetal && n == hitSide && now - tapAt < 220
                 if (g > 0.02f) { p.color = withAlpha(FACE, g); c.drawCircle(lx, ly, r * 0.37f, p); p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.07f; p.color = withAlpha(Pad.kind.color(b), g); c.drawCircle(lx, ly, r * 0.35f, p); p.style = Paint.Style.FILL }
                 if (hit) { more = true; p.color = withAlpha(if (g > 0.5f) Pad.kind.color(b) else pal.accent, 0.6f * (1f - (now - tapAt) / 220f)); c.drawCircle(lx, ly, r * 0.44f, p) }
-                tp.typeface = Fonts.medium; tp.textAlign = Paint.Align.CENTER; tp.textSize = r * (0.42f + 0.02f * g) * font; tp.color = mix(skin.ink, -1, g); val s = set[n].toString().let { if (shift && page == Page.LETTERS) it.uppercase() else it }; c.drawText(s, lx, ly + tp.textSize * 0.35f, tp)
+                tp.typeface = Fonts.medium; tp.textAlign = Paint.Align.CENTER; tp.textSize = r * (0.47f - 0.03f * g) * font; tp.color = mix(skin.ink, -1, g); val s = set[n].toString().let { if (shift && page == Page.LETTERS) it.uppercase() else it }; c.drawText(s, lx, ly + tp.textSize * 0.35f, tp)
             }
         }
         // El centro: por dónde va el joystick y qué hace cada botón mientras está suelto.

@@ -117,7 +117,8 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
     /** Al mantener el botón, la letra que se acaba de escribir cambia a su acento. */
     private val longPetal = Runnable { if (plucked != null && accent()) s.buzz(Feel.KEY) }
     private fun petalPress(v: KeyboardView, b: PadButton): Boolean {
-        val t = v.pluck(b)
+        // La posición de este instante, no la del último cuadro dibujado: al escribir rápido puede ir un paso atrás.
+        if (Prefs.swapSticks) v.aim(Pad.rx, Pad.ry) else v.aim(Pad.lx, Pad.ly); val t = v.pluck(b)
         if (t != null) { type(t); plucked = b; h.removeCallbacks(longPetal); h.postDelayed(longPetal, 360); return true }
         when (b) {
             PadButton.A -> accent()

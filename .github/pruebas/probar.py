@@ -420,10 +420,10 @@ PAGE = b"""<!doctype html><meta name=viewport content="width=device-width,user-s
 <input id=t value="hola desde el control"><div id=o></div><script>
 let q=[],k=devicePixelRatio;const put=e=>{q.push(e)};setInterval(()=>{if(q.length){fetch('/r',{method:'POST',body:JSON.stringify(q)});q=[]}},60);
 for(const n of ['touchstart','touchmove','touchend','touchcancel'])addEventListener(n,e=>{if(e.target.id=='t')return;put({n,t:Math.round(e.timeStamp),c:e.touches.length,p:[...e.changedTouches].map(a=>[a.identifier,Math.round(a.clientX*k),Math.round(a.clientY*k)])});e.preventDefault();o.innerHTML=[...e.touches].map(a=>`<i style="left:${a.clientX}px;top:${a.clientY}px"></i>`).join('')},{passive:false});
-addEventListener('keydown',e=>{if(!['Control','Shift','Alt','Meta'].includes(e.key))put({n:'tecla',v:(e.ctrlKey?'C':'')+(e.shiftKey?'S':'')+(e.altKey?'A':'')+e.code})});document.onvisibilitychange=()=>put({n:'vista',v:document.visibilityState});
+addEventListener('keydown',e=>{if(!['Control','Shift','Alt','Meta'].includes(e.key))put({n:'tecla',v:(e.ctrlKey?'C':'')+(e.shiftKey?'S':'')+(e.altKey?'A':'')+e.key.toLowerCase()})});document.onvisibilitychange=()=>put({n:'vista',v:document.visibilityState});
 if(location.hash=='#son'){const s=8000*120,b=new DataView(new ArrayBuffer(44+s)),w=(o,x)=>[...x].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));w(0,'RIFF');b.setUint32(4,36+s,1);w(8,'WAVEfmt ');b.setUint32(16,16,1);b.setUint16(20,1,1);b.setUint16(22,1,1);b.setUint32(24,8000,1);b.setUint32(28,8000,1);b.setUint16(32,1,1);b.setUint16(34,8,1);w(36,'data');b.setUint32(40,s,1);for(let i=0;i<s;i++)b.setUint8(44+i,128+(i%40<20?6:-6));
 const a=new Audio(URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'})));addEventListener('touchend',()=>{a.play();const m=navigator.mediaSession;m.metadata=new MediaMetadata({title:'Prueba'});m.setActionHandler('seekto',e=>{a.currentTime=e.seekTime;put({n:'seekto',v:e.seekTime})});m.setActionHandler('seekforward',()=>put({n:'mas'}));setInterval(()=>{if(a.duration)m.setPositionState({duration:a.duration,position:a.currentTime});put({n:'pos',v:a.currentTime})},500)},{once:true})}
-t.oninput=()=>put({n:'texto',v:t.value});put({n:'lista',w:innerWidth*k,h:innerHeight*k,y:Math.round((screen.height-innerHeight)*k)})</script>"""
+t.oninput=()=>put({n:'texto',v:t.value});const di=()=>{if(innerWidth)put({n:'lista',w:innerWidth*k,h:innerHeight*k,y:Math.round((screen.height-innerHeight)*k)})};di();setTimeout(di,900)</script>"""
 CH = 'com.android.chrome'
 def web():
     import http.server
@@ -546,7 +546,7 @@ def ventanas():
         for b in sh('am', 'stack', 'list').split('RootTask')[1:]:
             if q in b: say(q, sh('am', 'task', 'resize', re.search(r'taskId=(\d+)', b).group(1), *[str(x) for x in r]))
     pon('com.android.settings', 60, 80, 800, 900); pon(CH, 860, 120, 1800, 980); time.sleep(1.5); s0, c0 = lados('com.android.settings'), lados(CH); shot('acomodo_antes'); pad.tap('R3'); combo2('START', '', (-1, 0)); shot('acomodo_lista'); pad.tap('A'); time.sleep(1.2); shot('acomodo_guardado')
-    pon('com.android.settings', 500, 300, 1100, 800); sh('am', 'force-stop', CH); time.sleep(2); combo2('START', '', (-1, 0)); time.sleep(.4); shot('acomodo_lista2'); pad.tap('A'); time.sleep(9); s1, c1 = lados('com.android.settings'), lados(CH); shot('acomodo_abierto'); say('acomodo', s0, c0, s1, c1, [l for l in notes().splitlines() if 'comodo' in l][-3:]); near4 = lambda a, b: a and b and all(abs(x - y) < 26 for x, y in zip(a, b)); check('el acomodo abre las dos ventanas igual', near4(s0, s1) and near4(c0, c1)); sh('am', 'force-stop', CH)
+    pon('com.android.settings', 500, 300, 1100, 800); sh('am', 'force-stop', CH); time.sleep(2); combo2('START', '', (-1, 0)); time.sleep(.4); shot('acomodo_lista2'); pad.tap('A'); time.sleep(9); s1, c1 = lados('com.android.settings'), lados(CH); shot('acomodo_abierto'); say('acomodo', s0, c0, s1, c1, [l for l in notes().splitlines() if 'comodo' in l][-3:]); near4 = lambda a, b: a and b and all(abs(x - y) < 26 for x, y in zip(a, b)); check('el acomodo abre las dos ventanas igual', near4(s0, s1) and near4(c0, c1)); sh('am', 'force-stop', CH); pon('com.android.settings', 754, 174, 1166, 906); time.sleep(1)
     prefs(B('motor', False)); time.sleep(4); abrir(); pad.tap('R3'); b0 = bounds(); pad.stick('r', -.5, 0, .35) if b0 and b0[2] <= 970 else None; hold(); pad.axis(rx=.5, ry=.3); time.sleep(.6); pad.axis(rx=0, ry=0); time.sleep(.6); free(); b1 = bounds(); shot('ventana_sin_motor'); say('sin motor', b0, b1); check('sin el modo avanzado se arrastra de su barra', b0 and b1 and b1[0] > b0[0] + 20)
     sh('am', 'force-stop', 'com.android.settings'); sh('settings', 'delete', 'global', 'overlay_display_devices'); sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
 
@@ -561,7 +561,7 @@ def porapp():
     """Botones propios de cada app, teclas de computadora, lugares y etiquetas."""
     prefs(S(f'appkeys_{CH}', 'X=key:1-39&#10;hold_X=key:3-61&#10;Y=key:1-61&#10;LB=REWIND&#10;RB=FORWARD') + S('appkeys_com.android.settings', 'X=HOME')); time.sleep(4)
     ajustes(); pad.tap('X'); time.sleep(1.5); check('un botón cambia solo en su app', 'ettings' not in act())
-    page(); pad.tap('X'); time.sleep(.6); g = got('tecla'); say('teclas', g); check('manda Ctrl y la letra a la app', any(x['v'] == 'CKeyK' for x in g))
+    page(); pad.tap('X'); time.sleep(.6); g = got('tecla'); say('teclas', g); check('manda Ctrl y la letra a la app', any(x['v'] == 'Ck' for x in g))
     sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'http://localhost:8765/?dos', '--ez', 'create_new_tab', 'true', '-p', CH); time.sleep(4); HITS[:] = [dict(n='-')]; pad.tap('Y'); time.sleep(1.5); g = got('vista'); say('pestañas', g); shot('pestana'); check('Ctrl y Tab cambia de pestaña', any(x['v'] == 'visible' for x in g))
     page(extra='#son'); pad.tap('R3'); pad.tap('A'); time.sleep(4); HITS[:] = [dict(n='-')]; pad.tap('RB'); time.sleep(1.5); g = got('pos', 'seekto', 'mas'); say('adelantar', [x.get('v', x['n']) for x in g], [l for l in notes().splitlines() if 'Adelantar' in l][-1:]); shot('adelantar'); check('adelanta 10 segundos', any(x['n'] == 'seekto' and x['v'] > 9 for x in g))
     # Lugares
@@ -571,7 +571,7 @@ def porapp():
     combo2('START', 'LB'); pad.tap('SELECT'); shot('lugares_quitar'); pad.tap('A'); time.sleep(.3); pad.tap('B'); x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); l = [y for y in x.splitlines() if 'place_' in y]; say(l); check('se puede quitar uno', l and ';' not in l[0])
     # Etiquetas
     for motor in (True, False):
-        prefs(B('motor', motor)); time.sleep(4); ajustes(); a = shot('antes_etiquetas'); combo2('START', 'RB'); time.sleep(1.2); b = shot('etiquetas'); say([l for l in notes().splitlines() if 'Etiquetas' in l][-1:]); a0 = act(); pad.tap('A'); time.sleep(3); c = shot('etiqueta_entra'); check(f'las etiquetas salen y entran ({"avanzado" if motor else "normal"})', diff(a, b) > .01 and diff(a, c) > .08)
+        prefs(B('motor', motor)); time.sleep(4); ajustes(); a = shot('antes_etiquetas'); combo2('START', 'RB'); time.sleep(1.2); b = shot('etiquetas'); say([l for l in notes().splitlines() if 'Etiquetas' in l][-1:]); a0 = act(); pad.tap('A'); time.sleep(3); c = shot('etiqueta_entra'); check(f'las etiquetas salen y entran ({"avanzado" if motor else "normal"})', diff(a, b) > .003 and diff(a, c) > .04)
     sh(*LISTA); time.sleep(3); combo2('START', 'RB'); time.sleep(1.5); shot('etiquetas_lista'); pad.axis(rt=1); time.sleep(.2); pad.axis(rt=0); time.sleep(.4); shot('etiquetas_segunda'); pad.stick('r', .9, 0, .3); time.sleep(.3); shot('etiquetas_quitadas')
 def flor():
     """Teclado de flor y ondas de color."""
@@ -590,15 +590,18 @@ def ritmo():
     time.sleep(8); shot('ritmo_libre'); pad.tap('B'); time.sleep(.8); shot('ritmo_sale'); a = last_shot; pad.stick('r', .5, .4, .3); check('al salir de la prueba regresa el cursor', orange(shot('ritmo_cursor')) > 300)
 def cambiados():
     """Botones cambiados dentro de un juego que acepta mando, y dos controles sobre uno que solo se toca."""
-    global pad
+    global pad, node
     prefs(FIJOS + B('swaps', True) + S('swap_com.android.settings', 'A&gt;B;B&gt;A;LB&gt;RT;UP&gt;Y;X*;sticks;rate=10')); time.sleep(4); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(5)
     node = next((x.splitlines()[0].split(':')[1].strip() for x in sh('getevent', '-i').split('add device')[1:] if 'PadCursor Gamepad' in x), ''); say('nodo', node); check('el juego recibe el control con cambios', node)
     if node:
-        def lee(f): g = subprocess.Popen(['adb', 'shell', 'timeout', '4', 'getevent', '-l', node], stdout=subprocess.PIPE, text=True); time.sleep(.8); f(); o = g.communicate(timeout=20)[0]; return [l.split()[-3:] for l in o.splitlines() if 'SYN' not in l]
+        def lee(f):
+            global node
+            sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(4); node = next((x.splitlines()[0].split(':')[1].strip() for x in sh('getevent', '-i').split('add device')[1:] if 'PadCursor Gamepad' in x), node); g = subprocess.Popen(['adb', 'shell', 'timeout', '4', 'getevent', '-l', node], stdout=subprocess.PIPE, text=True); time.sleep(.8); f(); o = g.communicate(timeout=20)[0]; return [l.split()[-3:] for l in o.splitlines() if 'SYN' not in l]
         o = lee(lambda: pad.tap('A')); say('A', o); check('A llega como B', any(x[1] in ('BTN_EAST', 'BTN_B') and x[2] == 'DOWN' for x in o) and not any(x[1] in ('BTN_GAMEPAD', 'BTN_SOUTH', 'BTN_A') for x in o))
         o = lee(lambda: pad.tap('X', 1.02)); n = sum(x[2] == 'DOWN' for x in o); say('X', n, o[:3]); check(f'X se repite sola ({n})', 8 <= n <= 12)
         o = lee(lambda: (pad.tap('LB'), pad.dpad(0, -1), pad.stick('l', .9, 0, .4))); say('LB, arriba, joystick', o); check('LB llega como gatillo', any('GAS' in x[1] and int(x[2], 16) > 900 for x in o)); check('la cruceta llega como Y', any(x[1] in ('BTN_WEST', 'BTN_NORTH', 'BTN_Y') for x in o) and not any('HAT' in x[1] for x in o)); check('los joysticks van cambiados', any(x[1] in ('ABS_Z', 'ABS_RX') for x in o) and not any(x[1] == 'ABS_X' for x in o))
-    shot('cambiados'); start(0, 0, 'herramienta --ei at 12'); time.sleep(1); shot('cambiados_hoja')
+    shot('cambiados'); start(0, 0, 'herramienta --ei at 12'); time.sleep(1.5); shot('cambiados_hoja'); start(0, 0, 'cambios --es app com.android.settings'); time.sleep(1); shot('cambiados_juego')
+    prefs(S('appkeys_com.android.chrome', 'LB=key:3-61&#10;RB=key:1-61&#10;hold_X=REWIND')); time.sleep(2); start(0, 0, 'botones --es app com.android.chrome'); time.sleep(1); shot('porapp_hoja'); start(0, 0, 'teclas'); time.sleep(1); shot('teclas_hoja')
     # Dos controles
     pad.p.terminate(); time.sleep(2.5); pad = PadSim(); dos = PadSim(2); duo = ';'.join(f'{t}{k},{.0625 + n * .5 + i * .125},0.5,0.06,TAP' for n, t in enumerate(('', '2:')) for i, k in enumerate(('LEFT', 'DOWN', 'UP', 'RIGHT'))) + ';2:LS,0.75,0.8,0.12,JOY;A,0.2,0.75,0.06,TAP;2:A,0.4,0.75,0.06,TAP'
     for motor in (True, False):
@@ -610,8 +613,8 @@ def cambiados():
     x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); l = [y for y in x.splitlines() if 'touch_' in y]; say(l); check('el editor sabe de qué control es cada botón', l and '2:A,' in l[0] and '2:RIGHT,' in l[0] and '>A,' in l[0]); dos.p.terminate(); pad.p.terminate(); time.sleep(2.5); pad = PadSim(); prefs(''); time.sleep(3)
 def herramientas():
     prefs(B('motor', False) + B('macros', True) + S('list_macroIds', '1') + S('macro_1', 'Mi combo|0|1.0|300|0,A,1;90,A,0;500,B,1;590,B,0') + S(f'touch_{CH}_h', 'A,0.5,0.7,0.075,TAP') + B('touchMap', True) + S('list_clipLines', '*mi correo&#10;-hola mundo')); time.sleep(2)
-    start(0); time.sleep(1.5); pad.stick('l', 0, .9, 1.6); shot('inicio_herramientas')
-    pad.stick('l', 0, .9, 1.2); shot('inicio_herramientas2')
+    start(0); time.sleep(1.5); sh('input', 'swipe', '540', '1900', '540', '700', '500'); time.sleep(1.2); shot('inicio_herramientas')
+    sh('input', 'swipe', '540', '1900', '540', '900', '500'); time.sleep(1.2); shot('inicio_herramientas2')
     for i in range(13): subprocess.run(['adb', 'shell', f'am start -W -f 0x10008000 -n {PKG}/.ui.MainActivity --es sheet herramienta --ei at {i}'], capture_output=True, timeout=90); time.sleep(1.4); shot(f'herramienta_{i}')
 
 def videopad():

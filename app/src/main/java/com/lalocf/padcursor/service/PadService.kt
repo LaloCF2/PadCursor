@@ -495,7 +495,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         }
     }
     /** Pantallas de inicio (la del teléfono y la de DeX): no cuentan como apps normales, pero sí terminan un juego. */
-    private fun homes() = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }
+    private fun homes() = packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).filter { it.priority >= 0 }.map {   // Ajustes trae una de emergencia, con prioridad negativa: esa no cuenta.
+        it.activityInfo.packageName }
     private fun belongsToGame(pkg: String): Boolean {
         if (pkg in Prefs.pausedApps) return true
         if (!Prefs.pauseInGames || pkg in Prefs.allowedGames) return false

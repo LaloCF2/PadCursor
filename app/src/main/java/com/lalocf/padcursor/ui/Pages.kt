@@ -207,7 +207,7 @@ class KeyboardPage(private val a: MainActivity) {
         val left = k.col(); left.addView(paper, k.lp())
         left.addView(k.note("Así se ve encima de una app clara y de una oscura. Toca las teclas para probarlo."), k.lp(top = 10))
         left.addView(k.panel(
-            k.pick("Cómo se escribe", com.lalocf.padcursor.core.KbMode.values().toList(), Prefs.kbMode, { it.title }, if (Prefs.kbMode == com.lalocf.padcursor.core.KbMode.FLOWER) "Elige un pétalo con el joystick izquierdo y la letra con ${listOf(PadButton.X, PadButton.Y, PadButton.B, PadButton.A).joinToString { Pad.kind.name(it) }}. Mantén el botón para el acento." else "Flor junta las letras en pétalos. Con práctica es más rápido que ir tecla por tecla.") { Prefs.kbMode = it; a.show(Tab.KEYBOARD) },
+            k.pick("Cómo se escribe", com.lalocf.padcursor.core.KbMode.values().toList(), Prefs.kbMode, { it.title }, if (Prefs.kbMode == com.lalocf.padcursor.core.KbMode.FLOWER) "Elige un pétalo con el joystick izquierdo y la letra con ${listOf(PadButton.X, PadButton.Y, PadButton.B, PadButton.A).joinToString { if (Pad.kind.glyphs == com.lalocf.padcursor.core.Glyphs.PLAY) Pad.kind.name(it).lowercase() else Pad.kind.label(it) }}. Mantén el botón para el acento." else "Flor junta las letras en pétalos. Con práctica es más rápido que ir tecla por tecla.") { Prefs.kbMode = it; a.show(Tab.KEYBOARD) },
             k.pick("Ondas al escribir", com.lalocf.padcursor.core.Waves.values().toList(), Prefs.waves, { it.title }) { Prefs.waves = it; re() },
         ), k.lp(top = 16))
         left.addView(k.section("Estilos listos"), k.lp(top = 24)); left.addView(a.kbStyles { a.show(Tab.KEYBOARD) }, k.lp(top = 12))

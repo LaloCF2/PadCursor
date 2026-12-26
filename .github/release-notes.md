@@ -1,18 +1,20 @@
-Versión 0.5.0
+Versión 0.6.0
 
 **Nuevo**
-- Botones sobre juegos: maneja con tu control juegos que solo se tocan. Pones un círculo encima de cada botón, con palanca, cámara, deslizar y toques seguidos. Trae una plantilla de 4 carriles para juegos tipo FNF. Apagado de inicio.
-- Macros: graba lo que haces con el control y repítelo con un botón. Apagadas de inicio.
-- Mover ventanas en DeX: llévalas, cambia su tamaño y acomódalas a la mitad con el control.
-- Lupa redonda que sigue al cursor, para leer de lejos. Apagada de inicio.
-- Salto de consola: un marco pasa de botón en botón con la cruceta, y la lista avanza sola al llegar al final.
-- Historial de copiado, con textos fijos.
-- Gestos: dibuja una forma con el joystick y hace lo que tú elijas. Trae 12 y puedes crear las tuyas.
-- Control en pantalla, para que tus videos enseñen lo que presionas.
-- Todo está en Inicio, Herramientas.
+- Botones por app: cada botón puede hacer una cosa distinta en cada app. Trae puntos de partida para video, navegador, música y lectura.
+- Teclas de computadora: un botón puede mandar Ctrl + Tab, Alt + Tab y las que quieras. Con el modo avanzado.
+- Adelantar y regresar 10 segundos lo que esté sonando.
+- Etiquetas: cada botón de la pantalla muestra una clave y entras con uno o dos botones, sin mover el cursor.
+- Lugares guardados: marcas puntos de la pantalla y el cursor brinca a ellos.
+- Acomodos de ventanas: guardas cómo están en DeX y se abren igual.
+- Teclado de flor: el joystick elige un pétalo y la letra sale con A, B, X o Y.
+- Ondas de color al presionar, en el teclado y en el control en pantalla.
+- Cambiar botones dentro de juegos que aceptan mando, con repetición automática. Con el modo avanzado. Apagado de inicio.
+- Dos controles en juegos que se tocan: cada uno maneja sus propios botones. Apagado de inicio.
+- Prueba de ritmo: mide tu puntería, si tocas antes o después y tus toques por segundo.
 
 **Mejorado**
-- Copiar avisa si no había nada seleccionado, y también funciona con texto marcado en páginas.
-- Presionar A enseguida de la cruceta ya cae en el botón marcado aunque el cursor vaya en camino.
+- Las herramientas de Inicio van en tres grupos.
+- Un toque muy rápido de la cruceta ya no se pierde.
 
-**Instalar:** descarga el APK y ábrelo. Necesita Android 14 o más nuevo. Se instala encima de la 0.4.0 y conserva tus ajustes.
+**Instalar:** se instala encima de la 0.5.0 y conserva los ajustes. Necesita Android 14 o más nuevo.

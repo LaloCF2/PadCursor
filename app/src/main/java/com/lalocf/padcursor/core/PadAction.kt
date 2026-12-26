@@ -95,7 +95,7 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     /** Acciones que duran mientras el botón está presionado. */
     val held get() = this == CLICK || this == SLOW || this == FAST || this == GYRO || this == TURBO || this == GESTURE || this == WINDOW
     /** Al mantener el botón se repite. */
-    val repeats get() = this == VOL_UP || this == VOL_DOWN || this == BRIGHT_UP || this == BRIGHT_DOWN || this == LIGHT_UP || this == LIGHT_DOWN || this == PAGE_UP || this == PAGE_DOWN || this == FORWARD || this == REWIND || this == PLACE_NEXT
+    val repeats get() = this == VOL_UP || this == VOL_DOWN || this == BRIGHT_UP || this == BRIGHT_DOWN || this == LIGHT_UP || this == LIGHT_DOWN || this == PAGE_UP || this == PAGE_DOWN || this == FORWARD || this == REWIND
     /** Solo sirve con el modo avanzado. */
     val advanced get() = this == PAD_OFF || this == CLOSE_APP || this == KEYS || this == BRIGHT_UP || this == BRIGHT_DOWN || this == POINTER
 
