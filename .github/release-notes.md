@@ -15,6 +15,7 @@ Versión 0.6.0
 
 **Mejorado**
 - Las herramientas de Inicio van en tres grupos.
+- En DeX sin modo avanzado, desplazar dentro de una ventana chica ya no le cambia el tamaño.
 - Un toque muy rápido de la cruceta ya no se pierde.
 
 **Instalar:** se instala encima de la 0.5.0 y conserva los ajustes. Necesita Android 14 o más nuevo.

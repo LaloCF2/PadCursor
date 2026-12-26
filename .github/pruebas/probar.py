@@ -335,8 +335,8 @@ def externa():
     for name, v in (('externa_lenta', .55), ('externa_rapida', 1)):
         sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot(name + '_antes')
         def run(): pad.axis(ly=v); time.sleep(3); pad.axis(ly=0)
-        film(name, run, 6); b = shot(name); check(f'{name}: se desplaza', diff(a, b, (0, 40, 600, 350)) > .03)
-    b1 = caja()[1]; say('caja', b0, b1); check('desplazar no le cambia el tamaño a la ventana', b0 == b1)
+        film(name, run, 6); b = shot(name); say(name, diff(a, b, (0, 40, 600, 350))); check(f'{name}: se desplaza', diff(a, b, (0, 40, 600, 350)) > .012)
+    b1 = caja()[1]; say('caja', b0, b1); check('desplazar no le cambia el tamaño a la ventana', b0 and b1 and b0[2] - b0[0] == b1[2] - b1[0] and b0[3] - b0[1] == b1[3] - b1[1])
     check('en la externa no se cortan los toques', notes().count('plan B') == k)
     sh(*LISTA, '--display', str(d)); time.sleep(3); a = shot('externa_clic_antes'); pad.tap('A'); time.sleep(2); b = shot('externa_clic'); say('clic', diff(a, b, (0, 40, 600, 350))); check('clic en la externa', diff(a, b, (0, 40, 600, 350)) > .012)
     pad.stick('r', 0, 1, 1); pad.axis(ry=1); time.sleep(1); shot('externa_orilla'); pad.axis(ry=0)

@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_externa_externa_ventanas' }
-          - { api: 36, rama: capturas36, corta: 'xbox_externa_externa_ventanas' }
+          - { api: 34, rama: capturas, corta: '' }
+          - { api: 36, rama: capturas36, corta: 'xbox_cursor_atajos_toques_trucos_porapp_flor_ritmo_cambiados_herramientas_videopad_suave_externa_equipos_avanzado_ventanas' }
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
