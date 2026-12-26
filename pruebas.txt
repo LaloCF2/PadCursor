@@ -1,0 +1,694 @@
+arranque 1
+shizuku Performing Streamed Install
+Success
+
+Performing Streamed Install
+Success
+
+
+shizuku arranca 0 info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~ZdAGA4okm_QAXT60Mxg-Vw==/moe.shizuku.privileged.api-0H8Lu4aiwu_c19bohIkomA==/base.apk
+info: starting server...
+info: shizuku_server pid is 4660
+info: shizuku_starter exit with 0
+ 
+shell         4660 shizuku_server
+u0_a216       4739 moe.shizuku.privileged.api
+--- xbox
+captura capturas/01_sin_activar.png
+BIEN  el servicio queda conectado
+BIEN  reconoce el mando de Xbox
+captura capturas/02_inicio_xbox.png
+captura capturas/03_control_0.png
+captura capturas/04_control_1.png
+captura capturas/05_control_2.png
+captura capturas/06_control_3.png
+captura capturas/07_control_4.png
+captura capturas/08_control_5.png
+captura capturas/09_control_6.png
+captura capturas/10_control_7.png
+captura capturas/11_control_8.png
+captura capturas/12_pagina_2.png
+captura capturas/13_pagina_3.png
+captura capturas/14_pagina_4.png
+captura capturas/15_pagina_5.png
+captura capturas/16_inicio_abajo.png
+--- cursor
+video cursor_centro
+captura capturas/17_cursor_escondido.png
+captura capturas/18_cursor.png
+puntos naranjas 0 762
+BIEN  el cursor se ve
+captura capturas/19_cursor_estela.png
+captura capturas/20_cursor_sobre_teclado.png
+captura capturas/21_sin_fantasma.png
+BIEN  si la app se cierra de golpe no queda un cursor pegado
+captura capturas/22_cursor_vuelve.png
+BIEN  el cursor vuelve al reiniciarse
+--- atajos
+captura capturas/23_atajo_volumen.png
+volumen 5 6 13
+BIEN  Ver y cruceta arriba suben el volumen
+BIEN  mantenerlo lo repite
+BIEN  al soltar Ver no se va al inicio
+captura capturas/24_atajo_final_antes.png
+captura capturas/25_atajo_final.png
+BIEN  Menú y cruceta abajo van al final
+captura capturas/26_doble_toque.png
+BIEN  presionar dos veces hace otra cosa
+captura capturas/27_ayuda.png
+captura capturas/28_ayuda_cerrada.png
+captura capturas/29_atajo_teclado.png
+captura capturas/30_nueva_combinacion.png
+captura capturas/31_calibrar.png
+captura capturas/32_calibrando.png
+captura capturas/33_calibrado.png
+['    <string name="cal_045e_0b13">0.0,1.5259022E-5,0.78796995,1.5259022E-5,1.5259022E-5,0.8864775</string>']
+BIEN  calibrar guarda el alcance de los joysticks
+captura capturas/34_probar_moviendo.png
+captura capturas/35_perfiles.png
+captura capturas/36_perfil_campo.png
+captura capturas/37_perfil_nombre.png
+captura capturas/38_perfil_listo.png
+captura capturas/39_perfil_guardado.png
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="actual">gg</string>
+    <string name="p_gg">{&quot;combosV&quot;:[&quot;i&quot;,3],&quot;twice_X&quot;:[&quot;s&quot;,&quot;MUTE&quot;],&quot;motor&quot;:[&quot;b&quot;,false],&quot;deadzone&quot;:[&quot;f&quot;,0.05000000074505806]}</string>
+    <string name="orden">gg</string>
+</map>
+BIEN  el perfil se guarda
+captura capturas/40_perfil_cambia.png
+captura capturas/41_iman.png
+captura capturas/42_control_2_abajo_0.9.png
+captura capturas/43_control_2_abajo_1.8.png
+captura capturas/44_control_6_abajo_0.9.png
+captura capturas/45_control_4_abajo_0.9.png
+--- toques
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/46_toques_normal.png
+normal mantener [{'n': 'touchstart', 't': 3153, 'c': 1, 'p': [[0, 540, 1470]]}, {'n': 'touchmove', 't': 3179, 'c': 1, 'p': [[0, 540, 1470]]}] [{'n': 'touchend', 't': 4201, 'c': 0, 'p': [[0, 540, 1470]]}] 22
+BIEN  normal: el botón toca y se mantiene
+BIEN  normal: 12 toques rápidos llegan los 12 (12)
+captura capturas/47_toques_tres_normal.png
+normal tres [{'n': 'touchstart', 't': 5953, 'c': 1, 'p': [[0, 540, 1470]]}, {'n': 'touchstart', 't': 6078, 'c': 2, 'p': [[1, 864, 1470]]}, {'n': 'touchstart', 't': 6209, 'c': 3, 'p': [[2, 162, 1110]]}, {'n': 'touchend', 't': 7349, 'c': 2, 'p': [[0, 539, 1470]]}, {'n': 'touchend', 't': 7349, 'c': 1, 'p': [[1, 863, 1470]]}, {'n': 'touchend', 't': 7349, 'c': 0, 'p': [[2, 163, 1110]]}]
+BIEN  normal: tres botones a la vez
+BIEN  normal: la cruceta en diagonal toca dos
+normal palanca [324] 441 1713 1830
+BIEN  normal: la palanca sigue al joystick
+normal cámara 28
+BIEN  normal: la cámara arrastra y vuelve a empezar
+BIEN  normal: tocar seguido (11)
+BIEN  normal: deslizar hacia arriba
+captura capturas/48_toques_cursor_normal.png
+BIEN  normal: Ver y Menú regresan el cursor
+BIEN  normal: y vuelven los botones
+['12-26 07:33:52.185  7677  7677 I PadCursor: Retraso de los botones: 2 ms, por gestos']
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/49_toques_avanzado.png
+avanzado mantener [{'n': 'touchstart', 't': 3908, 'c': 1, 'p': [[0, 540, 1470]]}, {'n': 'touchend', 't': 4899, 'c': 0, 'p': [[0, 540, 1470]]}] [{'n': 'touchend', 't': 4899, 'c': 0, 'p': [[0, 540, 1470]]}] 2
+BIEN  avanzado: el botón toca y se mantiene
+BIEN  avanzado: 12 toques rápidos llegan los 12 (12)
+captura capturas/50_toques_tres_avanzado.png
+avanzado tres [{'n': 'touchstart', 't': 6690, 'c': 1, 'p': [[0, 540, 1470]]}, {'n': 'touchstart', 't': 6810, 'c': 2, 'p': [[1, 864, 1470]]}, {'n': 'touchstart', 't': 6931, 'c': 3, 'p': [[2, 162, 1110]]}, {'n': 'touchend', 't': 7548, 'c': 2, 'p': [[0, 540, 1470]]}, {'n': 'touchend', 't': 7549, 'c': 1, 'p': [[1, 864, 1470]]}, {'n': 'touchend', 't': 7549, 'c': 0, 'p': [[2, 162, 1110]]}]
+BIEN  avanzado: tres botones a la vez
+BIEN  avanzado: la cruceta en diagonal toca dos
+avanzado palanca [324] 441 1713 1830
+BIEN  avanzado: la palanca sigue al joystick
+avanzado cámara 24
+BIEN  avanzado: la cámara arrastra y vuelve a empezar
+BIEN  avanzado: tocar seguido (13)
+BIEN  avanzado: deslizar hacia arriba
+captura capturas/51_toques_cursor_avanzado.png
+BIEN  avanzado: Ver y Menú regresan el cursor
+BIEN  avanzado: y vuelven los botones
+['12-26 07:34:26.117  8164  8164 I PadCursor: Retraso de los botones: 0 ms, directo']
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/52_editor_vacio.png
+captura capturas/53_editor_boton.png
+captura capturas/54_editor_moviendo.png
+captura capturas/55_editor_varios.png
+captura capturas/56_editor_listo.png
+['    <string name="touch_com.android.chrome_v">A,0.7916,0.6074,0.0750,TAP;LEFT,0.5000,0.5000,0.0750,TAP;LS,0.2000,0.6000,0.1300,JOY</string>']
+BIEN  el editor guarda los botones
+BIEN  y funcionan enseguida
+página {'n': 'lista', 'w': 2401.875, 'h': 808.5, 'y': 273}
+captura capturas/57_carriles_horizontal.png
+BIEN  carriles en horizontal
+--- trucos
+RIGHT ['12-26 07:35:21.441  8885  8885 I PadCursor: Gesto RIGHT: LAST_APP']
+BIEN  gesto a la derecha
+L ['12-26 07:35:29.233  8885  8885 I PadCursor: Gesto L: app:com.google.android.youtube']
+BIEN  gesto en L
+CIRCLE ['12-26 07:35:38.562  8885  8885 I PadCursor: Gesto sin reconocer']
+FALLA gesto en círculo
+captura capturas/58_marco.png
+captura capturas/59_marco_baja.png
+captura capturas/60_marco_entra.png
+BIEN  entrar con el marco
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/61_copiado.png
+['    <string name="list_clipLines">*mi correo&#10;-hola desde el control&#10;-hola mundo&#10;-un texto bastante largo para ver cómo se corta cuando no cabe completo en los dos renglones de la lista</string>']
+BIEN  lo copiado entra al historial
+captura capturas/62_historial.png
+captura capturas/63_historial_baja.png
+captura capturas/64_historial_pega.png
+[{'n': 'texto', 'v': 'hola mundo'}]
+BIEN  pegar desde el historial
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/65_macro_guardada.png
+macro [[705, 1122], [350, 1223]] [[704, 1122], [349, 1223]]
+BIEN  la macro repite los clics en el mismo lugar
+captura capturas/66_lupa.png
+video lupa
+BIEN  la lupa no gasta de más ni falla
+--- porapp
+BIEN  un botón cambia solo en su app
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+teclas [{'n': 'tecla', 'v': 'Ck'}]
+BIEN  manda Ctrl y la letra a la app
+pestañas [{'n': 'vista', 'v': 'visible'}, {'n': 'vista', 'v': 'hidden'}]
+captura capturas/67_pestana.png
+BIEN  Ctrl y Tab cambia de pestaña
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+adelantar [13.475, 13.475, 13.869993, 13.869993, 14.190575, 14.690741] []
+captura capturas/68_adelantar.png
+BIEN  adelanta 10 segundos
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/69_lugares_vacio.png
+captura capturas/70_lugares_uno.png
+captura capturas/71_lugares_dos.png
+lugares [] [{'n': 'touchstart', 't': 17400, 'c': 1, 'p': [[0, 849, 1997]]}]
+FALLA el cursor vuelve al lugar guardado
+siguiente [{'n': 'touchstart', 't': 20368, 'c': 1, 'p': [[0, 849, 1997]]}]
+Traceback (most recent call last):
+  File "/home/runner/work/PadCursor/PadCursor/.github/pruebas/probar.py", line 173, in part
+    try: f()
+         ~^^
+  File "/home/runner/work/PadCursor/PadCursor/.github/pruebas/probar.py", line 576, in porapp
+    check('el cursor vuelve al lugar guardado', a and b and near(b[0]['p'][0], *a[0]['p'][0][1:], 12)); combo2('START', '', (1, 0)); time.sleep(.6); HITS[:] = [dict(n='-')]; pad.tap('A'); c = got('touchstart'); say('siguiente', c); check('y brinca al siguiente', c and not near(c[0]['p'][0], *a[0]['p'][0][1:], 40))
+                                                                                                                                                                                                                                                                                                     ~^^^
+IndexError: list index out of range
+
+captura capturas/72_error_porapp.png
+--- flor
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/73_flor.png
+captura capturas/74_flor_petalo.png
+flor hola desde el holacontrol
+BIEN  la flor escribe hola
+hola desde el holácontrol
+BIEN  A pone el acento
+hola desde el hol ácontrol
+BIEN  mantener también pone el acento
+captura capturas/75_flor_ondas.png
+captura capturas/76_flor_signos.png
+captura capturas/77_flor_editar.png
+captura capturas/78_pagina_flor.png
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/79_ondas_teclas.png
+video ondas
+--- ritmo
+captura capturas/80_ritmo_menu.png
+captura capturas/81_ritmo_juego.png
+captura capturas/82_ritmo_resultado.png
+captura capturas/83_ritmo_libre.png
+captura capturas/84_ritmo_sale.png
+captura capturas/85_ritmo_cursor.png
+BIEN  al salir de la prueba regresa el cursor
+--- cambiados
+nodo /dev/input/event14
+BIEN  el juego recibe el control con cambios
+A [['EV_ABS', 'ABS_X', '00008000'], ['EV_ABS', 'ABS_Y', '00008000'], ['EV_ABS', 'ABS_Z', '00008000'], ['EV_ABS', 'ABS_RZ', '00008000'], ['EV_MSC', 'MSC_SCAN', '00090002'], ['EV_KEY', 'BTN_EAST', 'DOWN'], ['EV_MSC', 'MSC_SCAN', '00090002'], ['EV_KEY', 'BTN_EAST', 'UP']]
+BIEN  A llega como B
+X 11 [['EV_ABS', 'ABS_X', '00008000'], ['EV_ABS', 'ABS_Y', '00008000'], ['EV_ABS', 'ABS_Z', '00008000']]
+BIEN  X se repite sola (11)
+LB, arriba, joystick [['EV_ABS', 'ABS_GAS', '000003ff'], ['EV_ABS', 'ABS_GAS', '00000000'], ['EV_MSC', 'MSC_SCAN', '00090005'], ['EV_KEY', 'BTN_WEST', 'DOWN'], ['EV_MSC', 'MSC_SCAN', '00090005'], ['EV_KEY', 'BTN_WEST', 'UP'], ['EV_ABS', 'ABS_Z', '0000f332'], ['EV_ABS', 'ABS_Z', '00008000']]
+BIEN  LB llega como gatillo
+BIEN  la cruceta llega como Y
+BIEN  los joysticks van cambiados
+captura capturas/86_cambiados.png
+captura capturas/87_cambiados_hoja.png
+captura capturas/88_cambiados_juego.png
+captura capturas/89_porapp_hoja.png
+captura capturas/90_teclas_hoja.png
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/91_dos_controles.png
+dos True [{'n': 'touchstart', 't': 2129, 'c': 1, 'p': [[0, 216, 1590]]}, {'n': 'touchstart', 't': 2272, 'c': 2, 'p': [[1, 432, 1590]]}]
+BIEN  cada control toca lo suyo (avanzado)
+cruces [68, 1013, 810]
+BIEN  cruceta y palanca del segundo
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/92_dos_controles.png
+dos False [{'n': 'touchstart', 't': 1755, 'c': 1, 'p': [[0, 216, 1590]]}, {'n': 'touchstart', 't': 1960, 'c': 2, 'p': [[1, 432, 1590]]}]
+BIEN  cada control toca lo suyo (normal)
+página {'n': 'lista', 'w': 1081.5, 'h': 2128.875, 'y': 273}
+captura capturas/93_editor_dos.png
+['    <string name="touch_com.android.chrome_v">A,0.5000,0.5000,0.0750,TAP;2:A,0.5500,0.5000,0.0750,TAP;2:RIGHT,0.6000,0.5000,0.0750,TAP</string>']
+BIEN  el editor sabe de qué control es cada botón
+--- herramientas
+captura capturas/94_inicio_herramientas.png
+captura capturas/95_inicio_herramientas2.png
+captura capturas/96_herramienta_0.png
+captura capturas/97_herramienta_1.png
+captura capturas/98_herramienta_2.png
+captura capturas/99_herramienta_3.png
+captura capturas/100_herramienta_4.png
+captura capturas/101_herramienta_5.png
+captura capturas/102_herramienta_6.png
+captura capturas/103_herramienta_7.png
+captura capturas/104_herramienta_8.png
+captura capturas/105_herramienta_9.png
+captura capturas/106_herramienta_10.png
+captura capturas/107_herramienta_11.png
+captura capturas/108_herramienta_12.png
+--- videopad
+captura capturas/109_video_app.png
+captura capturas/110_video_juego_quieto.png
+captura capturas/111_video_juego_pronto.png
+captura capturas/112_video_juego.png
+puntos distintos 4883 al principio 368
+BIEN  en un juego se ven también joysticks y cruceta
+--- suave
+video banda_vertical
+captura capturas/113_banda_vertical.png
+video banda_lenta
+captura capturas/114_banda_lenta.png
+nueva procesador en 10 s quieto {'alocf.padcursor': 0.0, 'surfaceflinger': 0.04, 'system_server': 0.25}
+nueva procesador en 10 s moviendo {'alocf.padcursor': 0.45, 'surfaceflinger': 2.3, 'system_server': 0.5}
+--- externa
+pantallas [0, 2]
+captura capturas/115_externa.png
+BIEN  pasa solo a la pantalla externa
+caja 9 [284, 660, 796, 1740]
+captura capturas/116_externa_lenta_antes.png
+video externa_lenta
+captura capturas/117_externa_lenta.png
+externa_lenta 0.02967283950617284
+BIEN  externa_lenta: se desplaza
+captura capturas/118_externa_rapida_antes.png
+video externa_rapida
+captura capturas/119_externa_rapida.png
+externa_rapida 0.02838888888888889
+BIEN  externa_rapida: se desplaza
+caja [440, 60, 900, 600] [600, 150, 1060, 690]
+BIEN  desplazar no le cambia el tamaño a la ventana
+BIEN  en la externa no se cortan los toques
+captura capturas/120_externa_clic_antes.png
+captura capturas/121_externa_clic.png
+clic 0.022629629629629628
+BIEN  clic en la externa
+captura capturas/122_externa_orilla.png
+video externa_avanzada
+captura capturas/123_externa_avanzada.png
+captura capturas/124_externa_avanzada_clic.png
+clic 0.027623456790123457
+BIEN  clic avanzado en la externa
+--- equipos
+captura capturas/125_solo_raton.png
+12-26 07:46:23.764 15087 15087 I PadCursor: Equipos: Ratón Logitech M185
+BIEN  con solo el ratón, solo sale el ratón
+captura capturas/126_raton_clic.png
+captura capturas/127_hoja_raton.png
+12-26 07:46:35.798 15087 15087 I PadCursor: Equipos: Ratón Logitech M185, Teclado Teclado USB
+BIEN  teclado y ratón salen aparte
+captura capturas/128_teclado_y_raton.png
+captura capturas/129_solo_teclado.png
+12-26 07:46:50.784 15087 15087 I PadCursor: Equipos: Ratón 2.4G Receiver Mouse, Teclado Teclado USB
+12-26 07:46:53.794 15087 15087 I PadCursor: Equipos: Ratón 2.4G Receiver Mouse
+BIEN  un receptor de puro ratón no inventa un teclado
+INPUT MANAGER (dumpsys input)
+
+Input properties:
+  velocitytracker_strategy (flag value) = default
+
+Input Manager State:
+  Display not interactive: {}
+  System UI Lights Out: false
+  Pointer Speed: 0
+  Display with Mouse Scaling Disabled: {}
+  Pointer Gestures Enabled: true
+  Pointer Capture: Disabled, seq=0
+
+Event Hub State:
+  BuiltInKeyboardId: -2
+  Devices:
+    23: 2.4G Receiver Mouse
+      Classes: CURSOR | EXTERNAL
+      Path: /dev/input/event15
+      Enabled: true
+      Descriptor: 4d96e714c3cf85385e2a48052ed521f5dac335f5
+      Location: uinput:24:12625:12320
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0003, vendor=0x3151, product=0x3020, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: 
+      KeyCharacterMapFile: 
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/virtual
+      KeyState (pressed): <none>
+    22: 2.4G Receiver
+      Classes: KEYBOARD | ALPHAKEY | EXTERNAL
+      Path: /dev/input/event13
+      Enabled: true
+      Descriptor: dff3d064c1602834df3901c849517b8b3a612f34
+      Location: uinput:23:12625:12320
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0003, vendor=0x3151, product=0x3020, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/virtual
+      KeyState (pressed): <none>
+    1: AT Translated Set 2 keyboard
+      Classes: KEYBOARD | ALPHAKEY
+      Path: /dev/input/event1
+      Enabled: true
+      Descriptor: 485d69228e24f5e46da1598745890b214130dbc4
+      Location: isa0060/serio0/input0
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0011, vendor=0x0001, product=0x0001, version=0xab41, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/platform/i8042/serio0
+      KeyState (pressed): <none>
+    2: Power Button
+      Classes: KEYBOARD
+      Path: /dev/input/event0
+      Enabled: true
+      Descriptor: 26d13db3fa0f6bd5d05831266fb01ea6c500b88c
+      Location: LNXPWRBN/button/input0
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0019, vendor=0x0000, product=0x0001, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/LNXSYSTM:00/LNXPWRBN:00
+      KeyState (pressed): <none>
+    3: virtio_input_multi_touch_1
+      Classes: KEYBOARD | TOUCH | TOUCH_MT | SWITCH
+      Path: /dev/input/event2
+      Enabled: true
+      Descriptor: 43db9dd6fa61939c1b516cd9522f0fe93926a00b
+      Location: virtio10/input0
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0006, vendor=0x0000, product=0x0000, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/pci0000:00/0000:00:0d.0/virtio10
+      KeyState (pressed): <none>
+      SwState (pressed): <none>
+      AbsState: ABS_X=0, ABS_Y=0, ABS_Z=0, ABS_MT_SLOT=0, ABS_MT_TOUCH_MAJOR=0, ABS_MT_TOUCH_MINOR=0, ABS_MT_ORIENTATION=0, ABS_MT_POSITION_X=0, ABS_MT_POSITION_Y=0, ABS_MT_TOOL_TYPE=0, ABS_MT_TRACKING_ID=0, ABS_MT_PRESSURE=0
+    -1: Virtual
+      Classes: KEYBOARD | ALPHAKEY | DPAD | VIRTUAL
+      Path: <virtual>
+      Enabled: true
+      Descriptor: a718a782d34bc767f4689c232d64d527998ea7fd
+      Location: 
+      ControllerNumber: 0
+      UniqueId: <virtual>
+      Identifier: bus=0x0000, vendor=0x0000, product=0x0000, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Virtual.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: <none>
+    5: virtio_input_multi_touch_3
+      Classes: KEYBOARD | TOUCH | TOUCH_MT | SWITCH
+      Path: /dev/input/event4
+      Enabled: true
+      Descriptor: d02b0eff93435c71d7fcb0c5db2c4e01c700002e
+      Location: virtio12/input0
+      ControllerNumber: 0
+      UniqueId: 
+      Identifier: bus=0x0006, vendor=0x0000, product=0x0000, version=0x0000, bluetoothAddress=<not set>
+      KeyLayoutFile: /system/usr/keylayout/Generic.kl
+      KeyCharacterMapFile: /system/usr/keychars/Generic.kcm
+      ConfigurationFile: 
+      VideoDevice: <none>
+      SysfsDevicePath: /sys/devices/pci0000:00/0000:00:0f.0/virtio12
+      KeyState (pressed): <none>
+      SwState (pressed): <none>
+      AbsState: ABS_X=0, ABS_Y=0, ABS_Z=0, ABS_MT_SLOT=0, ABS_MT_TOUCH_MAJOR=0, ABS_MT_TOUCH_MINOR=0, ABS_MT_ORIENTATION=0, ABS_MT_POSITION_X=0, ABS_MT_POSITION_Y=0
+captura capturas/130_tres_equipos.png
+captura capturas/131_lista_equipos.png
+captura capturas/132_hoja_equipo.png
+--- avanzado
+captura capturas/133_hoja_motor.png
+captura capturas/134_avanzado_cursor.png
+BIEN  el modo avanzado se conecta
+captura capturas/135_hoja_motor_lista.png
+captura capturas/136_avanzado_encima.png
+captura capturas/137_avanzado_clic.png
+BIEN  el mouse de verdad hace clic
+video rueda_avanzada
+captura capturas/138_avanzado_bajo.png
+captura capturas/139_orilla_antes.png
+captura capturas/140_orilla_abajo.png
+BIEN  acercarse a la orilla levanta la barra de tareas
+captura capturas/141_orilla_arriba.png
+captura capturas/142_orilla_abajo_sin_avanzado.png
+BIEN  aparece el mouse del sistema
+  Pointer Speed: 0
+  Pointer Gestures Enabled: true
+  Pointer Capture: Disabled, seq=0
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+        Raw pointer data:
+          0 pointers:
+      Last Cooked Touch: pointerCount=0
+        Fused External Stylus Pointer ID: <not set>
+    PointerVelocityControlParameters: scale=1.000, lowThreshold=500.000, highThreshold=3000.000, acceleration=3.000
+    PointerGesture:
+PointerChoreographer:
+  Stylus PointerIcon Enabled: true
+  Accessibility Pointer Motion Filter Enabled: false
+  MousePointerControllers:
+  0 :     PointerController:
+      Pointer Display ID: 0
+            pointerFadeDirection: 0
+            updatePointerIcon: false
+            requestedPointerType: 1
+            resolvedPointerType: 1000
+  TouchPointerControllers:
+  StylusPointerControllers:
+  Pointer Capture Requested: false
+  Current Window with Pointer Capture: None
+    0: 'PointerEventDispatcher0', 
+    227: channelName='PointerEventDispatcher0', status=NORMAL, monitor=true, responsive=true
+    MotionEvent(deviceId=-1, eventTime=1236300000000, source=MOUSE, displayId=0, action=HOVER_MOVE, actionButton=0x00000000, flags=0x00000000, metaState=0x00000000, buttonState=0x00000000, classification=NONE, edgeFlags=0x00000000, xPrecision=1.0, yPrecision=1.0, xCursorPosition=540.0, yCursorPosition=896.0, pointers=[0: (540.0, 896.0)]), policyFlags=0x6b000000, age=26011ms
+    Reason: 1d421f2 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity is not responding. Waited 5000ms for MotionEvent(deviceId=-1, eventTime=610223000000, source=MOUSE, displayId=0, action=HOVER_MOVE, actionButton=0x00000000, flags=0x0000
+captura capturas/143_flecha_sistema.png
+captura capturas/144_flecha_clic.png
+BIEN  la flecha del sistema hace clic
+captura capturas/145_apagar_control.png
+['12-26 07:48:50.210 16064 16064 I PadCursor: Apagar el control: está conectado por cable o con receptor']
+BIEN  apagar el control avisa qué pasó
+video flecha_rueda
+captura capturas/146_flecha_bajo.png
+--- ventanas
+pantalla 3 modo ['freeform']
+captura capturas/147_ventana_antes.png
+cursor sobre la ventana True
+captura capturas/148_ventana_movida.png
+captura capturas/149_ventana_grande.png
+captura capturas/150_ventana_media.png
+ventana [754, 146, 1166, 878] [825, 189, 1237, 921] [940, 257, 1352, 989] [0, 0, 960, 1024] [0, 0, 1920, 1024] [940, 258, 1618, 800] ['12-26 07:49:24.965 16332 16332 I PadCursor: Ventana 57: Rect(754, 146 - 1166, 878)']
+BIEN  la ventana se mueve sin cambiar de tamaño
+FALLA el otro joystick le cambia el tamaño
+BIEN  la cruceta la acomoda a la mitad
+BIEN  a toda la pantalla y de regreso
+com.android.settings 
+com.android.chrome 
+captura capturas/151_acomodo_antes.png
+captura capturas/152_acomodo_lista.png
+captura capturas/153_acomodo_guardado.png
+com.android.settings 
+captura capturas/154_acomodo_lista2.png
+captura capturas/155_acomodo_abierto.png
+acomodo [60, 80, 800, 900] [860, 120, 1800, 980] [60, 79, 800, 899] [859, 120, 1800, 979] ['12-26 07:50:06.253 16548 16548 I PadCursor: Acomodo guardado: com.android.chrome, com.android.settings', '12-26 07:50:15.775 16548 16753 I PadCursor: Acomodo Acomodo 1: 2 de 2, 1385 ms']
+BIEN  el acomodo abre las dos ventanas igual
+com.android.settings 
+captura capturas/156_ventana_sin_motor.png
+sin motor [754, 174, 1166, 906] [954, 294, 1366, 1026]
+BIEN  sin el modo avanzado se arrastra de su barra
+BIEN  sigue vivo al final
+BIEN  ningún cierre inesperado
+ACCESSIBILITY MANAGER (dumpsys accessibility)
+
+currentUserId=0
+hasMagnificationConnection=false
+Magnifier on display#0
+    MagnificationConfig[mode: 1, activated: false, scale: 1.0, centerX: 540.0, centerY: 1200.0] 
+    Magnification region=SkRegion((0,0,1080,2400))
+    IdOfLastServiceToMagnify=-1
+    SupportWindowMagnification=true
+    WindowMagnificationConnectionState=DISCONNECTED
+User state[
+     attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=6, magnificationModes={0=1, 2=1, 3=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     button mode: 1
+     shortcut key:{}
+     button:{}
+     button target:{null}
+     gesture:{}
+     qs shortcut targets:{}
+     a11y tiles in QS panel:{}
+     Bound services:{Service[label=PadCursor, feedbackType[FEEDBACK_GENERIC], capabilities=169, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_WINDOWS_CHANGED], notificationTimeout=80, requestA11yBtn=false]}
+     Enabled services:{{com.lalocf.padcursor/com.lalocf.padcursor.service.PadService}}
+     Binding services:{}
+     Crashed services:{}
+     Client list info:{
+          Client list callbacks: 11
+          Client list killed: false
+          Client list broadcasts count: -1
+          Registered clients:{
+[com.lalocf.padcursor][com.google.android.apps.messaging][com.google.android.apps.wellbeing][com.google.android.youtube][com.google.android.tts][com.google.android.as][com.google.android.apps.nexuslauncher][com.google.android.apps.photos][com.google.android.inputmethod.latin][com.google.android.googlequicksearchbox][com.google.android.calendar]}]
+Global Info [ Top focused display Id = 0
+     Active Window Id = 815
+     Top Focused Window Id = 815
+     Accessibility Focused Window Id = -1 ]
+
+Display[0] : 
+A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=814, taskId=-1, type=TYPE_SYSTEM, layer=1, region=SkRegion((0,0,1080,63)), bounds=Rect(0, 0 - 1080, 63), focused=false, active=false, pictureInPicture=false, transitionTime=1365282, hasParent=false, isAnchored=false, hasChildren=false]]
+WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2000, layer=0, token=android.os.BinderProxy@36cbcde, region=SkRegion((0,0,1080,63)), bounds=Rect(0, 0 - 1080, 63), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]
+,
+A11yWindow[AccessibilityWindowInfo[title=Home, displayId=0, id=815, taskId=5, type=TYPE_APPLICATION, layer=0, region=SkRegion((0,0,1080,2400)), bounds=Rect(0, 0 - 1
+RESUMEN
+  BIEN  el servicio queda conectado
+  BIEN  reconoce el mando de Xbox
+  BIEN  el cursor se ve
+  BIEN  si la app se cierra de golpe no queda un cursor pegado
+  BIEN  el cursor vuelve al reiniciarse
+  BIEN  Ver y cruceta arriba suben el volumen
+  BIEN  mantenerlo lo repite
+  BIEN  al soltar Ver no se va al inicio
+  BIEN  Menú y cruceta abajo van al final
+  BIEN  presionar dos veces hace otra cosa
+  BIEN  calibrar guarda el alcance de los joysticks
+  BIEN  el perfil se guarda
+  BIEN  normal: el botón toca y se mantiene
+  BIEN  normal: 12 toques rápidos llegan los 12 (12)
+  BIEN  normal: tres botones a la vez
+  BIEN  normal: la cruceta en diagonal toca dos
+  BIEN  normal: la palanca sigue al joystick
+  BIEN  normal: la cámara arrastra y vuelve a empezar
+  BIEN  normal: tocar seguido (11)
+  BIEN  normal: deslizar hacia arriba
+  BIEN  normal: Ver y Menú regresan el cursor
+  BIEN  normal: y vuelven los botones
+  BIEN  avanzado: el botón toca y se mantiene
+  BIEN  avanzado: 12 toques rápidos llegan los 12 (12)
+  BIEN  avanzado: tres botones a la vez
+  BIEN  avanzado: la cruceta en diagonal toca dos
+  BIEN  avanzado: la palanca sigue al joystick
+  BIEN  avanzado: la cámara arrastra y vuelve a empezar
+  BIEN  avanzado: tocar seguido (13)
+  BIEN  avanzado: deslizar hacia arriba
+  BIEN  avanzado: Ver y Menú regresan el cursor
+  BIEN  avanzado: y vuelven los botones
+  BIEN  el editor guarda los botones
+  BIEN  y funcionan enseguida
+  BIEN  carriles en horizontal
+  BIEN  gesto a la derecha
+  BIEN  gesto en L
+  FALLA gesto en círculo
+  BIEN  entrar con el marco
+  BIEN  lo copiado entra al historial
+  BIEN  pegar desde el historial
+  BIEN  la macro repite los clics en el mismo lugar
+  BIEN  la lupa no gasta de más ni falla
+  BIEN  un botón cambia solo en su app
+  BIEN  manda Ctrl y la letra a la app
+  BIEN  Ctrl y Tab cambia de pestaña
+  BIEN  adelanta 10 segundos
+  FALLA el cursor vuelve al lugar guardado
+  FALLA porapp
+  BIEN  la flor escribe hola
+  BIEN  A pone el acento
+  BIEN  mantener también pone el acento
+  BIEN  al salir de la prueba regresa el cursor
+  BIEN  el juego recibe el control con cambios
+  BIEN  A llega como B
+  BIEN  X se repite sola (11)
+  BIEN  LB llega como gatillo
+  BIEN  la cruceta llega como Y
+  BIEN  los joysticks van cambiados
+  BIEN  cada control toca lo suyo (avanzado)
+  BIEN  cruceta y palanca del segundo
+  BIEN  cada control toca lo suyo (normal)
+  BIEN  el editor sabe de qué control es cada botón
+  BIEN  en un juego se ven también joysticks y cruceta
+  BIEN  pasa solo a la pantalla externa
+  BIEN  externa_lenta: se desplaza
+  BIEN  externa_rapida: se desplaza
+  BIEN  desplazar no le cambia el tamaño a la ventana
+  BIEN  en la externa no se cortan los toques
+  BIEN  clic en la externa
+  BIEN  clic avanzado en la externa
+  BIEN  con solo el ratón, solo sale el ratón
+  BIEN  teclado y ratón salen aparte
+  BIEN  un receptor de puro ratón no inventa un teclado
+  BIEN  el modo avanzado se conecta
+  BIEN  el mouse de verdad hace clic
+  BIEN  acercarse a la orilla levanta la barra de tareas
+  BIEN  aparece el mouse del sistema
+  BIEN  la flecha del sistema hace clic
+  BIEN  apagar el control avisa qué pasó
+  BIEN  la ventana se mueve sin cambiar de tamaño
+  FALLA el otro joystick le cambia el tamaño
+  BIEN  la cruceta la acomoda a la mitad
+  BIEN  a toda la pantalla y de regreso
+  BIEN  el acomodo abre las dos ventanas igual
+  BIEN  sin el modo avanzado se arrastra de su barra
+  BIEN  sigue vivo al final
+  BIEN  ningún cierre inesperado
