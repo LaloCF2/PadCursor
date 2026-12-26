@@ -26,10 +26,14 @@ class MotorServer : Binder() {
         try {
             when (code) {
                 POINTER -> pointer(data.readInt(), data.readInt(), data.readFloat(), data.readFloat(), data.readInt(), data.readInt(), data.readFloat(), data.readFloat())
-                KEY -> key(data.readInt(), data.readInt())
+                KEY -> key(data.readInt(), data.readInt(), data.readInt())
                 MOUSE_ON -> { if (data.readInt() == 1) mouse = mouse ?: Uhid("PadCursor Mouse", 0x1209, 0x5061, Uhid.BUS_VIRTUAL, MOUSE_MAP) {} else { mouse?.close(); mouse = null }; reply?.writeInt(1) }
                 MOUSE -> moveMouse(data.readInt(), data.readInt(), data.readInt(), data.readInt(), data.readInt())
-                GAME_ON -> { val v = data.readInt(); val p = data.readInt(); val cb = data.readStrongBinder(); game?.close(); eyes?.close(); eyes = null; val g = GameBridge(v, p, cb).also { it.watcher = watcher }; game = g; reply?.writeString(g.start()) }
+                GAME_ON -> { val v = data.readInt(); val p = data.readInt(); val cb = data.readStrongBinder(); game?.close(); eyes?.close(); eyes = null; val g = GameBridge(v, p, cb).also { it.watcher = watcher; it.remap(gameMap) }; game = g; reply?.writeString(g.start()) }
+                GAME_MAP -> { gameMap = data.createIntArray()?.takeIf { it.size == GameBridge.MAP_SIZE }; game?.remap(gameMap) }
+                WIN_LIST -> { val d = data.readInt(); reply?.writeString(windows(d)) }
+                WIN_OPEN -> { val c = data.readString().orEmpty(); val d = data.readInt(); reply?.writeString(if (Regex("[A-Za-z0-9_.$/]+").matches(c)) shell("am", "start", "--display", "$d", "--windowingMode", "5", "-n", c) else "nombre raro") }
+                SEEK -> { val ms = data.readInt(); reply?.writeString(seek(ms)) }
                 GAME_OFF -> { game?.close(); game = null; look(); reply?.writeInt(1) }
                 WATCH -> { watchV = data.readInt(); watchP = data.readInt(); watcher = data.readStrongBinder(); game?.watcher = watcher; look() }
                 TOUCH -> touch(data.readInt(), data.readInt(), data.readInt(), data.readFloat(), data.readFloat())
@@ -86,11 +90,14 @@ class MotorServer : Binder() {
             SCROLL -> send(MotionEvent.ACTION_SCROLL, x, y, display, false, h, v)
         }
     }
-    private fun key(code: Int, display: Int) {
-        val t = SystemClock.uptimeMillis()
-        for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-            val e = KeyEvent(t, SystemClock.uptimeMillis(), a, code, 0, 0, -1, 0, 0, InputDevice.SOURCE_KEYBOARD); setDisplay.invoke(e, display); inject.invoke(inputManager, e, 0)
-        }
+    /** mods: 1 Ctrl, 2 Mayús, 4 Alt, 8 Windows. Se presionan antes y se sueltan después, como con los dedos. */
+    private fun key(code: Int, display: Int, mods: Int) {
+        val t = SystemClock.uptimeMillis(); var meta = 0
+        fun send(a: Int, c: Int) { val e = KeyEvent(t, SystemClock.uptimeMillis(), a, c, 0, meta, -1, 0, 0, InputDevice.SOURCE_KEYBOARD); setDisplay.invoke(e, display); inject.invoke(inputManager, e, 0) }
+        val on = MODS.filter { mods and it[0] != 0 }
+        for (m in on) { meta = meta or m[2]; send(KeyEvent.ACTION_DOWN, m[1]) }
+        send(KeyEvent.ACTION_DOWN, code); send(KeyEvent.ACTION_UP, code)
+        for (m in on.reversed()) { meta = meta and m[2].inv(); send(KeyEvent.ACTION_UP, m[1]) }
     }
 
     // ---- Varios dedos a la vez, para los botones puestos sobre un juego
@@ -138,6 +145,17 @@ class MotorServer : Binder() {
         }
         return ""
     }
+    /** Todas las ventanas sueltas a la vista, la de encima primero: "tarea|app|izquierda,arriba,derecha,abajo" por renglón. */
+    private fun windows(display: Int): String {
+        val m = tasks.javaClass.methods.first { it.name == "getTasks" && it.parameterTypes.size >= 3 }; val out = StringBuilder()
+        for (t in m.invoke(tasks, *(arrayOf<Any>(60, false, false, display).copyOf(m.parameterTypes.size))) as List<*>) {
+            t as android.app.ActivityManager.RunningTaskInfo; val k = t.javaClass; if (k.getField("displayId").getInt(t) != display || !k.getField("isVisible").getBoolean(t)) continue
+            val w = k.getMethod("getConfiguration").invoke(t).let { it.javaClass.getField("windowConfiguration").get(it)!! }; if (w.javaClass.getMethod("getWindowingMode").invoke(w) != 5) continue
+            val b = w.javaClass.getMethod("getBounds").invoke(w) as android.graphics.Rect; val p = (t.baseActivity ?: t.topActivity)?.packageName ?: continue
+            out.append("${t.taskId}|$p|${b.left},${b.top},${b.right},${b.bottom}\n")
+        }
+        return out.toString()
+    }
     private val resizer by lazy { tasks.javaClass.methods.first { it.name == "resizeTask" && it.parameterTypes.size == 3 } }
     private fun resize(id: Int, r: android.graphics.Rect) { try { resizer.invoke(tasks, id, r, 1) } catch (e: java.lang.reflect.InvocationTargetException) { throw e.cause ?: e } }
 
@@ -182,19 +200,33 @@ class MotorServer : Binder() {
         usb.javaClass.methods.first { it.name == "grantDevicePermission" }.invoke(usb, d, uid); return "ok"
     }
 
+    // ---- Adelantar y regresar lo que está sonando
+    private fun seek(ms: Int): String {
+        val b = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "media_session") as IBinder
+        val s = Class.forName("android.media.session.ISessionManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, b)!!
+        val l = s.javaClass.methods.first { it.name == "getSessions" }.invoke(s, null, 0) as List<*>
+        class One(val c: Any, val st: android.media.session.PlaybackState)
+        val all = l.mapNotNull { t -> val c = t!!.javaClass.getMethod("getBinder").invoke(t) ?: return@mapNotNull null; (c.javaClass.getMethod("getPlaybackState").invoke(c) as android.media.session.PlaybackState?)?.let { One(c, it) } }
+        val can = all.filter { it.st.actions and android.media.session.PlaybackState.ACTION_SEEK_TO != 0L }
+        val o = can.firstOrNull { it.st.state == android.media.session.PlaybackState.STATE_PLAYING } ?: can.firstOrNull() ?: return "no"
+        val now = o.st.position + if (o.st.state == android.media.session.PlaybackState.STATE_PLAYING) ((SystemClock.elapsedRealtime() - o.st.lastPositionUpdateTime) * o.st.playbackSpeed).toLong() else 0L
+        o.c.javaClass.methods.first { it.name == "seekTo" }.invoke(o.c, "com.android.shell", (now + ms).coerceAtLeast(0L)); return "ok"
+    }
+
     // ---- Mouse del sistema
     private var mouse: Uhid? = null
     private fun moveMouse(dx: Int, dy: Int, b: Int, wheel: Int, side: Int) {
         mouse?.report(ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN).put(1).put(b.toByte()).putShort(dx.toShort()).putShort(dy.toShort()).putShort(wheel.toShort()).putShort(side.toShort()).array())
     }
 
-    private var game: GameBridge? = null
+    private var game: GameBridge? = null; private var gameMap: IntArray? = null
 
     companion object {
-        const val VERSION = 5
+        const val VERSION = 6
+        private val MODS = arrayOf(intArrayOf(1, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON), intArrayOf(4, KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON), intArrayOf(2, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON), intArrayOf(8, KeyEvent.KEYCODE_META_LEFT, KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON))
         const val POINTER = 1; const val KEY = 2; const val MOUSE_ON = 3; const val MOUSE = 4; const val GAME_ON = 5; const val GAME_OFF = 6; const val TILT = 7; const val VIBRATE_PADS = 8; const val VERSION_ASK = 9
         const val PAD_OFF = 10; const val CLOSE_APP = 11; const val BRIGHT = 12; const val USB_GRANT = 13
-        const val TOUCH = 14; const val PAD_KEY = 15; const val WIN_AT = 16; const val WIN_SET = 17; const val WATCH = 18
+        const val TOUCH = 14; const val PAD_KEY = 15; const val WIN_AT = 16; const val WIN_SET = 17; const val WATCH = 18; const val GAME_MAP = 19; const val WIN_LIST = 20; const val WIN_OPEN = 21; const val SEEK = 22
         /** Código con el que Shizuku pide cerrar el proceso. */
         const val DESTROY = 16777115
         const val HOVER = 0; const val DOWN = 1; const val MOVE = 2; const val UP = 3; const val SCROLL = 4; const val LEAVE = 5; const val CANCEL = 6

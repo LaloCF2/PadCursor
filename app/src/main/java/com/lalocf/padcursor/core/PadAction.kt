@@ -28,6 +28,10 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
 
     GESTURE("Dibujar un gesto (mantén)", R.drawable.ic_draw, ActionGroup.MOUSE),
     LENS("Lupa sí o no", R.drawable.ic_lens, ActionGroup.MOUSE),
+    TAGS("Etiquetas en los botones", R.drawable.ic_tag, ActionGroup.MOUSE),
+    PLACES("Mis lugares", R.drawable.ic_place, ActionGroup.MOUSE),
+    PLACE_SAVE("Guardar este lugar", R.drawable.ic_place_add, ActionGroup.MOUSE),
+    PLACE_NEXT("Ir a mi siguiente lugar", R.drawable.ic_place_next, ActionGroup.MOUSE),
 
     KEYBOARD("Abrir teclado", R.drawable.ic_keyboard, ActionGroup.WRITE),
     COPY("Copiar", R.drawable.ic_copy, ActionGroup.WRITE),
@@ -36,6 +40,7 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     SELECT_ALL("Seleccionar todo", R.drawable.ic_select_all, ActionGroup.WRITE),
     CLIPS("Lo que copiaste", R.drawable.ic_clips, ActionGroup.WRITE),
     TYPE("Escribir un texto tuyo", R.drawable.ic_text, ActionGroup.WRITE),
+    KEYS("Teclas de computadora", R.drawable.ic_keys, ActionGroup.WRITE),
 
     BACK("Atrás", R.drawable.ic_back, ActionGroup.SYSTEM),
     HOME("Inicio", R.drawable.ic_home, ActionGroup.SYSTEM),
@@ -46,6 +51,7 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     QUICK_SETTINGS("Ajustes rápidos", R.drawable.ic_tune, ActionGroup.SYSTEM),
     ALL_APPS("Todas las apps", R.drawable.ic_apps, ActionGroup.SYSTEM),
     WINDOW("Mover la ventana (mantén)", R.drawable.ic_window, ActionGroup.SYSTEM),
+    LAYOUTS("Acomodos de ventanas", R.drawable.ic_layouts, ActionGroup.SYSTEM),
     SPLIT("Pantalla dividida", R.drawable.ic_split, ActionGroup.SYSTEM),
     SCREENSHOT("Captura de pantalla", R.drawable.ic_screenshot, ActionGroup.SYSTEM),
     ASSIST("Asistente de voz", R.drawable.ic_mic, ActionGroup.SYSTEM),
@@ -62,6 +68,8 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     PLAY_PAUSE("Reproducir o pausar", R.drawable.ic_play, ActionGroup.MEDIA),
     NEXT("Siguiente", R.drawable.ic_next, ActionGroup.MEDIA),
     PREVIOUS("Anterior", R.drawable.ic_prev, ActionGroup.MEDIA),
+    FORWARD("Adelantar 10 segundos", R.drawable.ic_forward, ActionGroup.MEDIA),
+    REWIND("Regresar 10 segundos", R.drawable.ic_rewind, ActionGroup.MEDIA),
 
     WHEEL("Rueda de herramientas", R.drawable.ic_wheel, ActionGroup.PAD),
     HELP("Ver mis atajos", R.drawable.ic_help, ActionGroup.PAD),
@@ -87,9 +95,9 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     /** Acciones que duran mientras el botón está presionado. */
     val held get() = this == CLICK || this == SLOW || this == FAST || this == GYRO || this == TURBO || this == GESTURE || this == WINDOW
     /** Al mantener el botón se repite. */
-    val repeats get() = this == VOL_UP || this == VOL_DOWN || this == BRIGHT_UP || this == BRIGHT_DOWN || this == LIGHT_UP || this == LIGHT_DOWN || this == PAGE_UP || this == PAGE_DOWN
+    val repeats get() = this == VOL_UP || this == VOL_DOWN || this == BRIGHT_UP || this == BRIGHT_DOWN || this == LIGHT_UP || this == LIGHT_DOWN || this == PAGE_UP || this == PAGE_DOWN || this == FORWARD || this == REWIND || this == PLACE_NEXT
     /** Solo sirve con el modo avanzado. */
-    val advanced get() = this == PAD_OFF || this == CLOSE_APP || this == BRIGHT_UP || this == BRIGHT_DOWN || this == POINTER
+    val advanced get() = this == PAD_OFF || this == CLOSE_APP || this == KEYS || this == BRIGHT_UP || this == BRIGHT_DOWN || this == POINTER
 
     companion object {
         val defaults = mapOf(

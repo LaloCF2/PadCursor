@@ -119,32 +119,38 @@ class TouchPlayer(private val sv: PadService) : Choreographer.FrameCallback {
     }
     private fun clock(at: Long) { if (at <= 0) return; val d = (SystemClock.uptimeMillis() - at).toFloat().coerceIn(0f, 200f); lag = if (lag < 0) d else lag * 0.85f + d * 0.15f }
 
+    private fun sx(k: String) = when (k) { Spot.LS -> Pad.lx; Spot.RS -> Pad.rx; Spot.TWO + Spot.LS -> Pad.two.lx; else -> Pad.two.rx }
+    private fun sy(k: String) = when (k) { Spot.LS -> Pad.ly; Spot.RS -> Pad.ry; Spot.TWO + Spot.LS -> Pad.two.ly; else -> Pad.two.ry }
     /** Los joysticks se movieron. */
     fun motion() {
         if (sv.stage == null) return
         for (k in STICKS) {
-            val p = spots[k] ?: continue; val x = if (k == Spot.LS) Pad.lx else Pad.rx; val y = if (k == Spot.LS) Pad.ly else Pad.ry; val m = hypot(x, y)
+            val p = spots[k] ?: continue; val x = sx(k); val y = sy(k); val m = hypot(x, y)
             if (p.kind == SpotKind.JOY) {
                 if (m > Prefs.deadzone) { val c = if (m > 1f) 1f / m else 1f; if (k !in ids) put(k, px(p), py(p)); put(k, px(p) + x * c * rad(p), py(p) + y * c * rad(p)) } else lift(k)
             } else if (m > Prefs.deadzone && !looking) { looking = true; last = 0; Choreographer.getInstance().postFrameCallback(this) }
         }
     }
     // La cámara: el dedo avanza a la velocidad del joystick y, al llegar a la orilla de su zona, vuelve a empezar.
-    private var looking = false; private var last = 0L; private var ax = 0f; private var ay = 0f; private var skip = 0
+    private var looking = false; private var last = 0L
+    private class Look { var x = 0f; var y = 0f; var skip = 0 }
+    private val looks = HashMap<String, Look>()
     override fun doFrame(ns: Long) {
-        val s = sv.stage; val k = STICKS.firstOrNull { spots[it]?.kind == SpotKind.LOOK }; val p = spots[k]
-        if (!looking || s == null || p == null) { looking = false; return }
-        val dt = if (last == 0L) 0.008f else ((ns - last) / 1e9f).coerceIn(0.001f, 0.04f); last = ns
-        val x = if (k == Spot.LS) Pad.lx else Pad.rx; val y = if (k == Spot.LS) Pad.ly else Pad.ry; val m = hypot(x, y); val dz = Prefs.deadzone
-        if (m <= dz) { looking = false; lift(k!!); return }
-        if (skip > 0) skip--
-        else if (k !in ids) { ax = 0f; ay = 0f; put(k!!, px(p), py(p)) }
-        else {
-            val c = ((m - dz) / (Prefs.outer - dz).coerceAtLeast(0.1f)).coerceIn(0f, 1f).let { it * it } / m * minOf(s.w, s.h) * 1.3f * Prefs.touchLook * dt
-            ax += x * c; ay += y * c
-            if (hypot(ax, ay) > rad(p) * 1.6f) { lift(k!!); skip = 2 } else put(k!!, px(p) + ax, py(p) + ay)
+        val s = sv.stage; if (!looking || s == null) { looking = false; return }
+        val dt = if (last == 0L) 0.008f else ((ns - last) / 1e9f).coerceIn(0.001f, 0.04f); last = ns; val dz = Prefs.deadzone; var going = false
+        for (k in STICKS) {
+            val p = spots[k]?.takeIf { it.kind == SpotKind.LOOK } ?: continue; val x = sx(k); val y = sy(k); val m = hypot(x, y); val l = looks.getOrPut(k) { Look() }
+            if (m <= dz) { lift(k); continue }
+            going = true
+            if (l.skip > 0) l.skip--
+            else if (k !in ids) { l.x = 0f; l.y = 0f; put(k, px(p), py(p)) }
+            else {
+                val c = ((m - dz) / (Prefs.outer - dz).coerceAtLeast(0.1f)).coerceIn(0f, 1f).let { it * it } / m * minOf(s.w, s.h) * 1.3f * Prefs.touchLook * dt
+                l.x += x * c; l.y += y * c
+                if (hypot(l.x, l.y) > rad(p) * 1.6f) { lift(k); l.skip = 2 } else put(k, px(p) + l.x, py(p) + l.y)
+            }
         }
-        Choreographer.getInstance().postFrameCallback(this)
+        if (going) Choreographer.getInstance().postFrameCallback(this) else looking = false
     }
-    private companion object { val STICKS = arrayOf(Spot.LS, Spot.RS); const val SWIPE = 7 }
+    private companion object { val STICKS = arrayOf(Spot.LS, Spot.RS, Spot.TWO + Spot.LS, Spot.TWO + Spot.RS); const val SWIPE = 7 }
 }

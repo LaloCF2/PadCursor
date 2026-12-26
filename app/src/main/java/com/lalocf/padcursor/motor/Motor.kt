@@ -75,7 +75,9 @@ object Motor {
 
     fun pointer(kind: Int, display: Int, x: Float, y: Float, button: Int = 1, touch: Boolean = false, h: Float = 0f, v: Float = 0f) =
         post(MotorServer.POINTER) { writeInt(kind); writeInt(display); writeFloat(x); writeFloat(y); writeInt(button); writeInt(if (touch) 1 else 0); writeFloat(h); writeFloat(v) }
-    fun key(code: Int, display: Int) = post(MotorServer.KEY) { writeInt(code); writeInt(display) }
+    fun key(code: Int, display: Int, mods: Int = 0) = post(MotorServer.KEY) { writeInt(code); writeInt(display); writeInt(mods) }
+    /** Adelanta o regresa lo que suena. Regresa "ok" si la app lo permite. */
+    fun seek(ms: Int) = call(MotorServer.SEEK, { writeInt(ms) }) { readString() }
 
     private var mouseOn = false
     fun systemMouse(on: Boolean) { if (mouseOn == on && (!on || server != null)) return; mouseOn = on; post(MotorServer.MOUSE_ON) { writeInt(if (on) 1 else 0) } }
@@ -89,6 +91,8 @@ object Motor {
         }
         return (call(MotorServer.GAME_ON, { writeInt(vendor); writeInt(product); writeStrongBinder(back) }) { readString() } ?: "sin respuesta").ifEmpty { null }
     }
+    /** Qué botón hace de cuál en el juego; null los deja como son. */
+    fun gameMap(m: IntArray?) = post(MotorServer.GAME_MAP) { writeIntArray(m) }
     fun gameOff() { call(MotorServer.GAME_OFF, {}) { readInt() } }
     fun tilt(steer: Float, x: Float, y: Float) = post(MotorServer.TILT) { writeFloat(steer); writeFloat(x); writeFloat(y) }
     /** Pide a Android que las vibraciones de los juegos lleguen al control. */
@@ -106,6 +110,12 @@ object Motor {
         val n = s.split(',').mapNotNull { it.toIntOrNull() }; if (n.size != 5) { if (s.isNotEmpty()) Report.note("Ventana: $s"); return null }
         return n[0] to android.graphics.Rect(n[1], n[2], n[3], n[4])
     }
+    class Win(val task: Int, val pkg: String, val bounds: android.graphics.Rect)
+    /** Ventanas sueltas de esa pantalla, la de encima primero. */
+    fun windows(display: Int): List<Win> = call(MotorServer.WIN_LIST, { writeInt(display) }) { readString() }.orEmpty().lines().mapNotNull { l ->
+        val p = l.split('|'); val b = p.getOrNull(2)?.split(',')?.mapNotNull { it.toIntOrNull() }; if (p.size != 3 || b?.size != 4) { if (l.startsWith("error")) Report.note("Ventanas: $l"); null } else Win(p[0].toIntOrNull() ?: return@mapNotNull null, p[1], android.graphics.Rect(b[0], b[1], b[2], b[3]))
+    }
+    fun openWindow(component: String, display: Int) = call(MotorServer.WIN_OPEN, { writeString(component); writeInt(display) }) { readString() }
     private fun Parcel.window(id: Int, r: android.graphics.Rect) { writeInt(id); writeInt(r.left); writeInt(r.top); writeInt(r.right); writeInt(r.bottom) }
     fun moveWindow(id: Int, r: android.graphics.Rect) = post(MotorServer.WIN_SET) { window(id, r) }
     /** Igual, pero espera y dice si Android lo permitió. */

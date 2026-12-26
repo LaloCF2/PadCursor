@@ -76,6 +76,8 @@ enum class KbStyle(val title: String, val theme: KbTheme, val shape: KbShape, va
 }
 enum class KbShape(val title: String, val round: Float) { SOFT("Suave", 0.2f), ROUND("Redonda", 0.5f), SQUARE("Recta", 0.06f) }
 enum class KbKeys(val title: String) { SOLID("Rellenas"), OUTLINE("Solo borde"), FLAT("Sin fondo") }
+enum class KbMode(val title: String) { KEYS("Teclas"), FLOWER("Flor") }
+enum class Waves(val title: String) { OFF("No"), ACCENT("Tu color"), RAINBOW("Arcoíris") }
 enum class KbLetters(val title: String) { QWERTY("QWERTY"), ABC("ABC") }
 enum class KbPlace(val title: String) { AUTO("Automático"), BOTTOM("Abajo"), TOP("Arriba"), FREE("Donde lo dejé") }
 
@@ -98,9 +100,9 @@ object Prefs {
     fun init(ctx: Context) { sp = Safe(ctx.getSharedPreferences("padcursor", Context.MODE_PRIVATE)); upgrade() }
     /** Agrega las combinaciones nuevas a una lista guardada con una versión anterior, sin tocar las del usuario. */
     private fun upgrade() {
-        if (sp.getInt("combosV", 1) >= 2) return
-        val old = sp.getString("list_comboLines", null); val e = sp.edit().putInt("combosV", 2)
-        if (old != null) { val now = old.split('\n').mapNotNull { Combo.parse(it) }; e.putString("list_comboLines", (now + Combo.added.mapNotNull { Combo.parse(it) }.filter { n -> now.none { it.same(n.keys) } }).joinToString("\n") { it.line }) }
+        val v = sp.getInt("combosV", 1); if (v >= 3) return
+        val old = sp.getString("list_comboLines", null); val e = sp.edit().putInt("combosV", 3); val fresh = (if (v < 2) Combo.added else emptyList()) + Combo.added6
+        if (old != null) { val now = old.split('\n').mapNotNull { Combo.parse(it) }; e.putString("list_comboLines", (now + fresh.mapNotNull { Combo.parse(it) }.filter { n -> now.none { it.same(n.keys) } }).joinToString("\n") { it.line }) }
         e.apply(); comboCache = null
     }
     fun listen(l: () -> Unit) { listeners.add(l) }
@@ -187,7 +189,7 @@ object Prefs {
     fun setSticks(pad: String, v: FloatArray?) = put { if (v == null) remove("cal_$pad") else putString("cal_$pad", v.joinToString(",")) }
 
     // ---- Combinaciones
-    private var comboLines by L(Combo.defaults + Combo.added)
+    private var comboLines by L(Combo.defaults + Combo.added + Combo.added6)
     private var comboCache: List<Combo>? = null; init { forget.add { comboCache = null } }
     var combos: List<Combo>
         get() = comboCache ?: comboLines.mapNotNull { Combo.parse(it) }.also { comboCache = it }
@@ -271,6 +273,9 @@ object Prefs {
     var kbNumbers by B(true)
     var kbHints by B(true)
     var kbPreview by B(true)
+    var kbMode by E(KbMode.values(), KbMode.KEYS)
+    /** Ondas de color al presionar, en el teclado y en el control en pantalla. */
+    var waves by E(Waves.values(), Waves.ACCENT)
     var phrases by L(listOf("jaja", "gracias", "¿cómo estás?", "ahorita voy"))
     fun kbSize(k: ScreenKind) = sp.getFloat("kb_$k", 1f)
     fun setKbSize(k: ScreenKind, v: Float) = put { putFloat("kb_$k", v) }
@@ -307,6 +312,10 @@ object Prefs {
     fun setAppSpeed(p: String, v: Float) = put { if (v == 1f) remove("appspeed_$p") else putFloat("appspeed_$p", v) }
     fun appDpad(p: String) = sp.getString("appdpad_$p", null)?.let { n -> DpadMode.values().firstOrNull { it.name == n } }
     fun setAppDpad(p: String, v: DpadMode?) = put { if (v == null) remove("appdpad_$p") else putString("appdpad_$p", v.name) }
+    /** Botones propios de una app: un renglón por cada uno, "A=ACCION", "hold_A=…", "twice_A=…" o "dir_UP=…". */
+    fun appKeys(p: String): Map<String, Bind> = sp.getString("appkeys_$p", null)?.split('\n')?.mapNotNull { l -> val i = l.indexOf('='); if (i < 1) null else Bind.parse(l.substring(i + 1))?.let { l.substring(0, i) to it } }?.toMap().orEmpty()
+    fun setAppKeys(p: String, m: Map<String, Bind>) = put { if (m.isEmpty()) remove("appkeys_$p") else putString("appkeys_$p", m.entries.joinToString("\n") { "${it.key}=${it.value.key}" }) }
+    fun keyApps() = sp.all.keys.filter { it.startsWith("appkeys_") }.map { it.removePrefix("appkeys_") }.sorted()
     /** Últimas apps usadas, para cambiar entre ellas. */
     var recent by L(emptyList(), quiet = true)
     var pinned by L(emptyList())
@@ -336,6 +345,29 @@ object Prefs {
     fun setTouchLine(p: String, wide: Boolean, v: String?) = put { val k = "touch_${p}_${if (wide) "h" else "v"}"; if (v == null) remove(k) else putString(k, v) }
 
     fun touchApps() = sp.all.keys.filter { it.startsWith("touch_") }.map { it.removePrefix("touch_").dropLast(2) }.distinct().sorted()
+
+    /** Con dos controles, cada uno toca sus propios lugares. */
+    var twoPads by B(false)
+    var twoFlip by B(false)
+
+    // ---- Cambiar botones dentro de un juego que sí acepta mando (apagado de inicio)
+    var swaps by B(false)
+    fun swapLine(p: String) = sp.getString("swap_$p", null)
+    fun setSwapLine(p: String, v: String?) = put { if (v.isNullOrEmpty()) remove("swap_$p") else putString("swap_$p", v) }
+    fun swapApps() = sp.all.keys.filter { it.startsWith("swap_") }.map { it.removePrefix("swap_") }.sorted()
+
+    // ---- Lugares guardados y acomodos de ventanas
+    fun placeLine(p: String, wide: Boolean) = sp.getString("place_${p}_${if (wide) "h" else "v"}", null)
+    fun setPlaceLine(p: String, wide: Boolean, v: String?) = put { val k = "place_${p}_${if (wide) "h" else "v"}"; if (v.isNullOrEmpty()) remove(k) else putString(k, v) }
+    fun placeApps() = sp.all.keys.filter { it.startsWith("place_") }.map { it.removePrefix("place_").dropLast(2) }.distinct().sorted()
+    var layoutIds by L(emptyList())
+    fun layoutLine(id: Int) = sp.getString("layout_$id", null)
+    fun setLayoutLine(id: Int, v: String?) = put { if (v == null) remove("layout_$id") else putString("layout_$id", v) }
+
+    // ---- Prueba de ritmo
+    /** Mejor resultado de cada velocidad; no cambia nada más, así que no avisa. */
+    fun best(k: String) = sp.getFloat("best_$k", 0f)
+    fun setBest(k: String, v: Float) = sp.edit().putFloat("best_$k", v).apply()
 
     // ---- Macros (apagadas de inicio)
     var macros by B(false)
@@ -395,7 +427,7 @@ object Prefs {
 
     // ---- Perfiles y respaldo
     /** Lo que es de cada equipo y no de un perfil. */
-    private val fixed = listOf("cal_", "led_", "use_", "map_", "axes_", "gear", "learned", "list_recent", "list_clip", "paused")
+    private val fixed = listOf("cal_", "led_", "use_", "map_", "axes_", "gear", "learned", "list_recent", "list_clip", "best_", "paused")
     private fun own(k: String) = k == "pausedApps" || fixed.none { k.startsWith(it) }
     fun dump() = org.json.JSONObject().also { j ->
         sp.all.filterKeys(::own).forEach { (k, v) ->

@@ -107,5 +107,10 @@ class BatteryView(ctx: Context, private val ink: Int, private val back: Int) : V
 @SuppressLint("ViewConstructor")
 class KeyboardHolder(ctx: Context, private val kb: KeyboardView) : FrameLayout(ctx) {
     init { addView(kb, LayoutParams(-1, -1)) }
-    override fun onMeasure(w: Int, h: Int) { val s = MeasureSpec.getSize(w); super.onMeasure(w, MeasureSpec.makeMeasureSpec(KeyboardView.heightFor(s.toFloat(), s < 520 * resources.displayMetrics.density).toInt(), MeasureSpec.EXACTLY)) }
+    override fun onMeasure(w: Int, h: Int) {
+        val s = MeasureSpec.getSize(w); val side = minOf(s, (420 * resources.displayMetrics.density).toInt())
+        if (com.lalocf.padcursor.core.Prefs.kbMode == com.lalocf.padcursor.core.KbMode.FLOWER) { (kb.layoutParams as LayoutParams).apply { width = side; gravity = android.view.Gravity.CENTER_HORIZONTAL }; super.onMeasure(w, MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY)); return }
+        (kb.layoutParams as LayoutParams).width = -1
+        super.onMeasure(w, MeasureSpec.makeMeasureSpec(KeyboardView.heightFor(s.toFloat(), s < 520 * resources.displayMetrics.density).toInt(), MeasureSpec.EXACTLY))
+    }
 }

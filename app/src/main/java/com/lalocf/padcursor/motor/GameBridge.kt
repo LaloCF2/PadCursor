@@ -27,6 +27,9 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
     private val axes = HashMap<Int, Axis>()
     private val value = HashMap<Int, Int>()
     private var buttons = 0
+    // Botones cambiados: a cuál va cada uno, cuáles se repiten solos, y ajustes de los joysticks.
+    @Volatile private var map: IntArray? = null; private val since = LongArray(19); private var before = 0; @Volatile private var ticking = false; private var phase = 0
+    fun remap(m: IntArray?) { map = m; if (open && grab) send() }
     @Volatile private var steer = 0f; @Volatile private var aimX = 0f; @Volatile private var aimY = 0f
 
     /** Regresa "" si empezó, o el motivo por el que no pudo. */
@@ -75,7 +78,8 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
         val poll = StructPollfd().apply { fd = f; events = OsConstants.POLLIN.toShort() }
         send(); var told = 0L; var dirty = true
         while (open) try {
-            val got = Os.poll(arrayOf(poll), if (dirty && watcher != null) 12 else 200) > 0
+            val got = Os.poll(arrayOf(poll), if (ticking) 6 else if (dirty && watcher != null) 12 else 200) > 0
+            if (ticking && !got) send(true)
             // Para dibujarlo basta con avisar unas 60 veces por segundo.
             if (dirty && watcher != null) { val t = android.os.SystemClock.uptimeMillis(); if (t - told >= 14) { told = t; dirty = false; tell() } }
             if (!got) continue
@@ -107,16 +111,39 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
 
     fun tilt(s: Float, x: Float, y: Float) { steer = s; aimX = x; aimY = y; if (open) send() }
 
-    private fun send() {
+    /** Lo que está presionado, contando gatillos y cruceta, en el orden de Swap.ORDER. */
+    private fun pressed(l: Float, r: Float, hx: Int, hy: Int): Int {
+        var b = buttons and 0x300.inv(); if (l > 0.35f) b = b or 0x100; if (r > 0.35f) b = b or 0x200
+        if (hy < 0) b = b or (1 shl 15) else if (hy > 0) b = b or (1 shl 16); if (hx < 0) b = b or (1 shl 17) else if (hx > 0) b = b or (1 shl 18)
+        return b
+    }
+    /** El reporte con los botones cambiados. tick = solo por si le toca a uno de los que se repiten. */
+    private fun sendMapped(m: IntArray, tick: Boolean) {
+        val r = 3 in axes && 4 in axes; val l2 = pull(if (r) 2 else 10, 8); val r2 = pull(if (r) 5 else 9, 9); val now = android.os.SystemClock.uptimeMillis()
+        val src = pressed(l2, r2, value[0x10]?.coerceIn(-1, 1) ?: 0, value[0x11]?.coerceIn(-1, 1) ?: 0); val fresh = src and before.inv(); before = src
+        val turbo = m[19]; val half = m[21].coerceAtLeast(15); var out = 0; var beat = 0
+        for (i in 0..18) { if (src and (1 shl i) == 0) continue; if (fresh and (1 shl i) != 0) since[i] = now; if (turbo and (1 shl i) != 0) { if (((now - since[i]) / half) % 2 != 0L) continue; beat = beat or (1 shl i) }; if (m[i] in 0..18) out = out or (1 shl m[i]) }
+        ticking = src and turbo != 0
+        if (tick && beat == phase) return; phase = beat
+        fun trig(i: Int, v: Float) = if (m[i] == i && turbo and (1 shl i) == 0 && v > 0f) maxOf(v, if (out and (1 shl i) != 0 && src and (1 shl i) == 0) 1f else 0f) else if (out and (1 shl i) != 0) 1f else 0f
+        val lt = trig(8, l2); val rt = trig(9, r2)
+        // Los que no tienen botón digital en el gatillo tampoco lo mandan aquí.
+        if (m[8] == 8 && buttons and 0x100 == 0) out = out and 0x100.inv(); if (m[9] == 9 && buttons and 0x200 == 0) out = out and 0x200.inv()
+        val s = m[20]; val rx = axis(if (r) 3 else 2); val ry = axis(if (r) 4 else 5); val a = if (s and 1 != 0) floatArrayOf(rx, ry, axis(0), axis(1)) else floatArrayOf(axis(0), axis(1), rx, ry); if (s and 2 != 0) a[3] = -a[3]
+        report(a[0] + steer, a[1], a[2] + aimX, a[3] + aimY, lt, rt, (if (out and (1 shl 18) != 0) 1 else 0) - (if (out and (1 shl 17) != 0) 1 else 0), (if (out and (1 shl 16) != 0) 1 else 0) - (if (out and (1 shl 15) != 0) 1 else 0), out and 0x7FFF)
+    }
+    @Synchronized private fun send(tick: Boolean = false) {
         if (!grab) return
+        map?.let { sendMapped(it, tick); return }; ticking = false
         val r = 3 in axes && 4 in axes   // RX y RY: entonces Z y RZ son los gatillos
+        report(axis(0) + steer, axis(1), axis(if (r) 3 else 2) + aimX, axis(if (r) 4 else 5) + aimY, pull(if (r) 2 else 10, 8), pull(if (r) 5 else 9, 9), value[0x10]?.coerceIn(-1, 1) ?: 0, value[0x11]?.coerceIn(-1, 1) ?: 0, buttons)
+    }
+    private fun report(lx: Float, ly: Float, rx: Float, ry: Float, lt: Float, rt: Float, hx: Int, hy: Int, keys: Int) {
         val d = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN)
         fun put(v: Float) { d.putShort(((v.coerceIn(-1f, 1f) + 1f) * 32767.5f).toInt().coerceIn(0, 65535).toShort()) }
         d.put(1)
-        put(axis(0) + steer); put(axis(1)); put(axis(if (r) 3 else 2) + aimX); put(axis(if (r) 4 else 5) + aimY)
-        d.putShort((pull(if (r) 2 else 10, 8) * 1023).toInt().toShort()); d.putShort((pull(if (r) 5 else 9, 9) * 1023).toInt().toShort())
-        val hx = value[0x10]?.coerceIn(-1, 1) ?: 0; val hy = value[0x11]?.coerceIn(-1, 1) ?: 0
-        d.put(HAT[(hy + 1) * 3 + hx + 1].toByte()); d.putShort(buttons.toShort())
+        put(lx); put(ly); put(rx); put(ry); d.putShort((lt * 1023).toInt().toShort()); d.putShort((rt * 1023).toInt().toShort())
+        d.put(HAT[(hy + 1) * 3 + hx + 1].toByte()); d.putShort(keys.toShort())
         synchronized(this) { out?.report(d.array()) }
     }
 
@@ -134,6 +161,8 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
     }
 
     companion object {
+        /** 19 destinos, los que se repiten, ajustes de joysticks (1 intercambiar, 2 invertir cámara) y milisegundos de cada repetición. */
+        const val MAP_SIZE = 22
         private val HAT = intArrayOf(8, 1, 2, 7, 0, 3, 6, 5, 4)
         /** Dos joysticks de 16 bits, dos gatillos, cruceta, 15 botones y salida de vibración. */
         private val MAP = MotorServer.hex("""

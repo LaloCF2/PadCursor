@@ -18,6 +18,7 @@ import com.lalocf.padcursor.core.Apps
 import com.lalocf.padcursor.core.Bind
 import com.lalocf.padcursor.core.Clips
 import com.lalocf.padcursor.core.DpadMode
+import com.lalocf.padcursor.core.Layouts
 import com.lalocf.padcursor.core.Macro
 import com.lalocf.padcursor.core.Macros
 import com.lalocf.padcursor.core.Pad
@@ -33,28 +34,36 @@ import com.lalocf.padcursor.motor.Motor
 import com.lalocf.padcursor.service.PadService
 import kotlin.math.abs
 
+enum class ToolGroup(val title: String) { DAILY("Para el día a día"), GAMES("Para jugar"), WINDOWS("Para DeX y videos") }
 /** Herramientas que se abren desde Inicio, cada una en su hoja. */
-enum class Tool(val title: String, val icon: Int, val state: () -> String) {
-    TOUCH("Botones sobre juegos", R.drawable.ic_touch, { if (!Prefs.touchMap) "Apagado" else Prefs.touchApps().size.let { if (it == 0) "Encendido" else if (it == 1) "En 1 juego" else "En $it juegos" } }),
-    MACROS("Macros", R.drawable.ic_macro, { if (!Prefs.macros) "Apagado" else Macros.all.size.let { if (it == 0) "Encendido" else if (it == 1) "1 grabada" else "$it grabadas" } }),
-    WINDOW("Mover ventanas", R.drawable.ic_window, { "Para DeX" }),
-    LENS("Lupa", R.drawable.ic_lens, { if (Prefs.lens) "Encendida" else "Apagada" }),
-    FOCUS("Salto de consola", R.drawable.ic_focus, { if (Prefs.dpad != DpadMode.JUMP) "Cruceta en otro modo" else if (Prefs.focusFrame) "Encendido" else "Apagado" }),
-    CLIPS("Historial de copiado", R.drawable.ic_clips, { if (!Prefs.clipsOn) "Apagado" else Clips.all.size.let { if (it == 1) "1 guardado" else "$it guardados" } }),
-    GESTURES("Gestos dibujados", R.drawable.ic_draw, { "${Strokes.all.size} formas" }),
-    PAD_VIEW("Control en pantalla", R.drawable.ic_pad_view, { if (Prefs.padView) "Encendido" else "Apagado" }),
+enum class Tool(val title: String, val icon: Int, val group: ToolGroup, val state: () -> String) {
+    TOUCH("Botones sobre juegos", R.drawable.ic_touch, ToolGroup.GAMES, { if (!Prefs.touchMap) "Apagado" else Prefs.touchApps().size.let { if (it == 0) "Encendido" else if (it == 1) "En 1 juego" else "En $it juegos" } }),
+    MACROS("Macros", R.drawable.ic_macro, ToolGroup.GAMES, { if (!Prefs.macros) "Apagado" else Macros.all.size.let { if (it == 0) "Encendido" else if (it == 1) "1 grabada" else "$it grabadas" } }),
+    WINDOW("Mover ventanas", R.drawable.ic_window, ToolGroup.WINDOWS, { "Para DeX" }),
+    LENS("Lupa", R.drawable.ic_lens, ToolGroup.DAILY, { if (Prefs.lens) "Encendida" else "Apagada" }),
+    FOCUS("Salto de consola", R.drawable.ic_focus, ToolGroup.DAILY, { if (Prefs.dpad != DpadMode.JUMP) "Cruceta en otro modo" else if (Prefs.focusFrame) "Encendido" else "Apagado" }),
+    CLIPS("Historial de copiado", R.drawable.ic_clips, ToolGroup.DAILY, { if (!Prefs.clipsOn) "Apagado" else Clips.all.size.let { if (it == 1) "1 guardado" else "$it guardados" } }),
+    GESTURES("Gestos dibujados", R.drawable.ic_draw, ToolGroup.DAILY, { "${Strokes.all.size} formas" }),
+    PAD_VIEW("Control en pantalla", R.drawable.ic_pad_view, ToolGroup.WINDOWS, { if (Prefs.padView) "Encendido" else "Apagado" }),
+    APP_KEYS("Botones por app", R.drawable.ic_app_keys, ToolGroup.DAILY, { Prefs.keyApps().size.let { if (it == 0) "Iguales en todas" else if (it == 1) "En 1 app" else "En $it apps" } }),
+    TAGS("Etiquetas", R.drawable.ic_tag, ToolGroup.DAILY, { "Entrar sin mover el cursor" }),
+    PLACES("Lugares guardados", R.drawable.ic_place, ToolGroup.DAILY, { Prefs.placeApps().size.let { if (it == 0) "Ninguno todavía" else if (it == 1) "En 1 app" else "En $it apps" } }),
+    LAYOUTS("Acomodos de ventanas", R.drawable.ic_layouts, ToolGroup.WINDOWS, { Layouts.all.size.let { if (it == 0) "Para DeX" else if (it == 1) "1 guardado" else "$it guardados" } }),
+    SWAP("Cambiar botones", R.drawable.ic_swap, ToolGroup.GAMES, { if (!Prefs.swaps) "Apagado" else Prefs.swapApps().size.let { if (it == 0) "Encendido" else if (it == 1) "En 1 juego" else "En $it juegos" } }),
+    RHYTHM("Prueba de ritmo", R.drawable.ic_rhythm, ToolGroup.GAMES, { Pace.values().filter { it != Pace.FREE }.maxOf { Prefs.best(it.name) }.let { if (it > 0f) "Mejor: ${Math.round(it * 100)}%" else "Mide tu puntería" } }),
 }
 
 fun MainActivity.toolTiles(): View {
-    val k = kit
-    return Grid(this, k.dp(152), k.dp(10), 4).apply {
-        Tool.values().forEach { t ->
-            addView(k.row(FrameLayout(context).apply { background = k.shape(withAlpha(pal.accent, if (pal.dark) 0.2f else 0.16f), 15); addView(k.icon(t.icon, pal.accentText, 23), FrameLayout.LayoutParams(k.dp(23), k.dp(23), Gravity.CENTER)); layoutParams = LinearLayout.LayoutParams(k.dp(44), k.dp(44)) },
-                k.col(k.ellipsized(k.text(t.title, 15.5, face = Fonts.bold), 2)).apply { addView(k.ellipsized(k.text(t.state(), 13.5, pal.soft)), k.lp(top = 2)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(11) } }).apply {
-                background = k.pressable(k.shape(pal.panel, 22), 22); setPadding(k.dp(12), k.dp(12), k.dp(10), k.dp(12)); minimumHeight = k.dp(74); isClickable = true; isFocusable = true; setOnClickListener { tool(t) }
-            })
-        }
+    val k = kit; val out = k.col()
+    fun tile(t: Tool) = k.row(FrameLayout(this).apply { background = k.shape(withAlpha(pal.accent, if (pal.dark) 0.2f else 0.16f), 15); addView(k.icon(t.icon, pal.accentText, 23), FrameLayout.LayoutParams(k.dp(23), k.dp(23), Gravity.CENTER)); layoutParams = LinearLayout.LayoutParams(k.dp(44), k.dp(44)) },
+        k.col(k.ellipsized(k.text(t.title, 15.5, face = Fonts.bold), 2)).apply { addView(k.ellipsized(k.text(t.state(), 13.5, pal.soft)), k.lp(top = 2)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(11) } }).apply {
+        background = k.pressable(k.shape(pal.panel, 22), 22); setPadding(k.dp(12), k.dp(12), k.dp(10), k.dp(12)); minimumHeight = k.dp(74); isClickable = true; isFocusable = true; setOnClickListener { tool(t) }
     }
+    ToolGroup.values().forEachIndexed { i, g ->
+        out.addView(k.text(g.title, 15.5, pal.soft, Fonts.bold), k.lp(top = if (i == 0) 0 else 18))
+        out.addView(Grid(this, k.dp(152), k.dp(10), 4).apply { Tool.values().filter { it.group == g }.forEach { addView(tile(it)) } }, k.lp(top = 10))
+    }
+    return out
 }
 private fun MainActivity.say(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
@@ -69,6 +78,9 @@ fun MainActivity.tool(t: Tool) {
             add(k.panel(k.toggle("Usar los botones que puse", "Al abrir el juego se activan solos.", Prefs.touchMap) { Prefs.touchMap = it }))
             add(k.button("Elegir un juego", R.drawable.ic_add, Kit.Btn.MAIN) { pickApp("¿En qué juego?") { editTouch(it) } }.let { FrameLayout(this).apply { addView(it, FrameLayout.LayoutParams(-2, -2)) } })
             val l = Prefs.touchApps(); if (l.isNotEmpty()) { head("Juegos listos"); add(k.panel(*l.map { p -> k.link(Apps.name(this, p), "Cambiar o quitar", R.drawable.ic_touch) { touchApp(p) } }.toTypedArray()), 10) }
+            head("Dos controles")
+            val pads = arrayListOf(k.toggle("Jugar de a dos en la misma pantalla", "Cada control toca sus propios botones.", Prefs.twoPads) { Prefs.twoPads = it; again() }); if (Prefs.twoPads) { pads.add(k.padded(k.note(if (Pad.all.size < 2) "Ahora hay ${Pad.all.size}. Conecta los dos y el primero será el control 1." else "Los dos están conectados. Al acomodar, presiona un botón en cada control y sale con su número."))); pads.add(k.toggle("Cambiar quién es el 1 y el 2", null, Prefs.twoFlip) { Prefs.twoFlip = it }) }
+            add(k.panel(*pads.toTypedArray()), 10)
             head("Mientras juegas")
             val rows = arrayListOf(k.slider("Marcas de los botones", 0f, 1f, Prefs.touchShow, { if (it < 0.03f) "Escondidas" else pct(it) }) { Prefs.touchShow = it }, k.slider("Velocidad de la cámara", 0.2f, 3f, Prefs.touchLook, ::pct) { Prefs.touchLook = it })
             PadService.instance?.touchLag?.takeIf { it >= 0 }?.let { rows.add(k.padded(k.row(k.text("Retraso al pasar el botón", 16.5, face = Fonts.medium).apply { layoutParams = k.lp(0, -2, weight = 1f) }, k.text("${Math.round(it)} ms", 16, pal.accentText, Fonts.bold)))) }
@@ -128,10 +140,11 @@ fun MainActivity.tool(t: Tool) {
             fun draw() { art.removeAllViews(); art.addView(ControllerView(this, Pal(true, Prefs.color, Prefs.backdrop), Prefs.padViewStyle).apply { alpha = Prefs.padViewAlpha }, FrameLayout.LayoutParams(k.dp(230), k.dp(157), Gravity.CENTER)) }; draw()
             add(k.note("Enseña en una esquina lo que presionas. Sale en las grabaciones de pantalla.")); add(art)
             add(k.panel(k.toggle("Mostrarlo", null, Prefs.padView) { Prefs.padView = it }, k.pick("Estilo", PadViewStyle.values().toList(), Prefs.padViewStyle, { it.title }) { Prefs.padViewStyle = it; draw() }, k.pick("Dónde", PadViewPlace.values().toList(), Prefs.padViewPlace, { it.title }) { Prefs.padViewPlace = it },
-                k.slider("Tamaño", 0.2f, 0.8f, Prefs.padViewSize, ::pct) { Prefs.padViewSize = it }, k.slider("Opacidad", 0.3f, 1f, Prefs.padViewAlpha, ::pct) { Prefs.padViewAlpha = it; draw() }))
+                k.slider("Tamaño", 0.2f, 0.8f, Prefs.padViewSize, ::pct) { Prefs.padViewSize = it }, k.pick("Ondas al presionar", com.lalocf.padcursor.core.Waves.values().toList(), Prefs.waves, { it.title }, "También en el teclado.") { Prefs.waves = it; draw() }, k.slider("Opacidad", 0.3f, 1f, Prefs.padViewAlpha, ::pct) { Prefs.padViewAlpha = it; draw() }))
             add(shortcut(PadAction.PAD_VIEW, "Mostrarlo y esconderlo", again))
             if (!Motor.ready) add(k.panel(k.missing("Dentro de un juego que usa el mando, sin el modo avanzado solo se ven los botones: los joysticks y los gatillos no."), motorRow()), 12)
         }
+        else -> { moreTool(t, body, again); if (t == Tool.RHYTHM) return }
     }
     openSheet(t.title, body)
 }

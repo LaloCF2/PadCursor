@@ -113,7 +113,7 @@ object Pad {
     val saving get() = when (Prefs.saver) { Saver.ON -> true; Saver.OFF -> false; Saver.AUTO -> battery in 0f..0.2f && !charging }
 
     fun reset() {
-        lx = 0f; ly = 0f; rx = 0f; ry = 0f; lt = 0f; rt = 0f; hatX = 0; hatY = 0; pressed.clear()
+        lx = 0f; ly = 0f; rx = 0f; ry = 0f; lt = 0f; rt = 0f; hatX = 0; hatY = 0; pressed.clear(); two.reset()
     }
 
     /**
@@ -160,6 +160,19 @@ object Pad {
         lt = a.lt.maxOf { e.getAxisValue(it) }.coerceIn(0f, 1f)
         rt = a.rt.maxOf { e.getAxisValue(it) }.coerceIn(0f, 1f)
         hatX = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X)); hatY = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y))
+    }
+
+    // --- Segundo control, para jugar de a dos sobre una pantalla táctil
+    class Side { var lx = 0f; var ly = 0f; var rx = 0f; var ry = 0f; var lt = 0f; var rt = 0f; var hatX = 0; var hatY = 0; fun reset() { lx = 0f; ly = 0f; rx = 0f; ry = 0f; lt = 0f; rt = 0f; hatX = 0; hatY = 0 } }
+    val two = Side()
+    /** El 1 es el que se conectó primero. Sin la opción encendida, o con un solo control, todos son el 1. */
+    fun player(d: InputDevice?): Int { if (!Prefs.twoPads || d == null || all.size < 2) return 1; val i = all.sortedBy { it.id }.indexOfFirst { it.id == d.id }; return if (i == (if (Prefs.twoFlip) 0 else 1)) 2 else 1 }
+    fun readTwo(e: MotionEvent) {
+        val a = axesFor(e.device); val c = tuned.getOrPut(e.deviceId) { Prefs.sticks(idOf(e.device)) ?: NONE }; val t = two
+        t.lx = e.getAxisValue(MotionEvent.AXIS_X); t.ly = e.getAxisValue(MotionEvent.AXIS_Y); t.rx = e.getAxisValue(a.rx); t.ry = e.getAxisValue(a.ry)
+        if (c !== NONE) { t.lx = fit(t.lx, c[0], c[2]); t.ly = fit(t.ly, c[1], c[2]); t.rx = fit(t.rx, c[3], c[5]); t.ry = fit(t.ry, c[4], c[5]) }
+        t.lt = a.lt.maxOf { e.getAxisValue(it) }.coerceIn(0f, 1f); t.rt = a.rt.maxOf { e.getAxisValue(it) }.coerceIn(0f, 1f)
+        t.hatX = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X)); t.hatY = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y))
     }
 
     /** true si los gatillos llegan como eje; entonces se ignoran sus teclas para no contar doble. */

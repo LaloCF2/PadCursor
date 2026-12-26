@@ -5,6 +5,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import com.lalocf.padcursor.R
 import com.lalocf.padcursor.core.Feel
+import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.overlay.Key
@@ -34,7 +35,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
     fun close() {
         if (view == null) return
         if (moving) moveMode(false)
-        view = null; h.removeCallbacks(longFlip); stopRepeat(); h.removeCallbacks(longA); aDown = false
+        view = null; plucked = null; h.removeCallbacks(longPetal); h.removeCallbacks(longFlip); stopRepeat(); h.removeCallbacks(longA); aDown = false
         suggest.save(); s.stage?.hideKeyboard()
     }
 
@@ -88,6 +89,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
     fun press(b: PadButton) {
         val v = view ?: return
         if (moving) { arrange(b); s.buzz(Feel.KEY); return }
+        if (v.flower && petalPress(v, b)) { s.buzz(Feel.KEY); return }
         when (b) {
             PadButton.A -> { aDown = true; aLong = false; h.postDelayed(longA, 330) }
             PadButton.B -> if (v.altsOpen) { v.cancelAlts(); aLong = false; aDown = false } else s.closeKeyboard()
@@ -107,8 +109,35 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
         s.buzz(Feel.KEY)
     }
 
+    // --- Flor ---
+    val flower get() = view?.flower == true
+    /** Joystick que elige el pétalo. */
+    fun aim(x: Float, y: Float) { if (view?.aim(x, y) == true) s.buzz(Feel.MOVE) }
+    private var plucked: PadButton? = null
+    /** Al mantener el botón, la letra que se acaba de escribir cambia a su acento. */
+    private val longPetal = Runnable { if (plucked != null && accent()) s.buzz(Feel.KEY) }
+    private fun petalPress(v: KeyboardView, b: PadButton): Boolean {
+        val t = v.pluck(b)
+        if (t != null) { type(t); plucked = b; h.removeCallbacks(longPetal); h.postDelayed(longPetal, 360); return true }
+        when (b) {
+            PadButton.A -> accent()
+            PadButton.LB -> repeat { delete() }
+            PadButton.RB -> repeat { type(" ") }
+            else -> return false
+        }
+        return true
+    }
+    /** La última letra pasa a su siguiente variante: a, á, à… Regresa false si no tiene. */
+    private fun accent(): Boolean {
+        val c = word.lastOrNull() ?: return false; val low = c.lowercaseChar()
+        val ring = ACCENTS.firstOrNull { low in it } ?: return false; val n = ring[(ring.indexOf(low) + 1) % ring.length].let { if (c.isUpperCase()) it.uppercaseChar() else it }
+        text.replaceBefore(1, n.toString()); word.setLength(word.length - 1); word.append(n); updateSuggestions(); refresh(); return true
+    }
+    fun flowerStep(dx: Int, dy: Int) { s.buzz(Feel.MOVE); if (dx != 0) move(dx) else onSuggestion(if (dy < 0) 0 else 1) }
+
     fun release(b: PadButton) {
         val v = view
+        if (b == plucked) { plucked = null; h.removeCallbacks(longPetal); return }
         when (b) {
             PadButton.A -> {
                 h.removeCallbacks(longA)
@@ -201,4 +230,5 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
         reading = r; h.postDelayed(r, 60)
         h.removeCallbacks(relook); h.postDelayed(relook, 350)
     }
+    private companion object { val ACCENTS = listOf("aáàä", "eéèë", "iíìï", "oóòö", "uúü", "nñ", "cç") }
 }

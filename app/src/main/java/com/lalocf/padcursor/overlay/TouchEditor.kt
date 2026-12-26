@@ -33,6 +33,8 @@ import kotlin.math.hypot
 class TouchEditor(ctx: Context, start: List<Spot>, private val onDone: (List<Spot>) -> Unit) : FrameLayout(ctx) {
     private val pal = Pal(true, Prefs.color); private val k: Kit; private val spots = ArrayList(start); private var pick: Spot? = null
     private val board: Board; private val bar = LinearLayout(ctx); private val low = FrameLayout(ctx); private var stamp = 0L
+    /** De qué control son los lugares nuevos cuando solo hay uno conectado. */
+    private var who = 1; private val mark get() = if (who == 2 && Prefs.twoPads) Spot.TWO else ""
     init {
         Fonts.load(ctx); k = Kit(ctx, pal); board = Board(ctx); addView(board, LayoutParams(-1, -1))
         bar.apply { gravity = Gravity.CENTER_VERTICAL; setPadding(k.dp(8), k.dp(7), k.dp(8), k.dp(7)) }
@@ -42,12 +44,12 @@ class TouchEditor(ctx: Context, start: List<Spot>, private val onDone: (List<Spo
     private fun add(v: View) = bar.addView(v, LinearLayout.LayoutParams(-2, -2).apply { if (bar.childCount > 0) leftMargin = k.dp(7) })
     private fun toolbar(presets: Boolean) {
         bar.removeAllViews()
-        if (presets) { TouchMaps.Preset.values().forEach { p -> add(k.button(p.title) { spots.clear(); spots.addAll(TouchMaps.preset(p)); choose(null); toolbar(false) }) }; add(k.button("Volver", R.drawable.ic_left) { toolbar(false) }); return }
-        add(k.button("Listo", R.drawable.ic_check, Kit.Btn.MAIN) { finish() }); add(k.button("Plantillas", R.drawable.ic_apps) { toolbar(true) })
-        add(k.button("Palanca", R.drawable.ic_stick) { stick(Spot.LS, SpotKind.JOY) }); add(k.button("Cámara", R.drawable.ic_center) { stick(Spot.RS, SpotKind.LOOK) })
+        if (presets) { TouchMaps.Preset.values().filter { it != TouchMaps.Preset.DUO || Prefs.twoPads }.forEach { p -> add(k.button(p.title) { spots.clear(); spots.addAll(TouchMaps.preset(p)); choose(null); toolbar(false) }) }; add(k.button("Volver", R.drawable.ic_left) { toolbar(false) }); return }
+        add(k.button("Listo", R.drawable.ic_check, Kit.Btn.MAIN) { finish() }); if (Prefs.twoPads) add(k.button("Para el control $who", R.drawable.ic_two_pads) { who = 3 - who; toolbar(false) }); add(k.button("Plantillas", R.drawable.ic_apps) { toolbar(true) })
+        add(k.button("Palanca", R.drawable.ic_stick) { stick(mark + Spot.LS, SpotKind.JOY) }); add(k.button("Cámara", R.drawable.ic_center) { stick(mark + Spot.RS, SpotKind.LOOK) })
         if (spots.isNotEmpty()) add(k.button("Quitar todos", R.drawable.ic_trash) { spots.clear(); choose(null); toolbar(false) })
     }
-    private fun stick(key: String, kind: SpotKind) { val s = spots.firstOrNull { it.key == key } ?: Spot(key, if (key == Spot.LS) 0.2f else 0.65f, 0.6f, 0.13f, kind).also { spots.add(it) }; choose(s); toolbar(false) }
+    private fun stick(key: String, kind: SpotKind) { val s = spots.firstOrNull { it.key == key } ?: Spot(key, if (key.endsWith(Spot.LS)) 0.2f else 0.65f, 0.6f, 0.13f, kind).also { spots.add(it) }; choose(s); toolbar(false) }
     private fun choose(s: Spot?) { pick = s; board.invalidate(); panel() }
     fun finish() { stopMoving(); onDone(spots) }
 
@@ -59,8 +61,8 @@ class TouchEditor(ctx: Context, start: List<Spot>, private val onDone: (List<Spo
             body.addView(k.text(if (spots.isEmpty()) "Presiona un botón de tu control" else "Toca un círculo para cambiarlo", 18, face = Fonts.bold))
             body.addView(k.note("Aparece un círculo: llévalo sobre el botón del juego con el dedo, un mouse o el joystick derecho. Mantén ${Pad.kind.label(PadButton.START)} para terminar."), k.lp(top = 5))
         } else {
-            val head = k.row(object : View(context) { override fun onDraw(c: Canvas) = KeysPainter.draw(c, 0f, height / 2f, height * 0.36f, keysOf(s), pal) }.apply { layoutParams = LinearLayout.LayoutParams(k.dp(if (s.stick || Combo.button(s.key)?.face != true) 58 else 36), k.dp(36)) },
-                k.text(s.kind.note, 15, pal.soft).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(10); rightMargin = k.dp(10) } })
+            val head = k.row(object : View(context) { override fun onDraw(c: Canvas) = KeysPainter.draw(c, 0f, height / 2f, height * 0.36f, keysOf(s), pal) }.apply { layoutParams = LinearLayout.LayoutParams(k.dp(if (s.stick || Combo.button(s.base)?.face != true) 58 else 36), k.dp(36)) },
+                k.text((if (Prefs.twoPads) "Control ${if (s.second) 2 else 1}. " else "") + s.kind.note, 15, pal.soft).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(10); rightMargin = k.dp(10) } })
             head.addView(k.button("Quitar", R.drawable.ic_trash) { spots.remove(s); choose(null); toolbar(false) }); body.addView(head)
             body.addView(k.choices(SpotKind.values().filter { it.stick == s.stick }, s.kind, { it.title }) { s.kind = it; choose(s) }, k.lp(top = 10))
             body.addView(k.slider(if (s.stick || s.kind.name in listOf("UP", "DOWN", "LEFT", "RIGHT")) "Qué tanto se mueve el dedo" else "Tamaño del círculo", 0.04f, 0.28f, s.r, { "${Math.round(it / 0.075f * 100)}%" }) { s.r = it; board.invalidate() }.apply { setPadding(0, k.dp(10), 0, 0) })
@@ -71,7 +73,7 @@ class TouchEditor(ctx: Context, start: List<Spot>, private val onDone: (List<Spo
         (low.layoutParams as LayoutParams).gravity = if (s != null && s.y > 0.5f && !wide) Gravity.TOP else Gravity.BOTTOM
         low.setPadding(0, if (s != null && s.y > 0.5f && !wide) k.dp(92) else 0, 0, 0); low.requestLayout()
     }
-    private fun keysOf(s: Spot) = listOf(if (s.key == Spot.LS) "L3" else if (s.key == Spot.RS) "R3" else s.key)
+    private fun keysOf(s: Spot) = listOf(if (s.base == Spot.LS) "L3" else if (s.base == Spot.RS) "R3" else s.base)
 
     // ---- Con el control
     private var pending: String? = null
@@ -81,9 +83,9 @@ class TouchEditor(ctx: Context, start: List<Spot>, private val onDone: (List<Spo
             if (down) { pending = name; postDelayed(longPress, 650) } else { removeCallbacks(longPress); if (pending == name) { pending = null; put(name) } }
         } else if (down) put(name)
     }
-    private fun put(name: String) {
-        if (!Spot.known(name)) return
-        val s = spots.firstOrNull { it.key == name } ?: Spot(name, 0.5f, 0.5f).also { n -> while (spots.any { hypot(it.x - n.x, it.y - n.y) < 0.03f }) { n.x += 0.05f; if (n.x > 0.9f) { n.x = 0.12f; n.y += 0.1f } }; spots.add(n) }
+    private fun put(raw: String) {
+        if (!Spot.known(raw)) return
+        val name = if (raw.startsWith(Spot.TWO)) raw else mark + raw; val s = spots.firstOrNull { it.key == name } ?: Spot(name, 0.5f, 0.5f).also { n -> while (spots.any { hypot(it.x - n.x, it.y - n.y) < 0.03f }) { n.x += 0.05f; if (n.x > 0.9f) { n.x = 0.12f; n.y += 0.1f } }; spots.add(n) }
         choose(s); toolbar(false)
     }
     private var moving = false
@@ -94,7 +96,8 @@ class TouchEditor(ctx: Context, start: List<Spot>, private val onDone: (List<Spo
         s.x = (s.x + x * v / width).coerceIn(0f, 1f); s.y = (s.y + y * v / height).coerceIn(0f, 1f); board.invalidate(); postOnAnimation(this)
     } }
     fun motion() {
-        if (hypot(Pad.lx, Pad.ly) > 0.9f && spots.none { it.key == Spot.LS }) stick(Spot.LS, SpotKind.JOY)
+        if (Prefs.twoPads && hypot(Pad.two.lx, Pad.two.ly) > 0.9f && spots.none { it.key == Spot.TWO + Spot.LS }) stick(Spot.TWO + Spot.LS, SpotKind.JOY)
+        if (hypot(Pad.lx, Pad.ly) > 0.9f && spots.none { it.key == mark + Spot.LS }) stick(mark + Spot.LS, SpotKind.JOY)
         if (!moving && pick != null && hypot(Pad.rx, Pad.ry) > Prefs.deadzone) { moving = true; low.removeAllViews(); stamp = SystemClock.uptimeMillis(); postOnAnimation(mover) }
     }
     private fun stopMoving() { moving = false; removeCallbacks(mover) }

@@ -14,6 +14,7 @@ import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.PadAction
 import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.Prefs
+import com.lalocf.padcursor.core.Rules
 import com.lalocf.padcursor.ui.Fonts
 import com.lalocf.padcursor.ui.Pal
 import com.lalocf.padcursor.ui.withAlpha
@@ -23,6 +24,9 @@ object KeysPainter {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val path = Path()
     private fun half(r: Float, k: String) = Combo.button(k)?.let { GlyphPainter.half(r, it) } ?: r
     fun width(r: Float, keys: List<String>): Float { var w = 0f; keys.forEachIndexed { i, k -> if (i > 0) w += r * 1.5f; w += half(r, k) * 2 }; return w }
+    /** Uno tras otro, sin el signo de más: se presionan en orden. */
+    fun rowWidth(r: Float, keys: List<String>) = keys.sumOf { (half(r, it) * 2).toDouble() }.toFloat() + r * 0.35f * (keys.size - 1).coerceAtLeast(0)
+    fun row(c: Canvas, x: Float, y: Float, r: Float, keys: List<String>, pal: Pal) { var at = x; keys.forEach { k -> val h = half(r, k); val b = Combo.button(k); if (b != null) GlyphPainter.draw(c, at + h, y, r, b, pal) else arrow(c, at + h, y, r, k, pal); at += h * 2 + r * 0.35f } }
     fun draw(c: Canvas, x: Float, y: Float, r: Float, keys: List<String>, pal: Pal) {
         var at = x
         keys.forEachIndexed { i, k ->
@@ -53,9 +57,9 @@ class HelpView(ctx: Context) : View(ctx) {
     init { visibility = GONE; Fonts.load(ctx) }
 
     fun show() {
-        val one = PadButton.values().filter { Pad.kind.has(it) && Prefs.action(it).action != PadAction.NONE }.map { b ->
+        val one = PadButton.values().filter { Pad.kind.has(it) && Rules.action(it).action != PadAction.NONE }.map { b ->
             fun low(x: Bind) = x.short(context).replaceFirstChar { it.lowercase() }
-            Row(listOf(b.name), Prefs.action(b).short(context) + (Prefs.twice(b)?.let { ", dos veces: ${low(it)}" } ?: "") + (Prefs.hold(b)?.let { ", mantener: ${low(it)}" } ?: ""))
+            Row(listOf(b.name), Rules.action(b).short(context) + (Rules.twice(b)?.let { ", dos veces: ${low(it)}" } ?: "") + (Rules.hold(b)?.let { ", mantener: ${low(it)}" } ?: ""))
         }
         split = one.size; rows = one + Prefs.combos.map { Row(it.keys, it.bind.short(context)) } + Row(listOf("SELECT", "START"), "Pausar o seguir")
         open = true; visibility = VISIBLE; animate().cancel(); alpha = 0f; scaleX = 0.96f; scaleY = 0.96f; animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(170).withEndAction(null).start(); invalidate()

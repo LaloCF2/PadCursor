@@ -74,7 +74,7 @@ class MainActivity : Activity() {
     private lateinit var marker: View
     private lateinit var shade: View
     private val refresh: () -> Unit = { root.removeCallbacks(redo); root.postDelayed(redo, 60) }
-    private val redo = Runnable { if (!isDestroyed && sheet == null && (tab == Tab.HOME || (tab == Tab.PAD && lastPad != shownPad))) show(tab) }
+    private val redo = Runnable { if (!isDestroyed && sheet == null && full == null && (tab == Tab.HOME || (tab == Tab.PAD && lastPad != shownPad))) show(tab) }
     private var shownPad: Int? = null
     private var lastPad: Int? = null
     private val padListener: () -> Unit = { val id = Pad.device?.id; if (id != lastPad) { lastPad = id; refresh() } }
@@ -92,7 +92,7 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab.ordinal) }
 
     fun build() {
-        kit = Kit(this, Pal.of(this)); sheet = null; navItems.clear()
+        full?.close(); full = null; kit = Kit(this, Pal.of(this)); sheet = null; navItems.clear()
         widthDp = resources.configuration.screenWidthDp
         window.setBackgroundDrawable(ColorDrawable(pal.bg)); window.statusBarColor = 0; window.navigationBarColor = 0
         root = FrameLayout(this).apply { setBackgroundColor(pal.bg) }
@@ -204,14 +204,19 @@ class MainActivity : Activity() {
     }
     @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
-    override fun onBackPressed() { if (sheet != null) closeSheet() else if (tab != Tab.HOME) show(Tab.HOME) else super.onBackPressed() }
+    override fun onBackPressed() { if (full != null) { quitRhythm(); show(tab) } else if (sheet != null) closeSheet() else if (tab != Tab.HOME) show(Tab.HOME) else super.onBackPressed() }
+
+    private var full: RhythmView? = null
+    /** Prueba de ritmo a pantalla completa. */
+    fun rhythm() { quitRhythm(); val v = RhythmView(this, pal, topInset + if (wide) kit.dp(20) else 0, kit.dp(12)) { quitRhythm(); show(tab) }; full = v; root.addView(v, FrameLayout.LayoutParams(-1, -1)); v.alpha = 0f; v.animate().alpha(1f).setDuration(160).start(); v.keepScreenOn = true }
+    private fun quitRhythm() { full?.let { it.close(); root.removeView(it) }; full = null }
 
     // --- Vida ---
     override fun onResume() {
         super.onResume(); Pad.refreshDevices(); Gear.refresh(); lastPad = Pad.device?.id; lastGear = Gear.all.hashCode(); Gear.listen(gearListener); Motor.listen(motorListener); Motor.check(); XboxLight.listen(xboxListener)
         PadService.listen(refresh); Pad.listen(padListener); if (tab == Tab.HOME) show(Tab.HOME)
     }
-    override fun onPause() { Gear.unlisten(gearListener); Gear.keys.clear(); Gear.buttons = 0; Motor.unlisten(motorListener); XboxLight.unlisten(xboxListener); Pad.onRawKey = null; Pad.onRawMotion = null; PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
+    override fun onPause() { quitRhythm(); Gear.unlisten(gearListener); Gear.keys.clear(); Gear.buttons = 0; Motor.unlisten(motorListener); XboxLight.unlisten(xboxListener); Pad.onRawKey = null; Pad.onRawMotion = null; PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
 
     fun openAccessibility() {
         val me = "$packageName/com.lalocf.padcursor.service.PadService"

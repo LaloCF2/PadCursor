@@ -20,7 +20,9 @@ import com.lalocf.padcursor.core.Spot
 import com.lalocf.padcursor.overlay.ClipsView
 import com.lalocf.padcursor.overlay.FocusView
 import com.lalocf.padcursor.overlay.InkView
+import com.lalocf.padcursor.overlay.LayoutsView
 import com.lalocf.padcursor.overlay.LensView
+import com.lalocf.padcursor.overlay.TagsView
 import com.lalocf.padcursor.overlay.TouchEditor
 import com.lalocf.padcursor.overlay.TouchHints
 import com.lalocf.padcursor.ui.ControllerView
@@ -51,6 +53,8 @@ class Stage(private val service: PadService, val display: Display) {
     val ink = InkView(ctx)
     val clips = ClipsView(ctx)
     val lens = LensView(ctx)
+    val tags = TagsView(ctx)
+    val layouts = LayoutsView(ctx)
     private val pill = PillView(ctx)
     private var kb: KeyboardView? = null
     private var attached = false
@@ -91,10 +95,10 @@ class Stage(private val service: PadService, val display: Display) {
         val b = wm.maximumWindowMetrics.bounds
         w = b.width(); h = b.height(); x = w / 2f; y = h / 2f
         cursor = runCatching { CursorSurface(ctx, wm, LayoutParams().apply { copyFrom(params); title = "PadCursor cursor" }) { service.cool } }.getOrElse { Report.note("Cursor en capa completa: $it"); CursorLayer(ctx).also { layer = it } }
-        listOfNotNull<View>(lens, focus, ink, wheel, switcher, help, clips, layer, pill).forEach { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        listOfNotNull<View>(lens, focus, ink, wheel, switcher, help, clips, tags, layouts, layer, pill).forEach { root.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         root.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         // Mientras no hay rueda ni avisos, esta ventana se esconde por completo para no gastar nada.
-        root.viewTreeObserver.addOnGlobalLayoutListener { if (layer == null && root.visibility == View.VISIBLE && !wheel.isShown && !switcher.isShown && !help.isShown && !pill.isShown && !focus.isShown && !ink.isShown && !clips.isShown && !lens.isShown) root.visibility = View.GONE }
+        root.viewTreeObserver.addOnGlobalLayoutListener { if (layer == null && root.visibility == View.VISIBLE && !wheel.isShown && !switcher.isShown && !help.isShown && !pill.isShown && !focus.isShown && !ink.isShown && !clips.isShown && !tags.isShown && !layouts.isShown && !lens.isShown) root.visibility = View.GONE }
         ctx.registerComponentCallbacks(configs)
         wm.addView(root, params); wm.addView(awake, awakeParams); attached = true
         if (layer == null) root.visibility = View.GONE
@@ -122,7 +126,7 @@ class Stage(private val service: PadService, val display: Display) {
         if (nw <= 0 || nh <= 0) return
         val fx = x / w.coerceAtLeast(1); val fy = y / h.coerceAtLeast(1)
         w = nw; h = nh; kind = Screens.kind(ctx, display)
-        applyStyle(); cursor.jumped(); moveTo(fx * w, fy * h); focus.hide()
+        applyStyle(); cursor.jumped(); moveTo(fx * w, fy * h); focus.hide(); tags.hide()
         if (viewer != null) { padView(false); padView(true) }
         service.turned()
         kb?.let { v -> v.post { layoutKeyboard() } }
@@ -134,7 +138,7 @@ class Stage(private val service: PadService, val display: Display) {
         // En pantallas grandes todo se ve de más lejos o más cerca según el tamaño real: la rueda ocupa menos.
         wheel.radius = unit * (if (kind == ScreenKind.PHONE) 285f else 215f) * Prefs.wheelSize
         switcher.unit = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f
-        focus.unit = unit; lens.unit = unit; ink.unit = unit; clips.unit = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f
+        focus.unit = unit; lens.unit = unit; ink.unit = unit; tags.unit = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f; layouts.unit = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f; clips.unit = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f
         cursor.restyle()
         kb?.let { it.glass = if (gameGlass) Prefs.kbGameOpacity else Prefs.kbOpacity; it.restyle(); layoutKeyboard() }
     }
@@ -152,6 +156,8 @@ class Stage(private val service: PadService, val display: Display) {
 
     // --- Rueda y cambiador de apps ---
     fun openSwitcher(l: List<String>, start: Int) { raise(); switcher.show(l, start) }
+    fun showTags() = raise()
+    fun openLayouts() { raise(); layouts.show() }
     fun openClips() { raise(); clips.show() }
     fun lensAt(x: Float, y: Float) { raise(); lens.at(x, y) }
     fun startInk() { raise(); ink.begin(x, y) }
@@ -198,7 +204,7 @@ class Stage(private val service: PadService, val display: Display) {
     fun showKeyboard(l: KeyboardView.Listener, inGame: Boolean): KeyboardView? {
         kb?.let { return it }
         field = null; forced = null
-        val v = KeyboardView(ctx).apply { listener = l; glass = if (inGame) Prefs.kbGameOpacity else Prefs.kbOpacity }
+        val v = KeyboardView(ctx).apply { listener = l; glass = if (inGame) Prefs.kbGameOpacity else Prefs.kbOpacity; calm = service.cool }
         gameGlass = inGame
         place(false)
         return try {

@@ -138,6 +138,7 @@ fun MainActivity.pickBind(title: String, cur: Bind, hold: Boolean = false, onPic
             PadAction.values().filter { it.group == g && !(hold && it == PadAction.CLICK) }.forEach { act ->
                 if (act == PadAction.TYPE) addView(cell(if (cur.text != null) cur else Bind.of(act), cur.text != null) { pickText(title, cur.text.orEmpty(), onPick) })
                 else if (act == PadAction.MACRO) addView(cell(if (cur.macro > 0) cur else Bind.of(act), cur.macro > 0) { pickMacro(title, onPick) })
+                else if (act == PadAction.KEYS) addView(cell(if (cur.keys != null) cur else Bind.of(act), cur.keys != null) { pickKeys(title, cur.keys, onPick) })
                 else if (act == PadAction.OPEN_OTHER) addView(cell(if (cur.app != null) cur else Bind.of(act), cur.app != null) { pickApp(title) { onPick(Bind.app(it)) } })
                 else { val b = Bind.of(act); addView(cell(b, b == cur) { done(b) }) }
             }
@@ -198,13 +199,17 @@ class KeyboardPage(private val a: MainActivity) {
                 KeyFn.PAGE -> kbv.cyclePage()
                 KeyFn.EMOJI -> kbv.toggle(KeyboardView.Page.EMOJI)
                 KeyFn.EDIT -> kbv.toggle(KeyboardView.Page.EDIT)
-                else -> {} } }
+                else -> {} }; kbv.invalidate() }
             override fun onSuggestion(index: Int) { kbv.preview = kbv.preview.first.substringBeforeLast(' ', "") + " " + kbv.suggestions[index] + " " to "" }
         }
         fun re() { kbv.glass = Prefs.kbOpacity; kbv.restyle() }
         val paper = Paper(a, pal).apply { val m = k.dp(12); setPadding(m, m, m, m); addView(KeyboardHolder(a, kbv), FrameLayout.LayoutParams(-1, -2)) }
         val left = k.col(); left.addView(paper, k.lp())
         left.addView(k.note("Así se ve encima de una app clara y de una oscura. Toca las teclas para probarlo."), k.lp(top = 10))
+        left.addView(k.panel(
+            k.pick("Cómo se escribe", com.lalocf.padcursor.core.KbMode.values().toList(), Prefs.kbMode, { it.title }, if (Prefs.kbMode == com.lalocf.padcursor.core.KbMode.FLOWER) "Elige un pétalo con el joystick izquierdo y la letra con ${listOf(PadButton.X, PadButton.Y, PadButton.B, PadButton.A).joinToString { Pad.kind.name(it) }}. Mantén el botón para el acento." else "Flor junta las letras en pétalos. Con práctica es más rápido que ir tecla por tecla.") { Prefs.kbMode = it; a.show(Tab.KEYBOARD) },
+            k.pick("Ondas al escribir", com.lalocf.padcursor.core.Waves.values().toList(), Prefs.waves, { it.title }) { Prefs.waves = it; re() },
+        ), k.lp(top = 16))
         left.addView(k.section("Estilos listos"), k.lp(top = 24)); left.addView(a.kbStyles { a.show(Tab.KEYBOARD) }, k.lp(top = 12))
         left.addView(k.section("A tu gusto"), k.lp(top = 26))
         left.addView(k.panel(
@@ -276,6 +281,7 @@ class AppsPage(private val a: MainActivity) {
         val body = k.col(k.panel(
             k.pick("En esta app", Mode.values().toList(), mode(r), { it.title }, if (r.game) "Android la marca como juego." else "En modo juego el control le llega directo a la app.") { set(r, it); done() },
             k.slider("Velocidad del cursor aquí", 0.3f, 2.5f, Prefs.appSpeed(r.pkg), ::pct) { Prefs.setAppSpeed(r.pkg, Math.round(it * 20) / 20f); done() },
+            k.link("Botones en esta app", Prefs.appKeys(r.pkg).size.let { if (it == 0) "Iguales que siempre." else if (it == 1) "1 cambiado." else "$it cambiados." }, R.drawable.ic_app_keys) { a.appKeys(r.pkg) },
             k.pick("Cruceta aquí", listOf<DpadMode?>(null) + DpadMode.values(), Prefs.appDpad(r.pkg), { it?.title ?: "Igual que siempre" }) { Prefs.setAppDpad(r.pkg, it); done() },
             k.pick("Giro del control aquí", listOf<GameGyro?>(null) + GameGyro.values(), Prefs.appGyro(r.pkg), { it?.title ?: "Igual que siempre" }, "Solo en modo juego, con un control que tenga giroscopio y el modo avanzado.") { Prefs.setAppGyro(r.pkg, it); done() },
             k.toggle("Siempre en el cambiador de apps", null, r.pkg in Prefs.pinned) { Prefs.pinned = if (it) Prefs.pinned + r.pkg else Prefs.pinned - r.pkg; done() },

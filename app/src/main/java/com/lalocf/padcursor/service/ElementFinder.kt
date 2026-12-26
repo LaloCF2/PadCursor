@@ -43,6 +43,18 @@ class ElementFinder(private val service: AccessibilityService) {
         }
     }
 
+    /** Todos los botones y campos a la vista, sin repetidos ni los que ocupan media pantalla. */
+    fun all(displayId: Int, result: (List<Rect>) -> Unit) = worker.execute {
+        val l = runCatching {
+            var c = collect(displayId); if (c.isEmpty()) { Thread.sleep(220); c = collect(displayId) }
+            val m = service.windowsOnAllDisplays.get(displayId)?.firstOrNull()?.let { w -> Rect().also { r -> service.windowsOnAllDisplays.get(displayId).forEach { x -> val b = Rect(); x.getBoundsInScreen(b); r.union(b) } } } ?: Rect(0, 0, 9999, 9999)
+            val big = m.width().toLong() * m.height() / 2; val out = ArrayList<Rect>()
+            for (r in c.sortedBy { it.width().toLong() * it.height() }) if (r.width().toLong() * r.height() < big && out.none { abs(it.centerX() - r.centerX()) < 14 && abs(it.centerY() - r.centerY()) < 14 }) out.add(r)
+            out
+        }.getOrDefault(emptyList<Rect>())
+        main.post { result(l) }
+    }
+
     /** Pide que ese elemento se vea completo y regresa dónde quedó. */
     fun reveal(r: Rect, result: (Rect) -> Unit) {
         if (worker.isShutdown) return

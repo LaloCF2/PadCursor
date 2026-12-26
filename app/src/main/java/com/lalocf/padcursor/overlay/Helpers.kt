@@ -96,12 +96,15 @@ class ClipsView(ctx: Context) : View(ctx) {
 
 /** Dibuja un botón colocado sobre un juego. */
 object SpotPainter {
+    /** Color de lo que maneja el segundo control. */
+    const val SECOND = 0xFF35C2FF.toInt()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     fun draw(c: Canvas, s: Spot, x: Float, y: Float, r: Float, pal: Pal, solid: Boolean, picked: Boolean = false) {
         p.style = Paint.Style.FILL; p.color = withAlpha(0xFF0B1030.toInt(), if (solid) 0.55f else 0.28f); c.drawCircle(x, y, r, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = r * (if (picked) 0.1f else 0.045f); p.color = if (picked) pal.accent else withAlpha(0xFFFFFFFF.toInt(), 0.75f); c.drawCircle(x, y, r, p)
-        if (s.stick) { p.style = Paint.Style.FILL; p.color = withAlpha(0xFFFFFFFF.toInt(), 0.35f); c.drawCircle(x, y, r * 0.42f, p); val b = if (s.key == Spot.LS) PadButton.L3 else PadButton.R3; GlyphPainter.draw(c, x, y, r * 0.24f, b, pal); return }
-        val b = Combo.button(s.key); val k = if (b != null && !b.face) 0.34f else 0.5f; KeysPainter.draw(c, x - KeysPainter.width(r * k, listOf(s.key)) / 2, y, r * k, listOf(s.key), pal)
+        p.style = Paint.Style.STROKE; p.strokeWidth = r * (if (picked) 0.1f else 0.045f); p.color = if (picked) pal.accent else if (s.second) SECOND else withAlpha(0xFFFFFFFF.toInt(), 0.75f); c.drawCircle(x, y, r, p)
+        if (s.second) { val k = r * 0.26f; val bx = x + r * 0.74f; val by = y - r * 0.74f; p.style = Paint.Style.FILL; p.color = SECOND; c.drawCircle(bx, by, k, p); p.color = 0xFF0B1030.toInt(); p.typeface = Fonts.bold; p.textAlign = Paint.Align.CENTER; p.textSize = k * 1.4f; c.drawText("2", bx, by + k * 0.5f, p) }
+        if (s.stick) { p.style = Paint.Style.FILL; p.color = withAlpha(0xFFFFFFFF.toInt(), 0.35f); c.drawCircle(x, y, r * 0.42f, p); val b = if (s.base == Spot.LS) PadButton.L3 else PadButton.R3; GlyphPainter.draw(c, x, y, r * 0.24f, b, pal); return }
+        val b = Combo.button(s.base); val k = if (b != null && !b.face) 0.34f else 0.5f; KeysPainter.draw(c, x - KeysPainter.width(r * k, listOf(s.base)) / 2, y, r * k, listOf(s.base), pal)
         val dx = when (s.kind.name) { "LEFT" -> -1; "RIGHT" -> 1; else -> 0 }; val dy = when (s.kind.name) { "UP" -> -1; "DOWN" -> 1; else -> 0 }
         if (dx != 0 || dy != 0) { p.style = Paint.Style.STROKE; p.strokeCap = Paint.Cap.ROUND; p.strokeWidth = r * 0.12f; p.color = pal.accent; val a = r * 1.22f; val g = r * 0.2f; val tx = x + dx * (a + g); val ty = y + dy * (a + g); c.drawLine(tx, ty, x + dx * a + dy * g, y + dy * a + dx * g, p); c.drawLine(tx, ty, x + dx * a - dy * g, y + dy * a - dx * g, p) }
     }

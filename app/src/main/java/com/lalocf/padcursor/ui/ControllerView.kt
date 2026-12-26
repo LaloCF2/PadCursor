@@ -19,7 +19,9 @@ import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.PadKind
 import com.lalocf.padcursor.core.PadViewStyle
 import com.lalocf.padcursor.core.Prefs
+import com.lalocf.padcursor.core.Waves
 import com.lalocf.padcursor.overlay.GlyphPainter
+import com.lalocf.padcursor.overlay.Ripples
 
 /** El control en vivo, con la forma y los símbolos del que esté conectado: lo que mueves en la mano se mueve aquí. */
 @SuppressLint("ViewConstructor")
@@ -31,6 +33,7 @@ class ControllerView(ctx: Context, private val pal: Pal, private val look: PadVi
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Fonts.bold }
     private val heat = FloatArray(PadButton.values().size)
+    private val ripples = Ripples(); private var was = 0; private var wasX = 0; private var wasY = 0
     private var lx = 0f; private var ly = 0f; private var rx = 0f; private var ry = 0f; private var on = 0f; private var lt = 0f; private var rt = 0f; private var touch = 0f
     private val m = Matrix(); private val inv = Matrix(); private val pt = FloatArray(2)
     private val listener: () -> Unit = { if (kind != Pad.kind) shape(); postInvalidateOnAnimation() }
@@ -127,6 +130,18 @@ class ControllerView(ctx: Context, private val pal: Pal, private val look: PadVi
         c.drawOval(-26f, 128f, 74f, 292f, p); c.drawOval(326f, 128f, 426f, 292f, p); c.restore()
         }
         if (look != PadViewStyle.KEYS) { val full = look == PadViewStyle.FULL; p.style = Paint.Style.STROKE; p.strokeWidth = if (full) 2f else 5f; p.color = if (full) pal.shellEdge else withAlpha(0xFF0B1030.toInt(), 0.6f); c.drawPath(body, p); if (!full) { p.strokeWidth = 2.6f; p.color = -1; c.drawPath(body, p) } }
+
+        // Ondas que salen de lo que se acaba de presionar
+        if (Prefs.waves != Waves.OFF) {
+            var now = 0; for (b in Pad.pressed) now = now or (1 shl b.ordinal)
+            val new = now and was.inv(); was = now
+            if (new != 0) for (b in PadButton.values()) if (new and (1 shl b.ordinal) != 0) spots[b]?.let { ripples.add(it.centerX(), it.centerY(), 150f) }
+            if (Pad.hatX != wasX && Pad.hatX != 0) ripples.add(dx + Pad.hatX * 15f, dy, 150f); if (Pad.hatY != wasY && Pad.hatY != 0) ripples.add(dx, dy + Pad.hatY * 15f, 150f); wasX = Pad.hatX; wasY = Pad.hatY
+            if (ripples.alive()) {
+                more = true; c.save(); if (look == PadViewStyle.FULL) c.clipPath(body)
+                ripples.each { x, y, r, f, col -> p.style = Paint.Style.STROKE; p.strokeWidth = 5f + 16f * f; p.color = withAlpha(col, 0.55f * f); c.drawCircle(x, y, r, p) }; c.restore()
+            }
+        }
 
         // Luz: con el color que tenga la del mando de verdad
         if (kind.pad) {

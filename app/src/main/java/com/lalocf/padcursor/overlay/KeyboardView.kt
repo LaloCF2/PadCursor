@@ -13,7 +13,10 @@ import android.view.View
 import com.lalocf.padcursor.R
 import com.lalocf.padcursor.core.KbKeys
 import com.lalocf.padcursor.core.KbLayout
+import com.lalocf.padcursor.core.Glyphs
 import com.lalocf.padcursor.core.KbLetters
+import com.lalocf.padcursor.core.KbMode
+import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.KbTheme
 import com.lalocf.padcursor.core.PadButton
 import com.lalocf.padcursor.core.Prefs
@@ -87,12 +90,15 @@ class KeyboardView(ctx: Context) : View(ctx) {
     private var lastDraw = 0L
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    /** Sin ondas: equipo tibio o poca batería. */
+    var calm = false
+    private val ripples = Ripples()
     private val box = RectF(); private val grip = RectF(); private val close = RectF()
 
     init { Fonts.load(ctx); build() }
 
     /** Vuelve a leer los ajustes de diseño. */
-    fun restyle() { skin = Skin.of(Prefs.kbTheme, Prefs.color); val r = row; val c = col; build(); moveTo(r.coerceAtMost(rows.size - 1), c); selReady = false; requestLayout(); invalidate() }
+    fun restyle() { skin = Skin.of(Prefs.kbTheme, Prefs.color); val r = row; val c = col; build(); moveTo(r.coerceAtMost(rows.size - 1), c); selReady = false; ripples.clear(); requestLayout(); invalidate() }
 
     fun setPage(v: Page) { page = v; altKey = null; build(); val m = col; row = row.coerceIn(0, rows.size - 1); moveTo(row, m); invalidate() }
     fun cyclePage() = setPage(if (page == Page.SYMBOLS) Page.LETTERS else Page.SYMBOLS)
@@ -139,10 +145,15 @@ class KeyboardView(ctx: Context) : View(ctx) {
     // --- Medidas ---
     private var gap = 0f; private var keyH = 0f; private var headH = 0f
     companion object {
+        private val LETTERS = listOf("abcd", "efgh", "ijkl", "mnño", "pqrs", "tuvw", "xyz,", ".?!'")
+        private val SIGNS = listOf("1234", "5678", "90.,", "@#$%", "&/()", "=+-_", "¿?¡!", "*\"':")
+        private val SIDES = listOf(PadButton.X, PadButton.Y, PadButton.B, PadButton.A); private val SIDES_N = listOf(PadButton.Y, PadButton.X, PadButton.A, PadButton.B)
+        private val OFF = arrayOf(floatArrayOf(-1f, 0f), floatArrayOf(0f, -1f), floatArrayOf(1f, 0f), floatArrayOf(0f, 1f)); private const val FACE = 0xFF141A3C.toInt()
         private val EMOJI = listOf("😂 🤣 😍 😎 😭 😅 😊 🥺 😡 🤔", "👍 👎 🙏 👏 💪 👀 🤝 ✌️ 👋 🫶", "❤️ 🔥 💀 🎉 ✨ 💯 🎮 🕹️ 🎵 🎤", "😴 🤯 😱 🥳 🙄 😏 🤡 👻 🐶 🐱")
         /** Alto y ancho del teclado según la pantalla y los renglones que lleve. */
         fun measure(w: Int, h: Int, scale: Float): Pair<Int, Int> {
             val wide = w > h
+            if (Prefs.kbMode == KbMode.FLOWER) { val s = (if (wide) minOf(h * 0.78f, w * 0.5f) else minOf(w * 0.86f, h * 0.5f)) * scale; val a = s.coerceAtMost(minOf(w * 0.98f, h * (if (wide) 0.9f else 0.6f))); return a.toInt() to a.toInt() }
             val kw = (if (wide) minOf(w * 0.96f, h * 0.93f * scale) else w * 0.985f * scale.coerceAtMost(1f)).coerceAtMost(w.toFloat())
             return kw.toInt() to heightFor(kw, !wide, if (wide) 1f else scale.coerceAtLeast(0.8f)).coerceAtMost(h * (if (wide) 0.66f else 0.5f)).toInt()
         }
@@ -159,7 +170,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
         gap = w * 0.0065f
         val side = w * 0.018f
         val tall = h > w * 0.55f
-        headH = h * (if (tall) 1.05f / (1.05f + 1.12f * rows.size) else 0.98f / (0.98f + 0.82f * rows.size))
+        headH = if (Prefs.kbMode == KbMode.FLOWER) h * 0.125f else h * (if (tall) 1.05f / (1.05f + 1.12f * rows.size) else 0.98f / (0.98f + 0.82f * rows.size))
         keyH = (h - headH - side * 0.7f - gap * (rows.size - 1)) / rows.size
         var y = headH
         for (r in rows) {
@@ -174,7 +185,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
             }
             y += keyH + gap
         }
-        relayoutHead()
+        layPetals(); relayoutHead()
     }
     /** Arriba van: lo que se escribe, las sugerencias, el asa para mover y cerrar. */
     private fun relayoutHead() {
@@ -188,6 +199,64 @@ class KeyboardView(ctx: Context) : View(ctx) {
         val n = if (Prefs.kbPreview) 3 else 4
         val cw = (end - x0 - gap * (n - 1)) / n
         sug = if (!showSug) emptyList() else suggestions.take(n).mapIndexed { i, v -> Key(v, KeyFn.SUGGESTION).apply { rect.set(x0 + i * (cw + gap), t, x0 + i * (cw + gap) + cw, b) } }
+    }
+
+    // --- Flor: el joystick elige un pétalo y la letra sale con el botón que está en ese mismo lado ---
+    /** Las páginas de emojis y de editar siguen con teclas. */
+    val flower get() = Prefs.kbMode == KbMode.FLOWER && (page == Page.LETTERS || page == Page.SYMBOLS)
+    var petal = -1; private set
+    private var stickX = 0f; private var stickY = 0f
+    private val grow = FloatArray(8); private val petalAt = Array(8) { FloatArray(2) }; private var fx = 0f; private var fy = 0f; private var petalR = 0f; private var ringR = 0f
+    private fun layPetals() { val s = minOf(width.toFloat(), height - headH); fx = width / 2f; fy = headH + (height - headH) / 2f; petalR = s * 0.142f; ringR = s * 0.335f; for (i in 0..7) { val a = Math.toRadians(i * 45.0 - 90); petalAt[i][0] = fx + ringR * Math.cos(a).toFloat(); petalAt[i][1] = fy + ringR * Math.sin(a).toFloat() } }
+    private fun petals() = if (page == Page.SYMBOLS) SIGNS else LETTERS
+    /** Regresa true si cambió de pétalo. */
+    fun aim(x: Float, y: Float): Boolean {
+        val m = kotlin.math.hypot(x, y); if (abs(x - stickX) + abs(y - stickY) > 0.01f) { stickX = x; stickY = y; invalidate() }
+        // Un poco de margen para que no brinque entre dos pétalos ni se suelte antes de tiempo.
+        if (m < (if (petal < 0) 0.5f else 0.36f)) { if (petal >= 0) { petal = -1; invalidate() }; return false }
+        val a = ((Math.toDegrees(Math.atan2(y.toDouble(), x.toDouble())) + 90 + 360) % 360).toFloat()
+        if (petal >= 0) { val d = abs((a - petal * 45f + 540f) % 360f - 180f); if (d < 29f) return false }
+        val n = Math.round(a / 45f) % 8; if (n == petal) return false
+        petal = n; invalidate(); return true
+    }
+    /** Botón que queda de cada lado: izquierda, arriba, derecha y abajo. En los de Nintendo las letras van cambiadas. */
+    private val sides get() = if (Pad.kind.glyphs == Glyphs.NINTENDO) SIDES_N else SIDES
+    /** La letra de ese botón en el pétalo elegido, o null si no hay ninguno. */
+    fun pluck(b: PadButton): String? { val i = petal; val n = sides.indexOf(b); if (i < 0 || n < 0) return null; bloom(i, n); return petals()[i][n].toString().let { if (shift && page == Page.LETTERS) it.uppercase() else it } }
+    private fun bloom(i: Int, n: Int) { hitPetal = i; hitSide = n; tapAt = SystemClock.uptimeMillis(); if (!calm) ripples.add(petalAt[i][0] + OFF[n][0] * petalR * 0.56f, petalAt[i][1] + OFF[n][1] * petalR * 0.56f, width * 0.8f); invalidate() }
+    private var hitPetal = -1; private var hitSide = -1
+    private fun petalTouch(x: Float, y: Float): Boolean {
+        for (i in 0..7) for (n in 0..3) { val lx = petalAt[i][0] + OFF[n][0] * petalR * 0.56f; val ly = petalAt[i][1] + OFF[n][1] * petalR * 0.56f; if (kotlin.math.hypot(x - lx, y - ly) < petalR * 0.42f) { bloom(i, n); val s = petals()[i][n].toString(); listener?.onKey(Key(s), if (shift && page == Page.LETTERS) s.uppercase() else s); return true } }
+        return false
+    }
+    private fun drawFlower(c: Canvas, dt: Float): Boolean {
+        val pal = skin.pal; var more = false; val now = SystemClock.uptimeMillis(); val font = Prefs.kbFont
+        for (i in 0..7) { val to = if (i == petal) 1f else 0f; grow[i] += (to - grow[i]) * (1f - Math.exp((-dt * 22f).toDouble()).toFloat()); if (abs(to - grow[i]) < 0.01f) grow[i] = to else more = true }
+        // El elegido va al final para que quede encima.
+        for (i in (0..7).sortedBy { grow[it] }) {
+            val g = grow[i]; val x = petalAt[i][0]; val y = petalAt[i][1]; val r = petalR * (1f + 0.24f * g); val w = if (calm) 0f else ripples.at(x, y)
+            p.style = Paint.Style.FILL; p.color = see(mix(mix(skin.key or 0xFF000000.toInt(), ripples.tint, w * 0.7f), pal.accent, g)); if (Prefs.kbKeys != KbKeys.FLAT || g > 0.05f) if (Prefs.kbKeys == KbKeys.SOLID || g > 0.05f) c.drawCircle(x, y, r, p)
+            if (Prefs.kbKeys == KbKeys.OUTLINE || Prefs.kbTheme == KbTheme.CONTRAST) { p.style = Paint.Style.STROKE; p.strokeWidth = petalR * 0.05f; p.color = mix(skin.edge or 0xFF000000.toInt(), ripples.tint, w); c.drawCircle(x, y, r, p); p.style = Paint.Style.FILL }
+            val set = petals()[i]
+            for (n in 0..3) {
+                val lx = x + OFF[n][0] * r * 0.56f; val ly = y + OFF[n][1] * r * 0.56f; val b = sides[n]; val hit = i == hitPetal && n == hitSide && now - tapAt < 220
+                if (g > 0.02f) { p.color = withAlpha(FACE, g); c.drawCircle(lx, ly, r * 0.37f, p); p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.07f; p.color = withAlpha(Pad.kind.color(b), g); c.drawCircle(lx, ly, r * 0.35f, p); p.style = Paint.Style.FILL }
+                if (hit) { more = true; p.color = withAlpha(if (g > 0.5f) Pad.kind.color(b) else pal.accent, 0.6f * (1f - (now - tapAt) / 220f)); c.drawCircle(lx, ly, r * 0.44f, p) }
+                tp.typeface = Fonts.medium; tp.textAlign = Paint.Align.CENTER; tp.textSize = r * (0.42f + 0.02f * g) * font; tp.color = mix(skin.ink, -1, g); val s = set[n].toString().let { if (shift && page == Page.LETTERS) it.uppercase() else it }; c.drawText(s, lx, ly + tp.textSize * 0.35f, tp)
+            }
+        }
+        // El centro: por dónde va el joystick y qué hace cada botón mientras está suelto.
+        val cr = ringR - petalR * 1.16f; p.color = see(skin.fn); c.drawCircle(fx, fy, cr, p)
+        val off = 1f - grow.max(); if (off > 0.02f) {
+            val gr = cr * 0.155f; tp.typeface = Fonts.medium; tp.textAlign = Paint.Align.LEFT; tp.textSize = cr * 0.2f; tp.color = withAlpha(skin.ink, off); val rows = listOf(PadButton.Y to "Espacio", PadButton.X to "Borrar", PadButton.A to "Acento", PadButton.B to "Cerrar")
+            c.saveLayerAlpha(fx - cr, fy - cr, fx + cr, fy + cr, (off * 255).toInt()); rows.forEachIndexed { i, (b, s) -> val y = fy + (i - 1.5f) * cr * 0.37f; GlyphPainter.draw(c, fx - cr * 0.42f, y, gr, b, pal); tp.color = skin.ink; c.drawText(s, fx - cr * 0.18f, y + tp.textSize * 0.35f, tp) }; c.restore()
+        }
+        if (off < 0.98f) { p.color = withAlpha(pal.accent, 1f - off); c.drawCircle(fx + stickX * cr * 0.6f, fy + stickY * cr * 0.6f, cr * 0.2f, p) }
+        // Atajos que no dependen del pétalo.
+        val hr = petalR * 0.24f; val m = petalR * 0.3f; tp.textSize = hr * 1.25f; tp.typeface = Fonts.medium; tp.color = skin.soft
+        fun corner(b: PadButton, s: String, left: Boolean, top: Boolean) { val y = if (top) headH + m + hr else height - m - hr; val hw = GlyphPainter.half(hr, b); if (left) { GlyphPainter.draw(c, m + hw, y, hr, b, pal); tp.textAlign = Paint.Align.LEFT; c.drawText(s, m, y + (if (top) hr * 2.4f else -hr * 1.6f), tp) } else { GlyphPainter.draw(c, width - m - hw, y, hr, b, pal); tp.textAlign = Paint.Align.RIGHT; c.drawText(s, width - m, y + (if (top) hr * 2.4f else -hr * 1.6f), tp) } }
+        if (Prefs.kbHints) { corner(PadButton.LB, "Borrar", true, true); corner(PadButton.RB, "Espacio", false, true); corner(PadButton.LT, if (page == Page.SYMBOLS) "Letras" else "Símbolos", true, false); corner(PadButton.START, enterLabel, false, false) }
+        return more
     }
 
     // --- Navegación ---
@@ -220,15 +289,16 @@ class KeyboardView(ctx: Context) : View(ctx) {
     fun commitAlt() {
         val k = altKey ?: return
         val ch = k.alts[altIndex].toString(); altKey = null
-        tapKey = k; tapAt = SystemClock.uptimeMillis()
+        tapKey = k; tapAt = SystemClock.uptimeMillis(); splash(k)
         listener?.onKey(k, if (shift && ch != "ß") ch.uppercase() else ch); invalidate()
     }
     fun cancelAlts() { altKey = null; invalidate() }
     /** Enciende la tecla cuando se usa su botón directo. */
-    fun flash(fn: KeyFn) { rows.flatten().firstOrNull { it.fn == fn }?.let { tapKey = it; tapAt = SystemClock.uptimeMillis(); invalidate() } }
+    fun flash(fn: KeyFn) { rows.flatten().firstOrNull { it.fn == fn }?.let { tapKey = it; tapAt = SystemClock.uptimeMillis(); if (!flower) splash(it); invalidate() } }
+    private fun splash(k: Key) { if (!calm && k.fn != KeyFn.SUGGESTION) ripples.add(k.rect.centerX(), k.rect.centerY(), width * 0.5f) }
 
     private fun fire(k: Key) {
-        tapKey = k; tapAt = SystemClock.uptimeMillis(); invalidate()
+        tapKey = k; tapAt = SystemClock.uptimeMillis(); splash(k); invalidate()
         if (k.fn == KeyFn.SUGGESTION) listener?.onSuggestion(sug.indexOf(k))
         else listener?.onKey(k, if (k.fn == KeyFn.TEXT && shift && page == Page.LETTERS) k.out.uppercase() else k.out)
     }
@@ -244,6 +314,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
                 if (altKey != null) { cancelAlts(); return true }
                 if (close.contains(e.x, e.y)) { listener?.onKey(Key("Cerrar", KeyFn.CLOSE), ""); return true }
                 if (grip.contains(e.x, e.y)) { dragging = true; lastX = e.rawX; lastY = e.rawY; invalidate(); return true }
+                if (flower && e.y > headH) { petalTouch(e.x, e.y); return true }
                 select(e.x, e.y); touchKey = current()?.takeIf { it.rect.contains(e.x, e.y) }; if (touchKey != null) postDelayed(longTouch, 380)
             }
             MotionEvent.ACTION_MOVE -> if (dragging) { listener?.onDrag(e.rawX - lastX, e.rawY - lastY, false); lastX = e.rawX; lastY = e.rawY } else altKey?.let { k ->
@@ -284,8 +355,10 @@ class KeyboardView(ctx: Context) : View(ctx) {
         if (Prefs.kbTheme == KbTheme.NEON) { p.style = Paint.Style.STROKE; p.strokeWidth = keyH * 0.05f; p.color = withAlpha(skin.edge, 0.5f); c.drawRoundRect(p.strokeWidth / 2, p.strokeWidth / 2, width - p.strokeWidth / 2, height - p.strokeWidth / 2, rad, rad, p); p.style = Paint.Style.FILL }
         drawHead(c, hr)
 
+        val wave = !calm && ripples.alive(); if (wave) more = true
+        if (flower) { if (drawFlower(c, dt)) more = true; for (k in sug) cell(c, k.rect, hr, skin.fn); for (k in sug) drawLabel(c, k, false); sug.take(2).forEachIndexed { i, k -> val s = headH * 0.13f; KeysPainter.draw(c, k.rect.right - s * 2.4f, k.rect.top + s * 1.3f, s, listOf(if (i == 0) "UP" else "DOWN"), pal) }; if (moving) drawMove(c, rad); if (more) postInvalidateOnAnimation(); return }
         val target = if (altKey == null) current()?.rect else null
-        for (r in rows) for (k in r) cell(c, k.rect, kr, when { k.fn == KeyFn.SHIFT && shift -> skin.edge; k.fn != KeyFn.TEXT || k.label.length > 2 && page == Page.EDIT -> skin.fn; else -> skin.key })
+        for (r in rows) for (k in r) { var col = when { k.fn == KeyFn.SHIFT && shift -> skin.edge; k.fn != KeyFn.TEXT || k.label.length > 2 && page == Page.EDIT -> skin.fn; else -> skin.key }; if (wave) { val v = ripples.at(k.rect.centerX(), k.rect.centerY()); if (v > 0.02f) { col = mix(col, ripples.tint, v * 0.75f); if (Prefs.kbKeys != KbKeys.SOLID) { p.style = Paint.Style.FILL; p.color = withAlpha(ripples.tint, v * 0.6f); c.drawRoundRect(k.rect, kr, kr, p) } } }; cell(c, k.rect, kr, col) }
         for (k in sug) cell(c, k.rect, hr, skin.fn)
 
         // Marco de selección: se desliza de tecla en tecla.
