@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_videopad_trucos_porapp_videopad_cambiados_videopad_externa' }
-          - { api: 36, rama: capturas36, corta: 'xbox_videopad_trucos_porapp_videopad_cambiados_videopad_externa' }
+          - { api: 34, rama: capturas, corta: 'xbox_videopad_videopad_videopad_videopad_externa' }
+          - { api: 36, rama: capturas36, corta: 'xbox_videopad_videopad_videopad_videopad_externa' }
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

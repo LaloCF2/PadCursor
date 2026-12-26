@@ -138,8 +138,8 @@ class ControllerView(ctx: Context, private val pal: Pal, private val look: PadVi
             if (new != 0) for (b in PadButton.values()) if (new and (1 shl b.ordinal) != 0) spots[b]?.let { ripples.add(it.centerX(), it.centerY(), 150f) }
             if (Pad.hatX != wasX && Pad.hatX != 0) ripples.add(dx + Pad.hatX * 15f, dy, 150f); if (Pad.hatY != wasY && Pad.hatY != 0) ripples.add(dx, dy + Pad.hatY * 15f, 150f); wasX = Pad.hatX; wasY = Pad.hatY
             if (ripples.alive()) {
-                more = true; c.save(); if (look == PadViewStyle.FULL) c.clipPath(body)
-                ripples.each { x, y, r, f, col -> p.style = Paint.Style.STROKE; p.strokeWidth = 5f + 16f * f; p.color = withAlpha(col, 0.55f * f); c.drawCircle(x, y, r, p) }; c.restore()
+                more = true
+                ripples.each { x, y, r, f, col -> p.style = Paint.Style.STROKE; p.strokeWidth = 5f + 16f * f; p.color = withAlpha(col, 0.55f * f); c.drawCircle(x, y, r, p) }
             }
         }
 

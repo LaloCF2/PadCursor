@@ -622,8 +622,8 @@ def videopad():
     juego = '<set name="pausedApps"><string>com.android.settings</string></set>'
     prefs(B('padView', True)); time.sleep(4); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.axis(rx=.8, ry=-.5); pad.down('X'); time.sleep(.3); shot('video_app'); pad.up('X'); pad.axis(rx=0, ry=0)
     prefs(B('padView', True) + S('padViewPlace', 'BOTTOM') + juego); time.sleep(4); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(4); from PIL import Image
-    box = lambda f: Image.open(f).convert('RGB').crop((280, 1950, 800, 2330)); a = box(shot('video_juego_quieto')); pad.axis(lx=-.9, ly=.3, lt=1, hx=1, hy=0); pad.down('Y'); time.sleep(.4); b = box(shot('video_juego')); pad.up('Y'); pad.axis(lx=0, ly=0, lt=0, hx=0, hy=0)
-    d = sum(1 for p, q in zip(a.getdata(), b.getdata()) if sum(abs(i - j) for i, j in zip(p, q)) > 60); say('puntos distintos', d); check('en un juego se ven también joysticks y cruceta', d > 2500)
+    box = lambda f: Image.open(f).convert('RGB').crop((280, 1950, 800, 2330)); a = box(shot('video_juego_quieto')); pad.axis(lx=-.9, ly=.3, lt=1, hx=1, hy=0); pad.down('Y'); time.sleep(.4); b0 = box(shot('video_juego_pronto')); time.sleep(.6); b = box(shot('video_juego')); pad.up('Y'); pad.axis(lx=0, ly=0, lt=0, hx=0, hy=0)
+    d = sum(1 for p, q in zip(a.getdata(), b.getdata()) if sum(abs(i - j) for i, j in zip(p, q)) > 60); say('puntos distintos', d, 'al principio', sum(1 for p, q in zip(a.getdata(), b0.getdata()) if sum(abs(i - j) for i, j in zip(p, q)) > 60)); check('en un juego se ven también joysticks y cruceta', d > 2500)
 
 try:
     for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, porapp, flor, ritmo, cambiados, herramientas, videopad, ventanas, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
