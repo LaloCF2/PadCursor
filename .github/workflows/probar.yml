@@ -16,9 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_medida_cursor_temblor_copiar' }
-          - { api: 34, rama: capturas34b, corta: 'xbox_canciones_duelo_progreso_largos_tiros_deslizar_siguiente_pelicula_enjuego_alconectar_nuevas_ventanas_padunico_padaparte_vivo_focos_avisos_luzviva_porcontrol_bajar' }
-          - { api: 36, rama: capturas36, corta: 'xbox_deslizar_padaparte_deslizar_padaparte' }
+          - { api: 34, rama: capturas, corta: 'xbox_sentir_luzviva_deslizar_pelicula_copiar' }
+          - { api: 34, rama: capturas34b, corta: 'xbox_rayita_canciones_duelo_progreso_ritmo_tiros_medida' }
+          - { api: 36, rama: capturas36, corta: 'xbox_deslizar_padaparte_deslizar_copiar_canciones_progreso' }
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

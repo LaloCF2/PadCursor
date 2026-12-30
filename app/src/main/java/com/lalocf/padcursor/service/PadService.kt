@@ -132,7 +132,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private var dpadMode = DpadMode.JUMP
     private var atHome = false
     private fun appRules() {
-        appSpeed = Prefs.appSpeed(foreground); Rules.enter(if (atHome) "" else foreground); if (::extras.isInitialized) extras.glow.sync()
+        appSpeed = Prefs.appSpeed(foreground); Rules.enter(if (atHome) "" else foreground); if (::extras.isInitialized) extras.feelings()
         val m = Prefs.appDpad(foreground) ?: Prefs.dpad
         dpadMode = if (m == DpadMode.APPS && atHome) DpadMode.JUMP else m
     }
@@ -143,7 +143,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     /** Se mueve la flecha de Android; PadCursor no dibuja la suya. */
     val systemPointer get() = pro && Prefs.pointer == PointerMode.SYSTEM
     private val asMouse get() = Prefs.clickAs == ClickAs.MOUSE || (Prefs.clickAs == ClickAs.AUTO && stage?.kind == ScreenKind.BIG)
-    private val motorListener: () -> Unit = { h.post { if (instance === this) { if (!Motor.ready) { Motor.lost(); padPointer.lost(); tuneSent = ""; extras.glow.lost() }; sync(); changed() } } }
+    private val motorListener: () -> Unit = { h.post { if (instance === this) { if (!Motor.ready) { Motor.lost(); padPointer.lost(); tuneSent = ""; extras.ears.lost() }; sync(); changed() } } }
 
     // ---- Temperatura
     private var heat = 0
@@ -224,14 +224,14 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (g.isNotEmpty() && g != playPkg) { if (g != lastPlay || SystemClock.elapsedRealtime() - playLeft > 600_000) playAt = SystemClock.elapsedRealtime() else playAt += SystemClock.elapsedRealtime() - playLeft; lastPlay = g }
         if (g.isEmpty() && playPkg.isNotEmpty()) playLeft = SystemClock.elapsedRealtime(); playPkg = g
         stage?.gamePanel(Prefs.gamePanel && playing) { SystemClock.elapsedRealtime() - playAt }
-        extras.glow.sync(); stage?.padView(Prefs.padView && Pad.connected); eyes()
+        extras.feelings(); stage?.padView(Prefs.padView && Pad.connected); eyes()
     }
 
     private var playPkg = ""; private var lastPlay = ""; private var playAt = 0L; private var playLeft = 0L
     fun resync() { if (instance === this) sync() }
     fun later(ms: Long = 0, f: () -> Unit) { h.postDelayed({ if (instance === this) f() }, ms) }
     /** El modo película entró, salió o dejó ver el cursor. */
-    fun filmChanged() { if (film.on && !film.peeking) { hideNow(); h.postDelayed(filmBack, 60) } else wake(); extras.glow.sync(); extras.light(); changed() }
+    fun filmChanged() { if (film.on && !film.peeking) { hideNow(); h.postDelayed(filmBack, 60) } else wake(); extras.feelings(); extras.light(); changed() }
     private val filmBack = Runnable { stage?.keepOn(true) }
 
     // ---- Botones sobre un juego táctil
@@ -269,13 +269,13 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private var eyesOn = false
     private fun eyes() {
         if (!pro) eyesOn = false
-        val want = (Prefs.padView || extras.glow.needsEyes) && pro && Pad.connected && !active && !taps.on && !editing; if (want == eyesOn) return
+        val want = (Prefs.padView || extras.glow.needsEyes || extras.thrill.needsEyes) && pro && Pad.connected && !active && !taps.on && !editing; if (want == eyesOn) return
         eyesOn = want; val d = Pad.device
         if (!want || d == null) { Motor.watch(0, 0, null); Pad.reset(); Pad.notifyChange(); return }
         Motor.watch(d.vendorId, d.productId) { a, hx, hy, mask -> h.post {
             if (!eyesOn || active) return@post
             Pad.lx = a[0]; Pad.ly = a[1]; Pad.rx = a[2]; Pad.ry = a[3]; Pad.lt = a[4]; Pad.rt = a[5]; Pad.hatX = hx; Pad.hatY = hy
-            extras.glow.triggers(a[4], a[5]); extras.glow.hat(hx, hy); if (!Prefs.padView) return@post
+            extras.triggers(a[4], a[5]); extras.glow.hat(hx, hy); if (!Prefs.padView) return@post
             MASK.forEachIndexed { i, b -> if (b != null) { if (mask and (1 shl i) != 0) Pad.pressed.add(b) else Pad.pressed.remove(b) } }
             Pad.notifyChange()
         } }
@@ -413,7 +413,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         }
     }
     private val screenOff = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { val lit = i.action == Intent.ACTION_SCREEN_ON; extras.glow.awake = lit || stage?.display?.displayId != Display.DEFAULT_DISPLAY; if (lit) { comeback.awake(); return }; if (Prefs.offWithScreen && active && Pad.connected && Motor.ready && stage?.display?.displayId == Display.DEFAULT_DISPLAY) padOff() }
+        override fun onReceive(c: Context, i: Intent) { val lit = i.action == Intent.ACTION_SCREEN_ON; extras.awake(lit || stage?.display?.displayId != Display.DEFAULT_DISPLAY); if (lit) { comeback.awake(); return }; if (Prefs.offWithScreen && active && Pad.connected && Motor.ready && stage?.display?.displayId == Display.DEFAULT_DISPLAY) padOff() }
     }
 
     // ---- Giro dentro del juego
@@ -661,7 +661,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     }
     private fun glowKey(e: KeyEvent, down: Boolean) {
         val b = Pad.buttonOf(e); if ((b == PadButton.LT || b == PadButton.RT) && Pad.hasTriggerAxes(e.device)) return
-        (b?.name ?: when (e.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> "LEFT"; KeyEvent.KEYCODE_DPAD_RIGHT -> "RIGHT"; KeyEvent.KEYCODE_DPAD_UP -> "UP"; KeyEvent.KEYCODE_DPAD_DOWN -> "DOWN"; else -> null })?.let { extras.glow.key(it, down) }
+        (b?.name ?: when (e.keyCode) { KeyEvent.KEYCODE_DPAD_LEFT -> "LEFT"; KeyEvent.KEYCODE_DPAD_RIGHT -> "RIGHT"; KeyEvent.KEYCODE_DPAD_UP -> "UP"; KeyEvent.KEYCODE_DPAD_DOWN -> "DOWN"; else -> null })?.let { extras.glow.key(it, down); if (it != "LT" && it != "RT" || !Pad.hasTriggerAxes(e.device)) extras.thrill.key(it, down) }
     }
     /** Teclas de un teclado o un ratón de verdad: pasan de largo, salvo los botones laterales que se hayan cambiado. */
     private fun otherKey(e: KeyEvent): Boolean {
@@ -690,7 +690,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         lastMotion = SystemClock.uptimeMillis()
         if (lastMotion - e.eventTime > 150) android.util.Log.i("PadCursor", "Movimiento del control ${lastMotion - e.eventTime} ms tarde")
         extras.used()
-        Pad.readMotion(e); dirKeys(e.eventTime); extras.glow.triggers(Pad.lt, Pad.rt); extras.glow.hat(Pad.hatX, Pad.hatY)
+        Pad.readMotion(e); dirKeys(e.eventTime); extras.triggers(Pad.lt, Pad.rt); extras.glow.hat(Pad.hatX, Pad.hatY)
         if (!active) {
             trigger(PadButton.LT, Pad.lt, e.eventTime); trigger(PadButton.RT, Pad.rt, e.eventTime)
             stage?.editor?.motion() ?: taps.motion(); Pad.notifyChange(); return
@@ -1150,7 +1150,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private fun copyAny() {
         val s = stage ?: return; val now = SystemClock.uptimeMillis(); val x = if (s.focus.on) glide?.get(0) ?: s.x else s.x; val y = if (s.focus.on) glide?.get(1) ?: s.y else s.y
         if (systemPointer) { toast("Esto funciona con el cursor de PadCursor", R.drawable.ic_copy_any); return }
-        if (now - saidAt < 3000 && said.size > saidN + 1 && hypot(x - saidX, y - saidY) < 14f * s.unit) { saidN++; copied(s); return }
+        if (now - saidAt < 4500 && said.size > saidN + 1 && hypot(x - saidX, y - saidY) < 14f * s.unit) { saidN++; copied(s); return }
         finder.textAt(s.display.displayId, (x + s.offX).toInt(), (y + s.offY).toInt()) { l ->
             if (stage !== s) return@textAt
             said = l; saidN = 0; saidX = x; saidY = y; if (l.isEmpty()) { saidAt = 0L; toast("Aquí no hay texto que se pueda leer", R.drawable.ic_copy_any); return@textAt }; copied(s)

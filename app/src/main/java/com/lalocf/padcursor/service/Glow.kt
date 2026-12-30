@@ -20,7 +20,7 @@ import kotlin.math.max
 import kotlin.math.pow
 
 /** Luz viva: reacciona a los botones, a la música y a los colores de la pantalla. */
-class Glow(private val sv: PadService, private val redraw: () -> Unit) {
+class Glow(private val sv: PadService, private val ears: Hearing, private val redraw: () -> Unit) {
     private val h = Handler(Looper.getMainLooper())
     /** Lo que toca hacer en la app abierta. */
     var show = Show(); private set
@@ -58,17 +58,15 @@ class Glow(private val sv: PadService, private val redraw: () -> Unit) {
 
     // ---- Música
     private var beatAt = 0L; private var beatPower = 1f; private var step = 0; private var heardAt = 0L
-    private var low = 0f; private var mid = 0f; private var high = 0f; private var listening = false; private var deaf: String? = null
+    private var low = 0f; private var mid = 0f; private var high = 0f; private var listening = false
     /** Por qué no se pudo oír, para decirlo en la app. */
-    val problem get() = deaf
+    val problem get() = ears.problem
     /** Golpes por minuto que se van midiendo de lo que suena. */
     var tempo = 0; private set
-    private val gaps = ArrayDeque<Long>(); private var deafAt = -99_999L; private val ops = Executors.newSingleThreadExecutor()
+    private val gaps = ArrayDeque<Long>()
     private fun ear(want: Boolean) {
-        if (want == listening) return; listening = want
-        // Android tarda un momento en abrir y cerrar esto: se hace aparte para no trabar el cursor.
-        if (!want) { gaps.clear(); tempo = 0; low = 0f; mid = 0f; high = 0f; ops.execute { Motor.hear(null) }; return }
-        ops.execute { val r = Motor.hear { a, b, c, hit -> h.post { heard(a / 255f, b / 255f, c / 255f, hit) } }; h.post { if (deaf != r || r == null) Report.note("Oír la música para la luz: ${r ?: "listo"}"); deaf = r; if (r != null) { listening = false; deafAt = SystemClock.uptimeMillis() }; sv.stateChanged() } }
+        if (want == listening) { if (want) ears.again(); return }; listening = want; if (!want) { gaps.clear(); tempo = 0; low = 0f; mid = 0f; high = 0f }
+        ears.want("luz", if (want) Hearing.To { a, b, c, hit, _ -> heard(a, b, c, hit) } else null)
     }
     private fun heard(a: Float, b: Float, c: Float, hit: Boolean) {
         if (!listening) return; heardAt = SystemClock.uptimeMillis(); low = max(a, low * 0.8f); mid = max(b, mid * 0.8f); high = max(c, high * 0.75f)
@@ -148,16 +146,14 @@ class Glow(private val sv: PadService, private val redraw: () -> Unit) {
         val was = show; show = if (ok) s else Show(); on = !show.idle
         if (!on) { h.removeCallbacks(again); shot = null }
         val beat = on && show.beat != GlowBeat.OFF
-        ear(beat && show.bpm == 0 && Motor.ready && awake && (listening || SystemClock.uptimeMillis() - deafAt > 30_000))
+        ear(beat && show.bpm == 0 && awake)
         if (beat && show.bpm > 0) { if (was.bpm != show.bpm || !h.hasCallbacks(clock)) { h.removeCallbacks(clock); h.post(clock) } } else h.removeCallbacks(clock)
         eyes(on && awake && (show.screen == GlowScreen.ON || show.screen == GlowScreen.FILM && sv.film.on))
         if (was != show) redraw()
     }
     /** Con la pantalla apagada no hay nada que oír ni que ver. */
     var awake = true; set(v) { if (field != v) { field = v; sync() } }
-    /** Se perdió el modo avanzado. */
-    fun lost() { listening = false; deafAt = -99_999L }
-    fun close() { if (listening) ear(false); ops.shutdown(); watching = false; h.removeCallbacksAndMessages(null) }
+    fun close() { if (listening) ear(false); watching = false; h.removeCallbacksAndMessages(null) }
 
     companion object {
         /** Momento de un golpe marcado a mano: de ahí se cuentan los demás. */

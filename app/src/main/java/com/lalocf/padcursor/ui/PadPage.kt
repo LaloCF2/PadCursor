@@ -182,6 +182,7 @@ class PadPage(private val a: MainActivity) {
             k.pick("Estilo", VibStyle.values().toList(), Prefs.vibStyle, { it.title }) { Prefs.vibStyle = it; test() },
             k.pick("Motor", VibMotor.values().toList(), Prefs.vibMotor, { it.title }, "El grave es el pesado; el agudo, el fino.") { Prefs.vibMotor = it; test() },
         ), k.lp(top = if (out.childCount > 0) 12 else 0))
+        out.addView(k.panel(k.link("Sentir el juego", "Vibra con lo que suena y con tus gatillos, distinto en cada juego.", R.drawable.ic_vibrate) { a.tool(Tool.THRILL) }), k.lp(top = 12))
         out.addView(k.button("Probar", R.drawable.ic_vibrate, Kit.Btn.MAIN) { test() }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(14) })
         out.addView(k.group("Cuándo vibra", R.drawable.ic_vibrate, Feel.values().filter { Prefs.feel(it) }.joinToString { it.title.removePrefix("Al ").lowercase() }.ifEmpty { "Nunca" }, false, *(Feel.values().map { f -> k.toggle(f.title, null, Prefs.feel(f)) { Prefs.setFeel(f, it) } } +
             k.toggle("Usar el teléfono si el control no vibra", null, Prefs.vibPhone) { Prefs.vibPhone = it }).toTypedArray()), k.lp(top = 16))

@@ -48,6 +48,7 @@ class MotorServer : Binder() {
                 PAD_OFF -> { val id = data.readInt(); val back = data.readInt() == 1; reply?.writeString(link.off(id, back)) }
                 PAD_JOIN -> { val a = data.readString().orEmpty(); reply?.writeString(link.join(a)) }
                 PAD_BONDS -> reply?.writeString(link.list())
+                PAD_TRIGGERS -> { val d = data.readInt(); val l = data.readInt(); val r = data.readInt(); val ms = data.readInt(); val me = Binder.clearCallingIdentity(); val s = try { link.triggers(d, l, r, ms) } finally { Binder.restoreCallingIdentity(me) }; reply?.writeString(s) }
                 PAD_STAGE -> reply?.writeInt(link.stage)
                 HEAR -> { val cb = data.readStrongBinder(); ear?.close(); ear = null; if (cb == null) reply?.writeString("") else { val e = Ear(cb); val me = Binder.clearCallingIdentity(); val r = try { e.start() } finally { Binder.restoreCallingIdentity(me) }; if (r.isEmpty()) { ear = e; cb.linkToDeath({ e.close() }, 0) }; reply?.writeString(r) } }
                 CLOSE_APP -> { val p = data.readString().orEmpty(); reply?.writeString(if (Regex("[A-Za-z0-9_.]+").matches(p)) shell("am", "force-stop", p) else "nombre raro") }
@@ -238,7 +239,7 @@ class MotorServer : Binder() {
         private val MODS = arrayOf(intArrayOf(1, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON), intArrayOf(4, KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON), intArrayOf(2, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON), intArrayOf(8, KeyEvent.KEYCODE_META_LEFT, KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON))
         const val POINTER = 1; const val KEY = 2; const val MOUSE_ON = 3; const val MOUSE = 4; const val GAME_ON = 5; const val GAME_OFF = 6; const val TILT = 7; const val VIBRATE_PADS = 8; const val VERSION_ASK = 9
         const val PAD_OFF = 10; const val CLOSE_APP = 11; const val BRIGHT = 12; const val USB_GRANT = 13
-        const val TOUCH = 14; const val PAD_KEY = 15; const val WIN_AT = 16; const val WIN_SET = 17; const val WATCH = 18; const val GAME_MAP = 19; const val WIN_LIST = 20; const val WIN_OPEN = 21; const val SEEK = 22; const val PAD_TOUCH = 23; const val PAD_INFO = 24; const val GAME_TUNE = 25; const val PAD_JOIN = 26; const val PAD_BONDS = 27; const val PAD_STAGE = 28; const val HEAR = 29
+        const val PAD_TRIGGERS = 30; const val TOUCH = 14; const val PAD_KEY = 15; const val WIN_AT = 16; const val WIN_SET = 17; const val WATCH = 18; const val GAME_MAP = 19; const val WIN_LIST = 20; const val WIN_OPEN = 21; const val SEEK = 22; const val PAD_TOUCH = 23; const val PAD_INFO = 24; const val GAME_TUNE = 25; const val PAD_JOIN = 26; const val PAD_BONDS = 27; const val PAD_STAGE = 28; const val HEAR = 29
         /** Código con el que Shizuku pide cerrar el proceso. */
         const val DESTROY = 16777115
         const val HOVER = 0; const val DOWN = 1; const val MOVE = 2; const val UP = 3; const val SCROLL = 4; const val LEAVE = 5; const val CANCEL = 6

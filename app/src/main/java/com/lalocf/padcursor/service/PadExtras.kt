@@ -99,7 +99,15 @@ class PadExtras(private val s: PadService) {
     private val blend = FloatArray(3); private var seen = 0
     private var appColor = 0
     /** Reacciona a los botones, la música y la pantalla. */
-    val glow = Glow(s) { light() }
+    val ears = Hearing { s.stateChanged() }
+    val glow = Glow(s, ears) { light() }
+    /** Vibración que se le agrega a los juegos. */
+    val thrill = Thrill(s, ears)
+    /** Se revisa al cambiar de app o de juego. */
+    fun feelings() { glow.sync(); thrill.sync() }
+    fun awake(v: Boolean) { glow.awake = v; thrill.awake = v }
+    private var lt = false; private var rt = false
+    fun triggers(l: Float, r: Float) { glow.triggers(l, r); val a = if (lt) l > 0.2f else l > 0.35f; if (a != lt) { lt = a; thrill.key("LT", a) }; val b = if (rt) r > 0.2f else r > 0.35f; if (b != rt) { rt = b; thrill.key("RT", b) } }
     /** Color que más se nota en el ícono de la app abierta. */
     fun appIcon(pkg: String) {
         if (Prefs.lightMode != LightMode.APP || !Pad.hasLight) return
@@ -333,9 +341,9 @@ val off = c == Color.BLACK; glow.mix(now, if (off) Prefs.lightColor else c, if (
     /** Llamar al cambiar de control o de ajustes. */
     fun refresh(newPad: Boolean) {
         if (newPad) { warned = false; bias.fill(0f); stopSensors(); endLight(); h.removeCallbacks(watch); h.postDelayed(watch, 1500) }
-        glow.sync(); light(); gyro()
+        glow.sync(); thrill.sync(); light(); gyro()
     }
-    fun close() { glow.close(); h.removeCallbacksAndMessages(null); stopSensors(); endLight(); reader.close() }
+    fun close() { glow.close(); thrill.close(); ears.close(); h.removeCallbacksAndMessages(null); stopSensors(); endLight(); reader.close() }
 
     companion object {
         private const val IDLE = 20_000L

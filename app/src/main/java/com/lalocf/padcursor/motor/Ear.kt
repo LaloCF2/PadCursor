@@ -40,20 +40,11 @@ class Ear(private val cb: IBinder) {
         val mix = Class.forName("android.media.audiopolicy.AudioMix"); val mb = Class.forName("android.media.audiopolicy.AudioMix\$Builder")
         val m = mb.getConstructor(rule).newInstance(rb.getMethod("build").invoke(b)); mb.getMethod("setFormat", AudioFormat::class.java).invoke(m, f); mb.getMethod("setRouteFlags", Int::class.javaPrimitiveType).invoke(m, mix.getField("ROUTE_FLAG_LOOP_BACK_RENDER").getInt(null)); val made = mb.getMethod("build").invoke(m)
         val pol = Class.forName("android.media.audiopolicy.AudioPolicy"); val pb = Class.forName("android.media.audiopolicy.AudioPolicy\$Builder")
-        val p = pb.getConstructor(Context::class.java).newInstance(shell()); pb.getMethod("setLooper", Looper::class.java).invoke(p, Looper.getMainLooper()); pb.getMethod("addMix", mix).invoke(p, made); val done = pb.getMethod("build").invoke(p)!!
+        val p = pb.getConstructor(Context::class.java).newInstance(shellContext()); pb.getMethod("setLooper", Looper::class.java).invoke(p, Looper.getMainLooper()); pb.getMethod("addMix", mix).invoke(p, made); val done = pb.getMethod("build").invoke(p)!!
         val n = AudioManager::class.java.getDeclaredMethod("registerAudioPolicyStatic", pol).apply { isAccessible = true }.invoke(null, done) as Int; if (n != 0) error("respuesta $n")
         policy = done; return pol.getMethod("createAudioRecordSink", mix).invoke(done, made) as? AudioRecord ?: run { drop(); error("sin salida") }
     }
     private fun drop() { val p = policy ?: return; policy = null; runCatching { AudioManager::class.java.getDeclaredMethod("unregisterAudioPolicyAsyncStatic", Class.forName("android.media.audiopolicy.AudioPolicy")).apply { isAccessible = true }.invoke(null, p) } }
-    /** Este proceso trabaja con el permiso de la computadora, así que se presenta con ese nombre. */
-    private fun shell(): Context {
-        val t = Class.forName("android.app.ActivityThread"); val at = t.getMethod("currentActivityThread").invoke(null) ?: t.getMethod("systemMain").invoke(null)
-        return object : ContextWrapper(t.getMethod("getSystemContext").invoke(at) as Context) {
-            override fun getPackageName() = "com.android.shell"; override fun getOpPackageName() = "com.android.shell"; override fun getApplicationContext(): Context = this
-            override fun getAttributionSource(): AttributionSource = AttributionSource.Builder(Process.myUid()).setPackageName("com.android.shell").build()
-        }
-    }
-
     private fun listen(r: AudioRecord) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO); val buf = ShortArray(320); var lp = 0f; var mid = 0f   // 20 ms
         var slowLow = 0f; var topLow = 0.01f; var topMid = 0.01f; var topHigh = 0.01f; var last = 0f; var since = 100; var quiet = 0; val near = FloatArray(6); var ni = 0
@@ -68,11 +59,20 @@ class Ear(private val cb: IBinder) {
             val hit = since >= 11 && low > slowLow * 1.28f && rise > topLow * 0.22f && low > topLow * 0.42f && low >= last * 0.98f; last = low; if (hit) since = 0
             quiet = if (low + md + hi < 0.002f) quiet + 1 else 0; if (quiet > 25 && quiet % 50 != 0) continue
             val p = Parcel.obtain()
-            try { p.writeInt(level(low, topLow)); p.writeInt(level(md, topMid)); p.writeInt(level(hi, topHigh)); p.writeInt(if (hit) 1 else 0); cb.transact(4, p, null, IBinder.FLAG_ONEWAY) } catch (e: Exception) { break } finally { p.recycle() }
+            try { p.writeInt(level(low, topLow)); p.writeInt(level(md, topMid)); p.writeInt(level(hi, topHigh)); p.writeInt(if (hit) 1 else 0); p.writeInt((min(1f, low * 0.8f + md + hi) * 1000).toInt()); cb.transact(4, p, null, IBinder.FLAG_ONEWAY) } catch (e: Exception) { break } finally { p.recycle() }
         }
         close()
     }
     private fun level(v: Float, top: Float) = (min(1f, abs(v) / top) * 255).toInt()
     fun close() { if (!open && rec == null) return; open = false; val r = rec; rec = null; runCatching { r?.stop() }; runCatching { r?.release() }; drop() }
     private companion object { const val RATE = 16000 }
+}
+
+/** Este proceso trabaja con el permiso de la computadora, así que se presenta con ese nombre. */
+internal fun shellContext(): Context {
+    val t = Class.forName("android.app.ActivityThread"); val at = t.getMethod("currentActivityThread").invoke(null) ?: t.getMethod("systemMain").invoke(null)
+    return object : ContextWrapper(t.getMethod("getSystemContext").invoke(at) as Context) {
+        override fun getPackageName() = "com.android.shell"; override fun getOpPackageName() = "com.android.shell"; override fun getApplicationContext(): Context = this
+        override fun getAttributionSource(): AttributionSource = AttributionSource.Builder(Process.myUid()).setPackageName("com.android.shell").build()
+    }
 }

@@ -65,6 +65,7 @@ enum class Tool(val title: String, val icon: Int, val group: ToolGroup, val stat
     PROGRESS("Tu progreso", R.drawable.ic_trophy, ToolGroup.GAMES, { com.lalocf.padcursor.core.Daily.state() }),
     SONGS("Tus canciones de FNF", R.drawable.ic_music, ToolGroup.GAMES, { com.lalocf.padcursor.core.Songs.all.size.let { if (it == 0) "Agrega la primera" else if (it == 1) "1 canción" else "$it canciones" } }),
     DUEL("Reto de dos", R.drawable.ic_versus, ToolGroup.GAMES, { "Con dos controles" }),
+    THRILL("Sentir el juego", R.drawable.ic_vibrate, ToolGroup.GAMES, { Prefs.punchList().size.let { n -> if (Prefs.punchGames) "En todos los juegos" else if (n == 0) "Apagado" else if (n == 1) "En 1 juego" else "En $n juegos" } }),
 }
 
 fun MainActivity.toolTiles(): View {
@@ -158,7 +159,7 @@ fun MainActivity.tool(t: Tool) {
             add(shortcut(PadAction.PAD_VIEW, "Mostrarlo y esconderlo", again))
             if (!Motor.ready) add(k.panel(k.missing("Dentro de un juego que usa el mando, sin el modo avanzado solo se ven los botones: los joysticks y los gatillos no."), motorRow()), 12)
         }
-        Tool.TUNE, Tool.PANEL, Tool.FILM, Tool.AUTO, Tool.ALERTS, Tool.FIND, Tool.NUMBERS, Tool.GLOW, Tool.NIGHT, Tool.COPY, Tool.PROGRESS, Tool.SONGS -> pin = newTool(t, body, again)
+        Tool.TUNE, Tool.PANEL, Tool.FILM, Tool.AUTO, Tool.ALERTS, Tool.FIND, Tool.NUMBERS, Tool.GLOW, Tool.NIGHT, Tool.COPY, Tool.PROGRESS, Tool.SONGS, Tool.THRILL -> pin = newTool(t, body, again)
         else -> { moreTool(t, body, again); if (t == Tool.RHYTHM || t == Tool.AIM || t == Tool.DUEL) return }
     }
     openSheet(t.title, body, pin)

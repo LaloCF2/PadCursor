@@ -106,9 +106,11 @@ object Motor {
     fun padBonds(): List<Bond> = call(MotorServer.PAD_BONDS, {}) { readString() }.orEmpty().lines().mapNotNull { l -> val p = l.split('|'); if (p.size == 3) Bond(p[0], p[1] == "1", p[2]) else { if (l.isNotEmpty()) Report.note("Controles vinculados: $l"); null } }
     /** 1 mientras se espera a que se apague, 2 cuando ya se puede prender. */
     fun padStage() = call(MotorServer.PAD_STAGE, {}) { readInt() } ?: 0
+    /** Motores de los gatillos de un Xbox, de 0 a 100. "ok" o el motivo. */
+    fun padTriggers(device: Int, left: Int, right: Int, ms: Int) = call(MotorServer.PAD_TRIGGERS, { writeInt(device); writeInt(left); writeInt(right); writeInt(ms) }) { readString() } ?: "sin respuesta"
     /** Mide lo que suena en el equipo: graves, medios, agudos (0 a 255) y si cayó un golpe. Con null deja de oír. Regresa el motivo si no se pudo. */
-    fun hear(f: ((Int, Int, Int, Boolean) -> Unit)?): String? {
-        val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code != 4) return super.onTransact(code, d, r, fl); g(d.readInt(), d.readInt(), d.readInt(), d.readInt() == 1); return true } } }
+    fun hear(f: ((Int, Int, Int, Boolean, Int) -> Unit)?): String? {
+        val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code != 4) return super.onTransact(code, d, r, fl); g(d.readInt(), d.readInt(), d.readInt(), d.readInt() == 1, d.readInt()); return true } } }
         return (call(MotorServer.HEAR, { writeStrongBinder(b) }) { readString() } ?: "sin respuesta").ifEmpty { null }
     }
     fun closeApp(pkg: String) = call(MotorServer.CLOSE_APP, { writeString(pkg) }) { readString() }

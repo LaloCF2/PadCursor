@@ -80,6 +80,24 @@ class PadLink {
         if (linked(d)) return "ya"
         val r = call(d, "connect"); return if (ok(r)) "ok" else "Android contestó $r"
     }
+    // ---- Motores de los gatillos
+    private var host: Any? = null; private var asked = 0L
+    /** El servicio de Android que habla con los controles por Bluetooth. */
+    private fun host(): Any? {
+        host?.let { return it }; val now = SystemClock.uptimeMillis(); if (now - asked < 3000) return null; asked = now; val done = java.util.concurrent.CountDownLatch(1)
+        adapter?.getProfileProxy(shellContext(), object : android.bluetooth.BluetoothProfile.ServiceListener { override fun onServiceConnected(p: Int, x: android.bluetooth.BluetoothProfile) { host = x; done.countDown() }; override fun onServiceDisconnected(p: Int) { host = null } }, 4)
+        done.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS); return host
+    }
+    /**
+     * Vibra los gatillos de un control de Xbox, de 0 a 100 cada uno. Es el mismo mensaje de vibración que el control anuncia y que
+     * Android ya le manda, solo que con los otros dos motores: aquí no se escribe nada más.
+     */
+    fun triggers(id: Int, left: Int, right: Int, ms: Int): String = try {
+        val i = InputDevice.getDevice(id); val at = i?.let { (it.javaClass.getMethod("getBluetoothAddress").invoke(it) as String?)?.uppercase() }; val h = if (at == null || i.vendorId != 0x045e) null else host()
+        if (i == null) "ya no está conectado" else if (i.vendorId != 0x045e) "este control no trae motores en los gatillos" else if (at == null) "está conectado por cable o con receptor" else if (h == null) "Android no abrió el servicio del control"
+        else { val m = "030C%02X%02X0000%02X0000".format(left.coerceIn(0, 100), right.coerceIn(0, 100), (ms / 10).coerceIn(1, 100)); if (h.javaClass.getMethod("sendData", BluetoothDevice::class.java, String::class.java).invoke(h, adapter!!.getRemoteDevice(at), m) == true) "ok" else "Android no lo mandó" }
+    } catch (e: Throwable) { "${e.cause ?: e}" }
+
     /** Controles vinculados: "dirección|conectado|nombre" por renglón. */
     fun list(): String {
         val bt = adapter ?: return ""; if (!bt.isEnabled) return ""

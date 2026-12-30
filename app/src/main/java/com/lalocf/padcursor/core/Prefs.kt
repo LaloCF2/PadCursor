@@ -268,6 +268,17 @@ object Prefs {
     fun setGlowApp(p: String, v: Show?) { showApps[p] = v; put { if (v == null) remove("glow_$p") else putString("glow_$p", v.line) } }
     fun glowApps() = sp.all.keys.filter { it.startsWith("glow_") }.map { it.removePrefix("glow_") }.sorted()
 
+    // ---- Sentir el juego
+    private var punchCache: Punch? = null; private val punchApps = HashMap<String, Punch?>(); init { forget.add { punchCache = null; punchApps.clear() } }
+    var punch: Punch
+        get() = punchCache ?: (Punch.parse(sp.getString("punchAll", null)) ?: Punch.ready[3].third).also { punchCache = it }
+        set(v) { punchCache = v; put { putString("punchAll", v.line) } }
+    /** En todos los juegos; si no, solo en los que tengan lo suyo. */
+    var punchGames by B(false)
+    fun punchApp(p: String): Punch? = punchApps.getOrPut(p) { Punch.parse(sp.getString("punch_$p", null)) }
+    fun setPunchApp(p: String, v: Punch?) { punchApps[p] = v; put { if (v == null) remove("punch_$p") else putString("punch_$p", v.line) } }
+    fun punchList() = sp.all.keys.filter { it.startsWith("punch_") }.map { it.removePrefix("punch_") }.sorted()
+
     // ---- Modo noche del control
     var night by B(false)
     /** Minutos desde la medianoche. */
