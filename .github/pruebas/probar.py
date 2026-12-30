@@ -801,7 +801,7 @@ def medida():
         def lee(f): g = subprocess.Popen(['adb', 'shell', 'timeout', '3', 'getevent', '-l', node], stdout=subprocess.PIPE, text=True); time.sleep(.8); f(); return [l.split()[-3:] for l in g.communicate(timeout=20)[0].splitlines() if 'SYN' not in l]
         o = lee(lambda: (pad.axis(lt=.5), time.sleep(.3), pad.axis(lt=0))); say(o); check('medio gatillo llega entero y del otro lado', any('GAS' in x[1] and int(x[2], 16) > 1000 for x in o) and not any('BRAKE' in x[1] for x in o))
         o = lee(lambda: pad.stick('l', 0, .8, .4)); v = [int(x[2], 16) for x in o if x[1] == 'ABS_Y']; say(v); check('el eje llega invertido', v and min(v) < 9000)
-    start(0, 0, 'joysticks --es app com.android.settings'); shot('medida_1'); sh('input', 'tap', '690', '1270'); time.sleep(.6); pad.axis(lt=.35); time.sleep(.3); shot('medida_gatillos'); pad.axis(lt=0)
+    start(0, 0, 'joysticks --es app com.android.settings'); shot('medida_1'); sh('input', 'tap', '690', '1270'); time.sleep(.6); pad.axis(lt=.35); time.sleep(.3); shot('medida_gatillos'); pad.axis(lt=0); prefs(''); time.sleep(3)
 def cancion_zip():
     import zipfile, wave, struct, math
     r = 22050; secs = 24; f = wave.open('/tmp/Inst.wav', 'wb'); f.setnchannels(1); f.setsampwidth(2); f.setframerate(r); b = bytearray()
@@ -849,7 +849,7 @@ def luzviva():
     k = pone('OFF|ALL|OWN|260|1|OFF|0|ON'); page(extra='#rojo'); time.sleep(3); l = pad.lights()[-1][0]; say('pantalla', l); check('toma el color de la pantalla', l[0] > 40 and l[0] > 3 * max(l[1:]))
     k = pone('OFF|ALL|OWN|260|1|LEVEL|0|OFF'); page(extra='#son'); pad.tap('R3'); pad.tap('A'); time.sleep(4); k = len(pad.lights()); time.sleep(3); l = [c for c, _ in pad.lights()[k:]]; o = [x for x in notes().splitlines() if 'Oír la música' in x]; say('música', o[-2:], len(l), l[:8]); check('oye lo que suena', o and 'listo' in o[-1])
     k = pone('OFF|ALL|OWN|260|1|OFF|0|OFF', B('night', True) + IN('nightFrom', 0) + IN('nightTo', 0) + FL('nightLight', .2)); c = pad.lights()[-1][0]; say('noche', c); check('de noche baja la luz', 0 < c[1] < 90)
-    start(1, 6); time.sleep(1); shot('luz_noche'); start(0, 0, 'herramienta --ei at 21'); time.sleep(1); pad.tap('A'); time.sleep(3); k = len(pad.lights()); tiro(.08); time.sleep(.5); l = [c for c, _ in pad.lights()[k:]]; say('entrenar', l[:12]); check('en la prueba de tiros alumbra cada tiro', l and max(max(c) for c in l) > 20); pad.tap('START'); pad.tap('B')
+    start(1, 6); time.sleep(1); shot('luz_noche'); prefs(fija); time.sleep(5); start(0, 0, 'herramienta --ei at 21'); time.sleep(1); pad.tap('A'); time.sleep(3); k = len(pad.lights()); tiro(.08); time.sleep(.5); l = [c for c, _ in pad.lights()[k:]]; say('entrenar', l[:12]); check('en la prueba de tiros alumbra cada tiro', l and max(max(c) for c in l) > 20); pad.tap('START'); pad.tap('B')
 
 
 
