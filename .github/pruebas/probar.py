@@ -613,12 +613,14 @@ def flor():
     letra(4, 'B'); letra(5, 'Y'); letra(1, 'X'); shot('flor_ondas'); pad.axis(lx=0, ly=0); pad.axis(lt=1); time.sleep(.2); pad.axis(lt=0); time.sleep(.4); shot('flor_signos'); pad.tap('SELECT'); shot('flor_editar'); pad.tap('SELECT'); pad.tap('B'); start(3); time.sleep(1); shot('pagina_flor')
     prefs(B('motor', False) + S('waves', 'RAINBOW') + B('padView', True)); time.sleep(4); page(); sh('input', 'tap', '400', str(int(LISTA_Y[0]) + 80)); time.sleep(1.5); combo2('SELECT', 'Y'); time.sleep(1); [pad.tap('A', .05) for _ in range(3)]; pad.dpad(1, 0); pad.down('A'); time.sleep(.05); pad.up('A'); time.sleep(.16); shot('ondas_teclas'); film('ondas', lambda: [pad.tap(b, .05) for b in 'AYAAYA'], 5); pad.tap('B')
 def ritmo():
+    prefs(''); time.sleep(4)
     start(0, 0, 'herramienta --ei at 13'); time.sleep(1); shot('ritmo_menu'); pad.dpad(0, 1); pad.dpad(-1, 0); pad.dpad(0, 1); pad.dpad(1, 0); shot('ritmo_menu2'); pad.tap('A'); time.sleep(4)
     for i in range(14): pad.tap('XAYB'[i % 4], .05); i == 6 and shot('ritmo_juego')
     pad.tap('START'); time.sleep(.5); shot('ritmo_pausa'); pad.tap('A'); time.sleep(14); shot('ritmo_resultado'); pad.tap('X'); time.sleep(.4); pad.dpad(-1, 0); pad.dpad(-1, 0); shot('ritmo_menu3'); pad.tap('B'); time.sleep(.8); shot('ritmo_sale'); pad.stick('r', .5, .4, .3); check('al salir de la prueba regresa el cursor', orange(shot('ritmo_cursor')) > 300)
     x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); check('recuerda las opciones del ritmo', 'name="opt_r_secs" value="15"' in x and 'name="opt_r_down" value="1"' in x)
 def tiros():
     """Entrenar la puntería."""
+    prefs(''); time.sleep(4)
     start(0, 0, 'herramienta --ei at 21'); time.sleep(1); shot('tiros_menu'); pad.dpad(0, 1); pad.dpad(0, 1); pad.dpad(-1, 0); pad.dpad(-1, 0); pad.dpad(0, -1); pad.dpad(0, -1); shot('tiros_menu2')
     for i, m in enumerate(('blancos', 'vuelo', 'reflejos', 'seguir', 'invasion')):
         pad.tap('A'); time.sleep(3.2)

@@ -47,7 +47,7 @@ abstract class TrainView(ctx: Context, protected val pal: Pal, protected val roo
     protected fun done(r: Result) { result = r; stage = Stage.DONE }
 
     init {
-        isClickable = true; isFocusable = true; isFocusableInTouchMode = true; Fonts.load(ctx); contentDescription = name
+        isClickable = true; isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false; Fonts.load(ctx); contentDescription = name
         Pad.onRawKey = { e -> val n = Pad.buttonOf(e)?.name ?: arrow(e.keyCode); if (n != null && e.repeatCount == 0 && !((n == "LT" || n == "RT") && Pad.hasTriggerAxes(e.device))) key(n, e.action == KeyEvent.ACTION_DOWN, e.eventTime) }
         Pad.onRawMotion = { e ->
             Pad.readMotion(e); sticks[0] = Pad.lx; sticks[1] = Pad.ly; sticks[2] = Pad.rx; sticks[3] = Pad.ry; val hx = Pad.hatX; val hy = Pad.hatY; val lt = Pad.lt; val rt = Pad.rt
