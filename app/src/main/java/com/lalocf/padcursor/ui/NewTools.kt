@@ -166,6 +166,7 @@ fun MainActivity.newTool(t: Tool, body: LinearLayout, again: () -> Unit): View? 
         Tool.COPY -> {
             add(k.note("Pon el cursor sobre un texto, aunque la app no deje seleccionarlo, y usa el atajo. Queda copiado, listo para pegar."))
             add(shortcut(PadAction.COPY_ANY, "Copiar lo que señalo", again))
+            Prefs.combos.firstOrNull { it.bind.action == PadAction.COPY }?.let { c -> add(k.note("También lo hace tu atajo de copiar, ${c.keys.joinToString(" + ") { n -> Combo.button(n)?.let { Pad.kind.label(it) } ?: "cruceta" }}, cuando no hay nada seleccionado."), 10) }
             head("Repítelo para copiar más"); fun way(n: String, s: String) = k.row(k.text(n, 17, pal.accentText, Fonts.head).apply { layoutParams = LinearLayout.LayoutParams(k.dp(74), -2) }, k.text(s, 15.5).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }).apply { setPadding(k.dp(18), k.dp(12), k.dp(18), k.dp(12)) }
             add(k.panel(way("1 vez", "Lo que señalas"), way("2 veces", "El bloque donde está"), way("3 veces", "Todo lo que se ve en la pantalla")), 10)
             add(k.note("Un marco enseña lo que se copió. No lee letras dentro de una foto o un video, ni contraseñas."), 12)

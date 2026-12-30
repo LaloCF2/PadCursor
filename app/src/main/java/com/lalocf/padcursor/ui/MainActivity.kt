@@ -253,6 +253,8 @@ class MainActivity : Activity() {
         gear(e)
         if (e.isFromSource(InputDevice.SOURCE_JOYSTICK)) Pad.onRawMotion?.let { it(e); return true }
         if (direct && e.isFromSource(InputDevice.SOURCE_JOYSTICK)) { Pad.readMotion(e); Pad.notifyChange() }
+        // Con una hoja abierta, la rueda es solo de ella: la página de atrás no se mueve.
+        if (e.actionMasked == MotionEvent.ACTION_SCROLL) sheet?.let { roll(it, e); return true }
         return super.dispatchGenericMotionEvent(e) || e.actionMasked == MotionEvent.ACTION_SCROLL && roll(root, e)
     }
     /** En Android 14 la rueda no siempre le llega a una lista que va dentro de otra vista: aquí se le pasa a la que esté bajo el cursor. */

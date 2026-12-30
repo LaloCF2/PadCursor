@@ -789,10 +789,10 @@ def rayita():
     pad.axis(lt=1); time.sleep(.1); pad.axis(lt=0); time.sleep(.5); shot('rayita_simbolos'); pad.tap('B')
 def copiar():
     """Copiar lo que se señala."""
-    prefs(B('motor', False) + S('list_comboLines', 'LB+X||COPY_ANY') + IN('combosV', 4) + B('clipsOn', True)); time.sleep(4); ajustes(); 
+    prefs(B('motor', False) + S('list_comboLines', 'START+X||COPY') + IN('combosV', 4) + B('clipsOn', True)); time.sleep(4); ajustes(); 
     for _ in range(3): pad.dpad(0, 1)
     c = lambda: next((l for l in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml').split('<string') if 'list_clipLines' in l), '')
-    combo2('LB', 'X'); time.sleep(.5); shot('copiar_1'); a = c(); combo2('LB', 'X'); time.sleep(.5); shot('copiar_2'); b = c(); combo2('LB', 'X'); time.sleep(.6); shot('copiar_3'); d = c(); say(a, '|', b, '|', d[:600]); check('copia lo señalado', len(a) > 30); check('repetir copia más', len(d) > len(a) + 40)
+    combo2('START', 'X'); time.sleep(.5); shot('copiar_1'); a = c(); combo2('START', 'X'); time.sleep(.5); shot('copiar_2'); b = c(); combo2('START', 'X'); time.sleep(.6); shot('copiar_3'); d = c(); say(a, '|', b, '|', d[:600]); check('copia lo señalado', len(a) > 30); check('repetir copia más', len(d) > len(a) + 40)
 def medida():
     """Gatillos, ejes y cambios de lado en un juego."""
     prefs(FIJOS + B('tunes', True) + S('tune_com.android.settings', '0,1,1,0,0,1,1,0,0,0.5,0,1,17,1,1')); time.sleep(4); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(6)
@@ -840,15 +840,16 @@ def luzviva():
     global pad
     if not isinstance(pad, Ds4): quita(); pad = Ds4()
     fija = S('lightMode', 'FIXED') + IN('lightColor', -16711936)
+    def tiro(t): pad.r[9] = 255; pad.down('RT'); time.sleep(t); pad.r[9] = 0; pad.up('RT')
     def pone(x, extra=''): prefs(fija + S('glowShow', x) + extra); time.sleep(5); return len(pad.lights())
-    k = pone('DARK|SHOTS|OWN|250|0|OFF|0|OFF'); ajustes(); time.sleep(1); a = pad.lights()[-1][0]; k = len(pad.lights()); pad.tap('RT', .1); time.sleep(.7); l = [c for c, _ in pad.lights()[k:]]; say('disparo', a, l[:20]); check('apagada mientras no se dispara', max(a) < 8); check('alumbra al disparar y se apaga', l and max(c[1] for c in l) > 90 and max(l[-1]) < 8)
+    k = pone('DARK|SHOTS|OWN|250|0|OFF|0|OFF'); ajustes(); time.sleep(1); a = pad.lights()[-1][0]; k = len(pad.lights()); tiro(.1); time.sleep(.7); l = [c for c, _ in pad.lights()[k:]]; say('disparo', a, l[:20]); check('apagada mientras no se dispara', max(a) < 8); check('alumbra al disparar y se apaga', l and max(c[1] for c in l) > 90 and max(l[-1]) < 8)
     k = pone('FLASH|NOTES|KEY|300|1|OFF|0|OFF'); ajustes(); k = len(pad.lights()); pad.tap('B', .1); time.sleep(.6); l = [c for c, _ in pad.lights()[k:]]; say('nota', l[:20]); check('la nota prende su color', any(c[0] > 120 and c[0] > c[1] * 2 for c in l)); check('y vuelve al suyo', l and l[-1][1] > l[-1][0])
-    k = pone('BLINK|SHOTS|OWN|250|0|OFF|0|OFF'); ajustes(); k = len(pad.lights()); pad.tap('RT', .1); time.sleep(.7); l = [c for c, _ in pad.lights()[k:]]; say('retroceso', l[:20]); check('se apaga y regresa', l and min(max(c) for c in l) < 20 and l[-1][1] > 80)
+    k = pone('BLINK|SHOTS|OWN|250|0|OFF|0|OFF'); ajustes(); k = len(pad.lights()); tiro(.1); time.sleep(.7); l = [c for c, _ in pad.lights()[k:]]; say('retroceso', l[:20]); check('se apaga y regresa', l and min(max(c) for c in l) < 20 and l[-1][1] > 80)
     k = pone('OFF|ALL|OWN|260|1|COLORS|120|OFF'); ajustes(); k = len(pad.lights()); time.sleep(4); l = [c for c, _ in pad.lights()[k:]]; tonos = {tuple(round(v / max(c) * 2) for v in c) for c in l if max(c) > 40}; say('ritmo fijo', len(l), tonos); check('cambia de color con el ritmo', len(tonos) >= 4)
     k = pone('OFF|ALL|OWN|260|1|OFF|0|ON'); page(extra='#rojo'); time.sleep(3); l = pad.lights()[-1][0]; say('pantalla', l); check('toma el color de la pantalla', l[0] > 40 and l[0] > 3 * max(l[1:]))
     k = pone('OFF|ALL|OWN|260|1|LEVEL|0|OFF'); page(extra='#son'); pad.tap('R3'); pad.tap('A'); time.sleep(4); k = len(pad.lights()); time.sleep(3); l = [c for c, _ in pad.lights()[k:]]; o = [x for x in notes().splitlines() if 'Oír la música' in x]; say('música', o[-2:], len(l), l[:8]); check('oye lo que suena', o and 'listo' in o[-1])
     k = pone('OFF|ALL|OWN|260|1|OFF|0|OFF', B('night', True) + IN('nightFrom', 0) + IN('nightTo', 0) + FL('nightLight', .2)); c = pad.lights()[-1][0]; say('noche', c); check('de noche baja la luz', 0 < c[1] < 90)
-    start(1, 6); time.sleep(1); shot('luz_noche'); start(0, 0, 'herramienta --ei at 21'); time.sleep(1); pad.tap('A'); time.sleep(3); k = len(pad.lights()); pad.tap('RT', .08); time.sleep(.5); l = [c for c, _ in pad.lights()[k:]]; say('entrenar', l[:12]); check('en la prueba de tiros alumbra cada tiro', l and max(max(c) for c in l) > 20); pad.tap('START'); pad.tap('B')
+    start(1, 6); time.sleep(1); shot('luz_noche'); start(0, 0, 'herramienta --ei at 21'); time.sleep(1); pad.tap('A'); time.sleep(3); k = len(pad.lights()); tiro(.08); time.sleep(.5); l = [c for c, _ in pad.lights()[k:]]; say('entrenar', l[:12]); check('en la prueba de tiros alumbra cada tiro', l and max(max(c) for c in l) > 20); pad.tap('START'); pad.tap('B')
 
 
 

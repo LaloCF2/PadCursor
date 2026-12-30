@@ -49,7 +49,7 @@ class MotorServer : Binder() {
                 PAD_JOIN -> { val a = data.readString().orEmpty(); reply?.writeString(link.join(a)) }
                 PAD_BONDS -> reply?.writeString(link.list())
                 PAD_STAGE -> reply?.writeInt(link.stage)
-                HEAR -> { val cb = data.readStrongBinder(); ear?.close(); ear = null; if (cb == null) reply?.writeString("") else { val e = Ear(cb); val r = e.start(); if (r.isEmpty()) { ear = e; cb.linkToDeath({ e.close() }, 0) }; reply?.writeString(r) } }
+                HEAR -> { val cb = data.readStrongBinder(); ear?.close(); ear = null; if (cb == null) reply?.writeString("") else { val e = Ear(cb); val me = Binder.clearCallingIdentity(); val r = try { e.start() } finally { Binder.restoreCallingIdentity(me) }; if (r.isEmpty()) { ear = e; cb.linkToDeath({ e.close() }, 0) }; reply?.writeString(r) } }
                 CLOSE_APP -> { val p = data.readString().orEmpty(); reply?.writeString(if (Regex("[A-Za-z0-9_.]+").matches(p)) shell("am", "force-stop", p) else "nombre raro") }
                 BRIGHT -> { val d = data.readInt(); reply?.writeString(bright(d)) }
                 USB_GRANT -> { val n = data.readString().orEmpty(); val uid = data.readInt(); reply?.writeString(usbGrant(n, uid)) }

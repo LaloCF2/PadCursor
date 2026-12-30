@@ -104,14 +104,15 @@ class DuelView(ctx: Context, pal: Pal, roof: Int, low: Int, onExit: () -> Unit) 
         if (game == Game.SONG) { val pl = player; if (pl?.error != null) { problem = "No se pudo abrir la música"; pl.close(); player = null; stage = Stage.MENU } else if (t > stopAt || pl?.finished == true && t > boards.maxOf { it.end }) over() } else if (now > end + 600) over()
     }
     private fun over() {
-        player?.close(); player = null; asked = false; val aim = game == Game.AIM; val a = if (aim) score[0].toFloat() else (boards[0].score() * 1000).roundToInt() / 10f; val b = if (aim) score[1].toFloat() else (boards[1].score() * 1000).roundToInt() / 10f; val tie = a == b; fun pair(f: (Int) -> Any) = "${f(0)}  y  ${f(1)}"
+        player?.close(); player = null; asked = false; val aim = game == Game.AIM; val a = if (aim) score[0].toFloat() else (boards[0].score() * 1000).roundToInt() / 10f; val b = if (aim) score[1].toFloat() else (boards[1].score() * 1000).roundToInt() / 10f; val tie = a == b; fun pair(f: (Int) -> Any) = "${f(0)}\t${f(1)}"
         val rows = if (aim) listOf("Puntos" to pair { score[it] }, "Aciertos" to pair { hits[it] }, "Puntería" to pair { if (shots[it] == 0) "0%" else "${hits[it] * 100 / shots[it]}%" })
             else listOf("Puntería" to pair { "%.1f%%".format(boards[it].score() * 100) }, "Perfectas" to pair { boards[it].counts[3] }, "Se fueron" to pair { boards[it].counts[4] }, "Mejor racha" to pair { boards[it].best }, "Varían" to pair { "${boards[it].spread} ms" })
-        done(Result(if (tie) "Empate" else "Jugador ${if (a > b) 1 else 2}", if (tie) "Van otra vez" else if (aim) "gana por ${abs(a - b).toInt()} puntos" else "gana por %.1f puntos".format(abs(a - b)), true, listOf("" to "Jugador 1  y  2") + rows)); fx.play(Fx.S.WIN)
+        done(Result(if (tie) "Empate" else "Jugador ${if (a > b) 1 else 2}", if (tie) "Van otra vez" else if (aim) "gana por ${abs(a - b).toInt()} puntos" else "gana por %.1f puntos".format(abs(a - b)), true, listOf("" to "Jugador 1\tJugador 2") + rows, if (tie) "Quedaron iguales" else "Ganador"))
     }
     override fun art(c: Canvas, y: Float, h: Float) {
         val cy = y + h * 0.42f; val g = minOf(width * 0.42f, 210 * d); val r = minOf(h * 0.3f, 40 * d)
         for (i in 0..1) { val on = pads.size > i; val x = width / 2f + (i - 0.5f) * g; fill(if (on) tone[i] else pal.raised); c.drawCircle(x, cy, r, p); text(c, "${i + 1}", x, cy + r * 0.36f, r, if (on) 0xFF10202B.toInt() else pal.soft, Fonts.head) }
+        if (pads.size > 1 && problem.startsWith("Falta")) problem = ""
         val s = if (problem.isNotEmpty()) problem else if (pads.size > 1) "Los dos están listos" else if (Pad.all.size < 2) "Conecta dos controles. Un teclado también sirve de segundo" else "Presiona un botón en cada control"
         text(c, s, width / 2f, y + h - 12 * d, minOf(14.5f * d, width / 31f), if (problem.isNotEmpty()) pal.ink else pal.soft, Fonts.medium)
     }

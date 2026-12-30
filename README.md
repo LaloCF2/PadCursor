@@ -30,9 +30,12 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 - **Etiquetas y lugares:** entras a cualquier botón con una clave corta, o brincas a puntos guardados.
 - **Acomodos de ventanas:** guardas cómo están en DeX y se abren igual.
 - **Teclado de flor**, además del normal, y ondas de color al escribir.
-- **Para jugar:** cambiar botones dentro de un juego, joysticks a tu medida, un panel de juego y dos controles en juegos que se tocan.
-- **Entrenar:** puntería con cinco pruebas de disparo y ritmo con flechas, con niveles y de 15 segundos a 10 minutos.
+- **Para jugar:** cambiar botones dentro de un juego, joysticks, gatillos y vibración a tu medida, un panel de juego y dos controles en juegos que se tocan.
+- **Entrenar:** puntería con cinco pruebas de disparo y ritmo con flechas, con niveles y de 15 segundos a 10 minutos. También con tus canciones de FNF, de a dos con dos controles, y con tu progreso y un reto diario.
 - **Video:** a toda la pantalla el cursor se esconde y los botones pausan, adelantan y cambian el volumen.
+- **Luz viva:** en controles con luz de color, sigue la música, tus notas, tus disparos o el video. **Modo noche** la baja a cierta hora.
+- **Reconectar solo:** después de apagar el control desde aquí, vuelve con solo presionar su botón central.
+- **Escribir y copiar:** la rayita se mueve con el gatillo izquierdo sin quitar el teclado, y se copia cualquier texto con solo señalarlo.
 - **Avisos en el control** con las apps que elijas, y **encontrar el control** haciéndolo vibrar y brillar.
 - **Extras:** macros, lupa, gestos dibujados, historial de copiado y el control en pantalla para grabar videos.
 - **Perfiles y respaldo:** varios juegos de ajustes, uno por control si quieres, y todo en un archivo.

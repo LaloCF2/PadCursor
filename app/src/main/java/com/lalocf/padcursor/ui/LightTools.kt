@@ -114,7 +114,7 @@ fun MainActivity.nightTool(body: LinearLayout, again: () -> Unit) {
     fun q(v: Float) = v.roundToInt() * 15
     add(k.note("A la hora que digas, el control baja su luz, vibra más suave y se queda callado. En la mañana regresa solo."))
     val now = k.note(""); fun tell() { Night.again(); now.text = if (!Prefs.night) "Apagado" else if (Prefs.nightFrom == Prefs.nightTo) "Activo todo el día" else if (Night.now) "Activo ahora, hasta las ${Night.text(Prefs.nightTo)}" else "Empieza a las ${Night.text(Prefs.nightFrom)}" }; tell()
-    add(k.panel(k.toggle("Modo noche", null, Prefs.night) { Prefs.night = it; again() }, k.padded(now, t = 0)))
+    add(k.panel(k.toggle("Modo noche", null, Prefs.night) { Prefs.night = it; again() }, k.padded(now, t = 12, b = 12)))
     if (!Prefs.night) return
     add(k.panel(k.slider("Empieza", 0f, 95f, Prefs.nightFrom / 15f, { Night.text(q(it)) }) { Prefs.nightFrom = q(it); tell() }, k.slider("Termina", 0f, 95f, Prefs.nightTo / 15f, { Night.text(q(it)) }) { Prefs.nightTo = q(it); tell() }), 12)
     add(k.panel(k.slider("Luz", 0f, 1f, Prefs.nightLight, { if (it < 0.01f) "Apagada" else pct(it) }) { Prefs.nightLight = it }, k.slider("Vibración", 0f, 1f, Prefs.nightFeel, { if (it < 0.01f) "Ninguna" else pct(it) }) { Prefs.nightFeel = it }, k.toggle("Sin avisos de apps", null, Prefs.nightQuiet) { Prefs.nightQuiet = it }), 12)

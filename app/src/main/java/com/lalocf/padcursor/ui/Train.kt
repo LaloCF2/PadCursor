@@ -30,7 +30,7 @@ abstract class TrainView(ctx: Context, protected val pal: Pal, protected val roo
     protected enum class Stage { MENU, PLAY, PAUSE, DONE }
     /** Un renglón del menú: izquierda y derecha lo cambian. */
     protected class Opt(val title: String, val value: () -> String, val turn: (Int) -> Unit)
-    protected class Result(val big: String, val sub: String, val record: Boolean, val rows: List<Pair<String, String>>)
+    protected class Result(val big: String, val sub: String, val record: Boolean, val rows: List<Pair<String, String>>, val title: String? = null)
 
     protected val d = resources.displayMetrics.density; protected val p = Paint(Paint.ANTI_ALIAS_FLAG); protected val tp = Paint(Paint.ANTI_ALIAS_FLAG)
     protected var stage = Stage.MENU; set(v) { field = v; if (v == Stage.PLAY) glow?.train(true, rest) else glow?.train(false) }
@@ -156,9 +156,9 @@ abstract class TrainView(ctx: Context, protected val pal: Pal, protected val roo
     }
     private fun finish(c: Canvas) {
         val r = result ?: return; zones.clear(); val w = width.toFloat(); val h = (height - low).toFloat(); val short = h - roof < 480 * d; val bw = minOf(w - 40 * d, 430 * d); val x = (w - bw) / 2; var y = roof + (if (short) 36 else 60) * d
-        text(c, if (goal != null) (if (met) "Reto cumplido" else "Casi. Inténtalo otra vez") else if (r.record) "Nuevo récord" else "Terminaste", w / 2, y, 26 * d, pal.ink, Fonts.head); y += (if (short) 54 else 84) * d; text(c, r.big, w / 2, y, (if (short) 48 else 66) * d, pal.accentText, Fonts.head); y += 25 * d; text(c, r.sub, w / 2, y, 16 * d, pal.soft); y += 18 * d
+        text(c, r.title ?: if (goal != null) (if (met) "Reto cumplido" else "Casi. Inténtalo otra vez") else if (r.record) "Nuevo récord" else "Terminaste", w / 2, y, 26 * d, pal.ink, Fonts.head); y += (if (short) 54 else 84) * d; text(c, r.big, w / 2, y, (if (short) 48 else 66) * d, pal.accentText, Fonts.head); y += (if (r.big.any { it in "gjpq" }) 36 else 25) * d; text(c, r.sub, w / 2, y, 16 * d, pal.soft); y += 18 * d
         val bh = 50 * d; val rh = minOf(42 * d, (h - y - bh - 34 * d) / r.rows.size.coerceAtLeast(1)); fill(pal.panel); c.drawRoundRect(x, y, x + bw, y + rh * r.rows.size + 12 * d, 22 * d, 22 * d, p); y += 6 * d
-        for ((a, b) in r.rows) { val s = minOf(16 * d, rh * 0.42f); text(c, a, x + 18 * d, y + rh * 0.64f, s, pal.ink, Fonts.medium, Paint.Align.LEFT); text(c, b, x + bw - 18 * d, y + rh * 0.64f, s, pal.accentText, Fonts.bold, Paint.Align.RIGHT); y += rh }
+        for ((a, b) in r.rows) { val s = minOf(16 * d, rh * 0.42f); text(c, a, x + 18 * d, y + rh * 0.64f, s, pal.ink, Fonts.medium, Paint.Align.LEFT); for ((i, v) in b.split('\t').reversed().withIndex()) text(c, v, x + bw - 18 * d - i * 96 * d, y + rh * 0.64f, s, pal.accentText, Fonts.bold, Paint.Align.RIGHT); y += rh }
         y = minOf(y + 22 * d, h - bh - 8 * d); val g = 8 * d; val u = (bw - g * 2) / 3
         pill(c, x, y, u, bh, "Otra", true, PadButton.A) { go() }; pill(c, x + u + g, y, u, bh, "Opciones", false, PadButton.X) { stage = Stage.MENU }; pill(c, x + (u + g) * 2, y, u, bh, "Salir", false, PadButton.B) { onExit() }
     }
