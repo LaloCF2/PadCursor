@@ -49,13 +49,16 @@ class Thrill(private val sv: PadService, private val ears: Hearing) {
     private val again = object : Runnable { override fun run() { if (!on || held.isEmpty()) return; for (n in held) trigger(n, if (punch.kick == Kick.DIG) punch.soft else punch.hard * 0.8f, 45); h.postDelayed(this, gap) } }
 
     // ---- Sonido
-    private var top = 0.02f; private var slow = 0f; private var last = 0L; private val near = FloatArray(4); private var ni = 0; private var bassAt = 0L
+    private var top = 0.02f; private var slow = 0f; private var last = 0L; private val near = FloatArray(4); private var ni = 0; private var bassAt = 0L; private var lastE = 0f
     private fun heard(low: Float, mid: Float, high: Float, loud: Float) {
         if (!on) return; val now = SystemClock.uptimeMillis(); top = max(loud, top * 0.9997f).coerceAtLeast(0.02f)
         // Contra lo más fuerte del último minuto: así un paso no se siente igual que una explosión.
         val e = (loud / top).coerceIn(0f, 1f); val rise = e - near.min(); near[ni] = e; ni = (ni + 1) % near.size; val was = slow; slow += (e - slow) * 0.07f; val s = punch.sense
-        if (punch.ear && now - last > 95 && loud > 0.004f && rise > 0.42f - 0.34f * s && e > was * (1.75f - 0.5f * s)) {
-            last = now; val p = e.pow(0.7f)
+        val fresh = now - last > 95 && rise > 0.34f - 0.28f * s && e > was * (1.75f - 0.5f * s)
+        // El sonido llega en pedacitos de 20 ms: si el siguiente viene mucho más fuerte, el golpe se corrige sin esperar.
+        val grew = now - last < 95 && e > lastE * 1.3f && e > 0.5f
+        if (punch.ear && loud > 0.004f && (fresh || grew)) {
+            last = now; lastE = e; val p = e.pow(0.7f)
             if (held.isNotEmpty() && e < 0.93f) for (n in held) trigger(n, punch.soft * (0.5f + 0.5f * p), 50)
             else if (e > 0.62f) body(punch.hard * p, punch.hard * p * 0.7f, 90 + (110 * p).toInt()) else body(0f, punch.soft * p, 45)
         } else if (punch.bass && now - bassAt > 90 && now - last > 160) { bassAt = now; val v = low * e.pow(0.5f); if (v > 0.3f) body(punch.soft * (v - 0.2f) * 1.1f, 0f, 120) }
