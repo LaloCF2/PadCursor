@@ -801,7 +801,7 @@ def medida():
         def lee(f): g = subprocess.Popen(['adb', 'shell', 'timeout', '3', 'getevent', '-l', node], stdout=subprocess.PIPE, text=True); time.sleep(.8); f(); return [l.split()[-3:] for l in g.communicate(timeout=20)[0].splitlines() if 'SYN' not in l]
         o = lee(lambda: (pad.axis(lt=.5), time.sleep(.3), pad.axis(lt=0))); say(o); check('medio gatillo llega entero y del otro lado', any('GAS' in x[1] and int(x[2], 16) > 1000 for x in o) and not any('BRAKE' in x[1] for x in o))
         o = lee(lambda: pad.stick('l', 0, .8, .4)); v = [int(x[2], 16) for x in o if x[1] == 'ABS_Y']; say(v); check('el eje llega invertido', v and min(v) < 9000)
-    start(0, 0, 'joysticks --es app com.android.settings'); shot('medida_1'); sh('input', 'tap', '690', '1270'); time.sleep(.6); pad.axis(lt=.35); time.sleep(.3); shot('medida_gatillos'); pad.axis(lt=0); prefs(''); time.sleep(3)
+    start(0, 0, 'joysticks --es app com.android.settings'); shot('medida_1'); sh('input', 'tap', '822', '1305'); time.sleep(.6); pad.axis(lt=.35); time.sleep(.3); shot('medida_gatillos'); pad.axis(lt=0); prefs(''); time.sleep(3)
 def cancion_zip():
     import zipfile, wave, struct, math
     r = 22050; secs = 24; f = wave.open('/tmp/Inst.wav', 'wb'); f.setnchannels(1); f.setsampwidth(2); f.setframerate(r); b = bytearray()
@@ -859,7 +859,7 @@ def sentir():
     prefs(S('punch_com.android.settings', '0|0.4|0.9|0.5|0|SHOT|1|PAD')); time.sleep(5); ajustes(); k = len(pad.lights()); tiro(.3); time.sleep(.6); l = motores(k); say('gatillo', l[:10]); check('jalar el gatillo da un golpe', any(max(m) > 60 for m in l)); check('y se detiene', l and max(l[-1]) == 0)
     prefs(S('punch_com.android.settings', '0|0.4|0.9|0.5|0|DIG|1|PAD')); time.sleep(5); ajustes(); k = len(pad.lights()); tiro(1.6); time.sleep(.5); l = motores(k); n = sum(max(b) > 0 and max(a) == 0 for a, b in zip([(0, 0)] + l, l)); say('golpecitos', n, l[:16]); check(f'dejarlo da golpecitos ({n})', 3 <= n <= 9)
     prefs(S('punch_com.android.chrome', '1|0.35|0.95|0.55|0|OFF|1|PAD')); time.sleep(5); page(extra='#golpes'); pad.tap('R3'); pad.tap('A'); time.sleep(4); k = len(pad.lights()); time.sleep(8); l = motores(k); f = [max(m) for m in l]; say('oír', [x for x in notes().splitlines() if 'Oír lo que' in x][-2:], 'fuertes', sum(x > 150 for x in f), 'suaves', sum(0 < x < 110 for x in f), l[:30]); check('un golpe fuerte vibra fuerte', any(x > 150 for x in f)); check('uno suave vibra suave', any(0 < x < 110 for x in f)); check('entre golpes no vibra', f and f.count(0) > len(f) * .2)
-    start(0, 0, 'herramienta --ei at 28'); time.sleep(1); shot('sentir_hoja'); prefs(''); time.sleep(4)
+    start(0, 0, 'herramienta --ei at 28'); time.sleep(1); shot('sentir_hoja'); start(0, 0, 'sentir --es app com.android.chrome'); time.sleep(1); shot('sentir_juego'); pad.tap('R3'); pad.stick('l', 0, .9, .8); time.sleep(.5); shot('sentir_juego2'); pad.stick('l', 0, .9, 1.6); time.sleep(.5); shot('sentir_juego3'); prefs(''); time.sleep(4)
 def tiro(t): pad.r[9] = 255; pad.down('RT'); time.sleep(t); pad.r[9] = 0; pad.up('RT')
 
 
