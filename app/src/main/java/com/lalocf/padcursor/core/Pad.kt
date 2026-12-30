@@ -89,6 +89,7 @@ object Pad {
     private fun choose(next: InputDevice?): Boolean {
         val changed = next?.id != device?.id
         device = next
+        if (changed && next != null) PerPad.enter(next)
         if (next == null) reset()
         detected = PadKind.detect(next)
         val lights = runCatching { next?.lightsManager?.lights }.getOrNull().orEmpty()

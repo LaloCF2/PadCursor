@@ -85,7 +85,7 @@ class CursorPage(private val a: MainActivity) {
 
     fun build(): View {
         val prev = CursorPreview(a, a.pal).apply { kind = a.currentKind(); contentDescription = "Vista previa del cursor" }
-        val left = k.col(); left.addView(prev, k.lp(h = k.dp(if (a.widthDp >= 900) 260 else 170)))
+        val head = k.col().apply { addView(prev, k.lp(h = k.dp(if (a.widthDp >= 900) 240 else if (a.sideBySide) 150 else 136))) }; val left = k.col()
         val per = FrameLayout(a)
         fun sizes(kd: ScreenKind) {
             prev.kind = kd; per.removeAllViews()
@@ -94,33 +94,36 @@ class CursorPage(private val a: MainActivity) {
                 k.slider("Velocidad", 0.3f, 2.5f, Prefs.speed(kd), ::pct) { Prefs.setSpeed(kd, it) }))
         }
         sizes(a.currentKind())
-        left.addView(k.section("Tamaño y velocidad"), k.lp(top = 26))
-        left.addView(k.note("Cada pantalla guarda lo suyo y se aplica solo al cambiar."), k.lp(top = 4))
-        left.addView(k.panel(k.padded(k.choices(ScreenKind.values().toList(), a.currentKind(), { it.title }) { sizes(it) }), per), k.lp(top = 12))
-        left.addView(k.section("Qué cursor usar"), k.lp(top = 28)); left.addView(a.pointerPanel { a.show(Tab.CURSOR) }, k.lp(top = 12))
-        val right = k.col(k.section("Aspecto"))
-        right.addView(k.panel(
-            k.pick("Forma", CursorStyle.values().toList(), Prefs.style, { it.title }) { Prefs.style = it; prev.invalidate() },
+        left.addView(k.group("Forma", R.drawable.ic_cursor, Prefs.style.title, true, k.padded(CursorGrid(a, a.pal) { Prefs.style = it; prev.invalidate() })), k.lp())
+        left.addView(k.group("Tamaño y velocidad", R.drawable.ic_resize, "Cada pantalla guarda lo suyo", true, k.padded(k.choices(ScreenKind.values().toList(), a.currentKind(), { it.title }) { sizes(it) }), per), k.lp(top = 12))
+        val right = k.col()
+        right.addView(k.group("Color y efectos", R.drawable.ic_palette, "Color, estela y opacidad", true,
             k.padded(k.col(k.text("Color", 16.5, face = Fonts.medium)).apply { addView(k.note("La app y la luz del control también lo toman."), k.lp(top = 3)); addView(k.swatches(PadExtras.COLORS + 0xFF1B2B33.toInt(), Prefs.color) { a.setColor(it) }, k.lp(top = 12)) }),
             k.slider("Opacidad", 0.35f, 1f, Prefs.opacity, ::pct) { Prefs.opacity = it; prev.invalidate() },
             k.toggle("Estela al moverse", null, Prefs.trail) { Prefs.trail = it },
             k.toggle("Onda al hacer clic", null, Prefs.ripple) { Prefs.ripple = it },
             k.slider("Ocultar sin usarlo", 0f, 30f, Prefs.hideSeconds.toFloat(), { if (it < 1f) "Nunca" else "${it.toInt()} s" }) { Prefs.hideSeconds = it.toInt() },
-        ), k.lp(top = 12))
-        right.addView(k.section("Rendimiento"), k.lp(top = 28))
-        right.addView(k.panel(k.pick("El equipo trabaja", Perf.values().toList(), Prefs.perf, { it.title }, "Automático baja el ritmo si Android avisa que se está calentando. Fresco usa la mitad de los cuadros y quita la estela.") { Prefs.perf = it }), k.lp(top = 12))
-        return a.twoColumns("Cursor", left, right)
+        ), k.lp())
+        right.addView(k.group("Avanzado", R.drawable.ic_rocket, if (com.lalocf.padcursor.motor.Motor.ready) "Modo avanzado activo" else "Cursor del sistema y más", false, a.pointerPanel { a.show(Tab.CURSOR) }), k.lp(top = 12))
+        right.addView(k.group("Rendimiento", R.drawable.ic_speed, Prefs.perf.title, false, k.pick("El equipo trabaja", Perf.values().toList(), Prefs.perf, { it.title }, "Automático baja el ritmo si Android avisa que se está calentando. Fresco usa la mitad de los cuadros y quita la estela.") { Prefs.perf = it }), k.lp(top = 12))
+        return a.pinnedPage(head, left, right)
     }
 }
 
-/** En pantallas anchas, dos columnas; en el teléfono, una debajo de la otra. */
-fun MainActivity.twoColumns(title: String, left: View, right: View): View {
-    val out = kit.col(kit.title(title))
-    if (widthDp >= 900) out.addView(LinearLayout(this).apply {
-        addView(left, LinearLayout.LayoutParams(0, -2, 1f)); addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = kit.dp(28) })
-    }, kit.lp(top = 18))
-    else { out.addView(left, kit.lp(top = 16)); out.addView(right, kit.lp(top = 28)) }
-    return out
+/** Todas las formas del cursor, dibujadas como son. */
+@SuppressLint("ViewConstructor")
+class CursorGrid(ctx: Context, private val pal: Pal, private val onPick: (CursorStyle) -> Unit) : android.view.ViewGroup(ctx) {
+    private val d = resources.displayMetrics.density; private val cells = ArrayList<Cell>()
+    private inner class Cell(val s: CursorStyle) : View(context) {
+        private val painter = CursorPainter(); private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Fonts.medium; textAlign = Paint.Align.CENTER }; private val kit = Kit(context, pal)
+        init { isClickable = true; isFocusable = true; contentDescription = "Cursor ${s.title}"; paint(); setOnClickListener { onPick(s); cells.forEach { it.paint() } } }
+        fun paint() { val on = Prefs.style == s; isSelected = on; background = kit.pressable(kit.shape(if (on) withAlpha(pal.accent, 0.2f) else pal.raised, 18, if (on) pal.accent else 0, 2), 18); invalidate() }
+        override fun onDraw(c: Canvas) { val r = 15f * d; val o = if (s.tip) r * 0.95f else 0f; painter.draw(c, width / 2f - o, 33 * d - o, r, s, Prefs.color, 1f, 0f); p.textSize = 12.5f * d; p.color = if (Prefs.style == s) pal.accentText else pal.soft; c.drawText(s.title, width / 2f, height - 10 * d, p) }
+    }
+    init { CursorStyle.values().forEach { val v = Cell(it); cells.add(v); addView(v) } }
+    private fun n(w: Int) = (w / (74 * d)).toInt().coerceIn(3, 10); private val gap get() = (8 * d).toInt(); private val high get() = (84 * d).toInt()
+    override fun onMeasure(w: Int, h: Int) { val s = MeasureSpec.getSize(w); val n = n(s); val cw = (s - gap * (n - 1)) / n; cells.forEach { it.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(high, MeasureSpec.EXACTLY)) }; val rows = (cells.size + n - 1) / n; setMeasuredDimension(s, rows * (high + gap) - gap) }
+    override fun onLayout(ch: Boolean, l: Int, t: Int, r: Int, b: Int) { val n = n(r - l); val cw = (r - l - gap * (n - 1)) / n; cells.forEachIndexed { i, v -> val x = i % n * (cw + gap); val y = i / n * (high + gap); v.layout(x, y, x + cw, y + high) } }
 }
 
 /** Hoja para elegir qué hace un botón, una dirección o un espacio de la rueda. */
@@ -162,7 +165,7 @@ class WheelPage(private val a: MainActivity) {
     @SuppressLint("ClickableViewAccessibility")
     fun build(): View {
         val v = WheelView(a).apply { demo = true; contentDescription = "Tu rueda. Toca una opción para cambiarla" }
-        val high = k.dp(if (a.widthDp >= 900) 400 else 290)
+        val high = k.dp(if (a.widthDp >= 900) 360 else if (a.sideBySide) 190 else 236)
         lateinit var paper: Paper
         fun fit() { val w = paper.width.toFloat(); val h = paper.height.toFloat(); if (w > 0) v.radius = (if (v.linear) minOf(w * 0.285f, h * 0.6f) else minOf(h, w) * 0.44f) * (0.72f + 0.28f * Prefs.wheelSize.coerceAtMost(1f)) }
         paper = object : Paper(a, pal) { override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); post { fit() } } }.apply { addView(v, FrameLayout.LayoutParams(-1, -1)) }
@@ -172,9 +175,8 @@ class WheelPage(private val a: MainActivity) {
             if (e.actionMasked == MotionEvent.ACTION_UP) { val i = v.at(e.x, e.y); if (i >= 0) { val pg = page; a.pickBind("Rueda ${pg + 1}, espacio ${i + 1}", Prefs.wheel(pg, i)) { Prefs.setWheel(pg, i, it); v.load() }; a.onSheetClosed = { v.mark(-1) } } else v.mark(-1) }
             true
         }
-        val left = k.col(); left.addView(paper, k.lp(h = high))
-        left.addView(k.note("Toca una opción de la rueda para cambiarla por otra acción o por una app."), k.lp(top = 12))
-        left.addView(k.choices((0 until Prefs.WHEEL_PAGES).toList(), 0, { "Rueda ${it + 1}" }) { page = it; v.toPage(it) }, k.lp(top = 14))
+        val head = k.col().apply { addView(paper, k.lp(h = high)); addView(k.choices((0 until Prefs.WHEEL_PAGES).toList(), 0, { "Rueda ${it + 1}" }) { page = it; v.toPage(it) }, k.lp(top = 10)) }
+        val left = k.col(k.note("Toca una opción de la rueda para cambiarla por otra acción o por una app."))
         left.addView(k.button("Volver al contenido original", R.drawable.ic_undo) { Prefs.resetWheel(); v.load() }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(14) })
         val right = k.col(k.panel(
             k.pick("Estilo", WheelStyle.values().toList(), Prefs.wheelStyle, { it.title }) { Prefs.wheelStyle = it; v.load(); fit() },
@@ -182,7 +184,7 @@ class WheelPage(private val a: MainActivity) {
             k.slider("Tamaño", 0.6f, 1.6f, Prefs.wheelSize, ::pct) { Prefs.wheelSize = it; fit() },
             k.slider("Opacidad", 0.25f, 1f, Prefs.wheelOpacity, ::pct) { Prefs.wheelOpacity = it; v.invalidate() },
         ))
-        return a.twoColumns("Rueda", left, right)
+        return a.pinnedPage(head, right.apply { addView(left, k.lp(top = 14)) })
     }
 }
 
@@ -204,15 +206,13 @@ class KeyboardPage(private val a: MainActivity) {
         }
         fun re() { kbv.glass = Prefs.kbOpacity; kbv.restyle() }
         val paper = Paper(a, pal).apply { val m = k.dp(12); setPadding(m, m, m, m); addView(KeyboardHolder(a, kbv), FrameLayout.LayoutParams(-1, -2)) }
-        val left = k.col(); left.addView(paper, k.lp())
-        left.addView(k.note("Así se ve encima de una app clara y de una oscura. Toca las teclas para probarlo."), k.lp(top = 10))
-        left.addView(k.panel(
-            k.pick("Cómo se escribe", com.lalocf.padcursor.core.KbMode.values().toList(), Prefs.kbMode, { it.title }, if (Prefs.kbMode == com.lalocf.padcursor.core.KbMode.FLOWER) "Elige un pétalo con el joystick izquierdo y la letra con ${listOf(PadButton.X, PadButton.Y, PadButton.B, PadButton.A).joinToString { shortName(it) }}. Mantén el botón para el acento." else "Flor junta las letras en pétalos. Con práctica es más rápido que ir tecla por tecla.") { Prefs.kbMode = it; a.show(Tab.KEYBOARD) },
+        val left = k.col()
+        left.addView(k.group("Cómo se escribe", R.drawable.ic_keyboard, Prefs.kbMode.title, true,
+            k.pick("Forma de escribir", com.lalocf.padcursor.core.KbMode.values().toList(), Prefs.kbMode, { it.title }, if (Prefs.kbMode == com.lalocf.padcursor.core.KbMode.FLOWER) "Elige un pétalo con el joystick izquierdo y la letra con ${listOf(PadButton.X, PadButton.Y, PadButton.B, PadButton.A).joinToString { shortName(it) }}. Mantén el botón para el acento." else "Flor junta las letras en pétalos. Con práctica es más rápido que ir tecla por tecla.") { Prefs.kbMode = it; a.show(Tab.KEYBOARD) },
             k.pick("Ondas al escribir", com.lalocf.padcursor.core.Waves.values().toList(), Prefs.waves, { it.title }) { Prefs.waves = it; re() },
-        ), k.lp(top = 16))
-        left.addView(k.section("Estilos listos"), k.lp(top = 24)); left.addView(a.kbStyles { a.show(Tab.KEYBOARD) }, k.lp(top = 12))
-        left.addView(k.section("A tu gusto"), k.lp(top = 26))
-        left.addView(k.panel(
+        ), k.lp())
+        left.addView(k.section("Estilos listos"), k.lp(top = 22)); left.addView(a.kbStyles { a.show(Tab.KEYBOARD) }, k.lp(top = 12))
+        left.addView(k.group("Aspecto a tu gusto", R.drawable.ic_palette, "Tema ${Prefs.kbTheme.title.lowercase()}, teclas y letras", false,
             k.pick("Tema", KbTheme.values().toList(), Prefs.kbTheme, { it.title }) { Prefs.kbTheme = it; re() },
             k.slider("Opacidad", 0.15f, 1f, Prefs.kbOpacity, ::pct) { Prefs.kbOpacity = it; re() },
             k.pick("Teclas", KbKeys.values().toList(), Prefs.kbKeys, { it.title }) { Prefs.kbKeys = it; re() },
@@ -223,36 +223,34 @@ class KeyboardPage(private val a: MainActivity) {
             k.toggle("Fila de números", "Sin ella el teclado tapa menos.", Prefs.kbNumbers) { Prefs.kbNumbers = it; re() },
             k.toggle("Mostrar lo que escribes arriba", null, Prefs.kbPreview) { Prefs.kbPreview = it; re() },
             k.toggle("Pistas de los botones", null, Prefs.kbHints) { Prefs.kbHints = it; re() },
-        ), k.lp(top = 12))
+        ), k.lp(top = 14))
 
         val per = FrameLayout(a)
         fun size(kd: ScreenKind) { per.removeAllViews(); per.addView(k.slider("Tamaño", 0.5f, 1.7f, Prefs.kbSize(kd), ::pct) { Prefs.setKbSize(kd, it) }) }
         size(a.currentKind())
-        val right = k.col(k.section("Lugar y tamaño"))
-        right.addView(k.panel(
+        val right = k.col()
+        right.addView(k.group("Lugar y tamaño", R.drawable.ic_move, Prefs.kbPlace.title, false,
             k.pick("Dónde se pone", KbPlace.values().toList(), Prefs.kbPlace, { it.title }, "Automático busca el hueco donde se vea lo que escribes.") { Prefs.kbPlace = it },
             k.col().apply { addView(k.padded(k.choices(ScreenKind.values().toList(), a.currentKind(), { it.title }) { size(it) }, b = 0), k.lp()); addView(per, k.lp()) },
             k.row(k.icon(R.drawable.ic_move, pal.accentText, 24), k.note("Con el teclado abierto, mantén ${Pad.kind.name(PadButton.R3)} para moverlo, cambiar su tamaño y su transparencia con el control. También puedes arrastrarlo del asa.").apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(14) } }).apply { setPadding(k.dp(18), k.dp(15), k.dp(18), k.dp(15)) },
-        ), k.lp(top = 12))
-        right.addView(k.section("Al escribir"), k.lp(top = 28))
-        right.addView(k.panel(
+        ), k.lp())
+        right.addView(k.group("Al escribir", R.drawable.ic_text, "Sugerencias y cuándo se abre", true,
             k.toggle("Abrir al tocar un campo de texto", "Solo cuando el clic viene del control.", Prefs.autoKeyboard) { Prefs.autoKeyboard = it },
             k.toggle("Esconder el teclado normal", "Mientras usas el control. Al pausar o desconectarlo, vuelve.", Prefs.hideSystemKeyboard) { Prefs.hideSystemKeyboard = it },
             k.toggle("Sugerencias de palabras", null, Prefs.suggestions) { Prefs.suggestions = it; re() },
+            k.toggle("Siguiente palabra", "Al terminar una, propone la que sigue según cómo escribes tú.", Prefs.nextWord) { Prefs.nextWord = it },
             k.toggle("Aprender mis palabras", "Se guardan solo en este dispositivo. Nunca en contraseñas.", Prefs.learnWords) { Prefs.learnWords = it },
+            k.link("Olvidar lo aprendido", "Borra las palabras y frases que fue guardando.", R.drawable.ic_trash) { Prefs.learned = emptySet(); com.lalocf.padcursor.service.Follow.forget(a); android.widget.Toast.makeText(a, "Listo, empieza de cero", android.widget.Toast.LENGTH_SHORT).show() },
         ), k.lp(top = 12))
-        right.addView(k.section("Frases rápidas"), k.lp(top = 28))
-        right.addView(k.note("Salen en la página Editar del teclado."), k.lp(top = 4))
         val now = Prefs.phrases.toMutableList(); while (now.size < 4) now.add("")
-        right.addView(k.panel(*(0..3).map { i -> a.field("Frase ${i + 1}", now[i]) { now[i] = it.take(80); Prefs.phrases = now } }.toTypedArray()), k.lp(top = 12))
-        right.addView(k.section("Botones al escribir"), k.lp(top = 28))
+        right.addView(k.group("Frases rápidas", R.drawable.ic_paste, "Salen en la página Editar del teclado", false, *(0..3).map { i -> a.field("Frase ${i + 1}", now[i]) { now[i] = it.take(80); Prefs.phrases = now } }.toTypedArray()), k.lp(top = 12))
         val tips = Grid(a, k.dp(210), k.dp(4), 2)
         listOf(PadButton.A to "Escribir. Mantén en una vocal para el acento", PadButton.X to "Borrar", PadButton.Y to "Espacio", PadButton.B to "Cerrar", PadButton.L3 to "Mayúsculas", PadButton.LT to "Símbolos",
             PadButton.LB to "Mover en el texto, con ${Pad.kind.label(PadButton.RB)}", PadButton.SELECT to "Copiar, pegar y más", PadButton.START to "Intro, buscar o enviar", PadButton.RT to "Clic con el cursor", PadButton.R3 to "Arriba o abajo. Mantén para acomodarlo").forEach { (b, t) ->
             tips.addView(k.row(FrameLayout(a).apply { layoutParams = LinearLayout.LayoutParams(k.dp(54), k.dp(32)); addView(k.glyph(b, 30), FrameLayout.LayoutParams(k.dp(if (b.face) 30 else 50), k.dp(30), Gravity.CENTER)) }, k.text(t, 15).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(10) } }).apply { setPadding(k.dp(4), k.dp(8), k.dp(8), k.dp(8)) })
         }
-        right.addView(tips, k.lp(top = 8))
-        return a.twoColumns("Teclado", left, right)
+        right.addView(k.group("Botones al escribir", R.drawable.ic_buttons, "Qué hace cada uno con el teclado abierto", false, k.padded(tips, h = 12, t = 4, b = 8)), k.lp(top = 12))
+        return a.pinnedPage(paper, left, right)
     }
 }
 /** Campo de texto dentro de un panel. */
@@ -283,6 +281,8 @@ class AppsPage(private val a: MainActivity) {
             k.slider("Velocidad del cursor aquí", 0.3f, 2.5f, Prefs.appSpeed(r.pkg), ::pct) { Prefs.setAppSpeed(r.pkg, Math.round(it * 20) / 20f); done() },
             k.link("Botones en esta app", Prefs.appKeys(r.pkg).size.let { if (it == 0) "Iguales que siempre." else if (it == 1) "1 cambiado." else "$it cambiados." }, R.drawable.ic_app_keys) { a.appKeys(r.pkg) },
             k.pick("Cruceta aquí", listOf<DpadMode?>(null) + DpadMode.values(), Prefs.appDpad(r.pkg), { it?.title ?: "Igual que siempre" }) { Prefs.setAppDpad(r.pkg, it); done() },
+            k.pick("Modo película aquí", listOf<Boolean?>(null, true, false), Prefs.appFilm(r.pkg), { when (it) { null -> "Automático"; true -> "Sí"; else -> "Nunca" } }, "Con un video a toda la pantalla, los botones pausan, adelantan y cambian el volumen.") { Prefs.setAppFilm(r.pkg, it); done() },
+            k.link("Avisos en el control", if (Prefs.alertLine(r.pkg) == null) "Que vibre o destelle cuando te llegue algo." else "Encendidos.", R.drawable.ic_ring) { a.alertSheet(r.pkg) },
             k.pick("Giro del control aquí", listOf<GameGyro?>(null) + GameGyro.values(), Prefs.appGyro(r.pkg), { it?.title ?: "Igual que siempre" }, "Solo en modo juego, con un control que tenga giroscopio y el modo avanzado.") { Prefs.setAppGyro(r.pkg, it); done() },
             k.toggle("Siempre en el cambiador de apps", null, r.pkg in Prefs.pinned) { Prefs.pinned = if (it) Prefs.pinned + r.pkg else Prefs.pinned - r.pkg; done() },
             if (r.pkg in Prefs.touchApps()) k.link("Botones sobre la pantalla", "Cambiarlos o quitarlos.", R.drawable.ic_touch) { a.touchApp(r.pkg) } else k.link("Poner botones sobre la pantalla", "Si solo se puede tocar, para manejarla con el control.", R.drawable.ic_touch) { a.editTouch(r.pkg) },

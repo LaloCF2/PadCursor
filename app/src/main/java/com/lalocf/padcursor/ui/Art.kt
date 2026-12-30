@@ -93,6 +93,9 @@ class TileArt(ctx: Context, private val pal: Pal, private val kind: Tile) : View
 /** Pila del control con su nivel. */
 @SuppressLint("ViewConstructor")
 class BatteryView(ctx: Context, private val ink: Int, private val back: Int) : View(ctx) {
+    private var shown = -2f; private val l: () -> Unit = { val v = Pad.battery + if (Pad.charging) 2f else 0f; if (v != shown) { shown = v; postInvalidate() } }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Pad.listen(l) }
+    override fun onDetachedFromWindow() { Pad.unlisten(l); super.onDetachedFromWindow() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(c: Canvas) {
         val h = height.toFloat(); val w = width - h * 0.14f; val r = h * 0.3f

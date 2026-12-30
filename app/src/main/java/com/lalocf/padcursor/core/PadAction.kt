@@ -70,6 +70,7 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     PREVIOUS("Anterior", R.drawable.ic_prev, ActionGroup.MEDIA),
     FORWARD("Adelantar 10 segundos", R.drawable.ic_forward, ActionGroup.MEDIA),
     REWIND("Regresar 10 segundos", R.drawable.ic_rewind, ActionGroup.MEDIA),
+    FILM("Modo película sí o no", R.drawable.ic_film, ActionGroup.MEDIA),
 
     WHEEL("Rueda de herramientas", R.drawable.ic_wheel, ActionGroup.PAD),
     HELP("Ver mis atajos", R.drawable.ic_help, ActionGroup.PAD),
@@ -87,6 +88,8 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
     MACRO_REC("Grabar una macro", R.drawable.ic_record, ActionGroup.PAD),
     MACRO("Repetir una macro", R.drawable.ic_macro, ActionGroup.PAD),
     PAD_VIEW("Control en pantalla sí o no", R.drawable.ic_pad_view, ActionGroup.PAD),
+    GAME_PANEL("Panel de juego sí o no", R.drawable.ic_gauge, ActionGroup.PAD),
+    FIND_PAD("Encontrar mi control", R.drawable.ic_find, ActionGroup.PAD),
     PAUSE("Pausar PadCursor", R.drawable.ic_pause, ActionGroup.PAD),
     OPEN_APP("Abrir PadCursor", R.drawable.ic_gamepad, ActionGroup.PAD),
     OPEN_OTHER("Abrir una app", R.drawable.ic_app, ActionGroup.PAD),

@@ -20,6 +20,8 @@ class Gear(val type: GearType, val device: InputDevice) {
     companion object {
         /** Batería leída por Bluetooth, según el nombre del equipo. */
         val bluetooth = HashMap<String, Float>()
+        /** Versión interna leída por Bluetooth: "la del identificador|la escrita". */
+        val versions = HashMap<String, String>()
         fun level(d: InputDevice): Float {
             val b = runCatching { d.batteryState }.getOrNull()?.takeIf { it.isPresent }?.capacity ?: -1f
             // Algunos dicen que sí informan pero siempre mandan cero: entonces manda lo leído por Bluetooth.

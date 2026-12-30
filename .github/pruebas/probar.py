@@ -37,12 +37,12 @@ time.sleep(45); sh('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_
 
 class PadSim:
     AX = dict(lx=0, ly=1, rx=2, ry=5, rt=9, lt=10, hx=16, hy=17)
-    KEY = dict(A=304, B=305, X=307, Y=308, LB=310, RB=311, SELECT=314, START=315, L3=317, R3=318)
+    KEY = dict(A=304, B=305, X=307, Y=308, LB=310, RB=311, SELECT=314, START=315, L3=317, R3=318, MODE=316)
     def __init__(s, id=1):
         s.id = id; s.p = subprocess.Popen(['adb', 'shell', 'uinput', '-'], stdin=subprocess.PIPE, text=True)
         st = dict(value=0, minimum=-32768, maximum=32767, fuzz=0, flat=0, resolution=0); tr = dict(st, minimum=0, maximum=1023); ht = dict(st, minimum=-1, maximum=1)
         s.send(dict(id=id, command='register', name='Xbox Wireless Controller', vid=0x045e, pid=0x0b13, bus='bluetooth',
-            configuration=[dict(type=100, data=[1, 3]), dict(type=101, data=list(s.KEY.values()) + [316]), dict(type=103, data=list(s.AX.values()))],
+            configuration=[dict(type=100, data=[1, 3]), dict(type=101, data=list(s.KEY.values())), dict(type=103, data=list(s.AX.values()))],
             abs_info=[dict(code=c, info=tr if k in ('lt', 'rt') else ht if k in ('hx', 'hy') else st) for k, c in s.AX.items()]))
         time.sleep(3)
     def send(s, d): s.p.stdin.write(json.dumps(d) + '\n'); s.p.stdin.flush()
@@ -180,7 +180,7 @@ def xbox():
     prefs(B('motor', False)); service(False); start(); shot('sin_activar'); service(True); pad = PadSim(); start()
     pid, bound = alive(); check('el servicio queda conectado', bound); check('reconoce el mando de Xbox', ', XBOX.' in notes())
     pad.axis(rx=.6, ry=.5); time.sleep(.3); shot('inicio_xbox'); pad.axis(rx=0, ry=0)
-    for i in range(9): start(1, i); shot(f'control_{i}')
+    for i in range(11): start(1, i); shot(f'control_{i}')
     for i in (2, 3, 4, 5): start(i); shot(f'pagina_{i}')
     start(0); pad.stick('l', 0, .9, 1.6); shot('inicio_abajo')
 
@@ -245,12 +245,12 @@ def atajos():
     import math
     for i in range(110): pad.axis(lx=.8 * math.cos(i / 6), ly=.8 * math.sin(i / 6), rx=.9 * math.cos(i / 6), ry=.9 * math.sin(i / 6)); time.sleep(.05)
     shot('calibrando'); pad.axis(lx=0, ly=0, rx=0, ry=0); time.sleep(2); shot('calibrado'); x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); say([l for l in x.splitlines() if 'cal_' in l]); check('calibrar guarda el alcance de los joysticks', 'cal_' in x)
-    start(1, 7); pad.axis(rx=.6, ry=-.3, lt=.6); time.sleep(.3); shot('probar_moviendo'); pad.axis(rx=0, ry=0, lt=0); start(0, 0, 'perfiles'); shot('perfiles')
+    start(1, 9); pad.axis(rx=.6, ry=-.3, lt=.6); time.sleep(.3); shot('probar_moviendo'); pad.axis(rx=0, ry=0, lt=0); start(0, 0, 'perfiles'); shot('perfiles')
     sh('input', 'tap', '500', '1414'); time.sleep(1.5); shot('perfil_campo'); pad.tap('Y'); time.sleep(.6); pad.tap('A'); pad.tap('A'); shot('perfil_nombre'); pad.tap('B'); time.sleep(.8); shot('perfil_listo'); sh('input', 'tap', '600', '1563'); time.sleep(1.5); shot('perfil_guardado')
     x = root(f'cat /data/data/{PKG}/shared_prefs/perfiles.xml'); say(x[:600]); check('el perfil se guarda', 'gg' in x.lower())
     sh(*LISTA); time.sleep(2.5); pad.down('SELECT'); time.sleep(.1); pad.tap('L3'); pad.up('SELECT'); time.sleep(.5); shot('perfil_cambia')
     prefs(B('motor', False) + FL('magnet', 1.0)); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.stick('r', .3, .4, .35); time.sleep(.6); shot('iman')
-    for n, y in ((2, .9), (2, 1.8), (6, .9), (4, .9)): start(1, n); pad.stick('l', 0, .9, y); shot(f'control_{n}_abajo_{y}')
+    for n, y in ((2, .9), (2, 1.8), (7, .9), (6, .9), (1, 1.2)): start(1, n); pad.stick('l', 0, .9, y); shot(f'control_{n}_abajo_{y}')
 
 def playstation():
     global pad
@@ -263,9 +263,9 @@ def playstation():
     pad.axis(rx=.5, ry=-.4); time.sleep(.4); shot('inicio_ps4'); pad.axis(rx=0, ry=0)
     c = pad.lights(); say('luz', c[-4:]); check('la luz toma el color del cursor (naranja)', any(r > 120 and g < r and b < 60 for (r, g, b), _ in c))
     pad.tap('A'); time.sleep(.3); say('vibración', [m for _, m in pad.lights()][-6:]); check('el mando vibra al hacer clic', any(max(m) > 0 for _, m in pad.lights()))
-    for i in (0, 4, 5, 6, 7): start(1, i); shot(f'ps4_control_{i}')
-    start(1, 5); pad.stick('l', 0, .9, 1.2); shot('ps4_giro_abajo')
-    start(1, 4, 'colores'); time.sleep(1.5); shot('igualar_colores'); check('igualar colores empieza en rojo puro', pad.lights()[-1][0][0] > 150 and max(pad.lights()[-1][0][1:]) < 8)
+    for i in (0, 6, 4, 7, 8, 9): start(1, i); shot(f'ps4_control_{i}')
+    start(1, 4); pad.stick('l', 0, .9, 1.2); shot('ps4_giro_abajo')
+    start(1, 6, 'colores'); time.sleep(1.5); shot('igualar_colores'); check('igualar colores empieza en rojo puro', pad.lights()[-1][0][0] > 150 and max(pad.lights()[-1][0][1:]) < 8)
     # Pad táctil: mover, presionar y dos dedos
     sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(3); pad.tap('R3'); shot('pad_antes')
     pad.swipe(400, 300, 1300, 600); pad.swipe(400, 300, 1000, 500); shot('pad_movio')
@@ -293,7 +293,7 @@ def luces():
     """Los colores deben terminar exactos, aunque el control pierda avisos en el camino."""
     for name, c, good in (('blanco', -1, lambda r, g, b: r > 150 and .72 < g / r < .88 and .62 < b / r < .78), ('azul', -16776961, lambda r, g, b: b > 150 and r < 12 and g < 12), ('morado', -5242625, lambda r, g, b: b > 150 and r > 40 and g < 12)):
         prefs(B('motor', False) + S('lightMode', 'FIXED') + IN('lightColor', c)); time.sleep(4); l = pad.lights(); say(name, l[-6:]); check(f'la luz termina en {name}', l and good(*l[-1][0]))
-    start(1, 4); shot('luz_fija')
+    start(1, 6); shot('luz_fija')
 
 def suave():
     for name, d in (('banda_vertical', dict(ly=.8)), ('banda_lenta', dict(ly=.35))):
@@ -427,8 +427,9 @@ PAGE = b"""<!doctype html><meta name=viewport content="width=device-width,user-s
 let q=[],k=devicePixelRatio;const put=e=>{q.push(e)};setInterval(()=>{if(q.length){fetch('/r',{method:'POST',body:JSON.stringify(q)});q=[]}},60);
 for(const n of ['touchstart','touchmove','touchend','touchcancel'])addEventListener(n,e=>{if(e.target.id=='t')return;put({n,t:Math.round(e.timeStamp),c:e.touches.length,p:[...e.changedTouches].map(a=>[a.identifier,Math.round(a.clientX*k),Math.round(a.clientY*k)])});e.preventDefault();o.innerHTML=[...e.touches].map(a=>`<i style="left:${a.clientX}px;top:${a.clientY}px"></i>`).join('')},{passive:false});
 addEventListener('keydown',e=>{if(!['Control','Shift','Alt','Meta'].includes(e.key))put({n:'tecla',v:(e.ctrlKey?'C':'')+(e.shiftKey?'S':'')+(e.altKey?'A':'')+e.key.toLowerCase()})});document.onvisibilitychange=()=>put({n:'vista',v:document.visibilityState});
-if(location.hash=='#son'){const s=8000*120,b=new DataView(new ArrayBuffer(44+s)),w=(o,x)=>[...x].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));w(0,'RIFF');b.setUint32(4,36+s,1);w(8,'WAVEfmt ');b.setUint32(16,16,1);b.setUint16(20,1,1);b.setUint16(22,1,1);b.setUint32(24,8000,1);b.setUint32(28,8000,1);b.setUint16(32,1,1);b.setUint16(34,8,1);w(36,'data');b.setUint32(40,s,1);for(let i=0;i<s;i++)b.setUint8(44+i,128+(i%40<20?6:-6));
-const a=new Audio(URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'})));addEventListener('touchend',()=>{a.play();const m=navigator.mediaSession;m.metadata=new MediaMetadata({title:'Prueba'});m.setActionHandler('seekto',e=>{a.currentTime=e.seekTime;put({n:'seekto',v:e.seekTime})});m.setActionHandler('seekforward',()=>put({n:'mas'}));setInterval(()=>{if(a.duration)m.setPositionState({duration:a.duration,position:a.currentTime});put({n:'pos',v:a.currentTime})},500)},{once:true})}
+if(['#son','#cine'].includes(location.hash)){const s=8000*120,b=new DataView(new ArrayBuffer(44+s)),w=(o,x)=>[...x].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));w(0,'RIFF');b.setUint32(4,36+s,1);w(8,'WAVEfmt ');b.setUint32(16,16,1);b.setUint16(20,1,1);b.setUint16(22,1,1);b.setUint32(24,8000,1);b.setUint32(28,8000,1);b.setUint16(32,1,1);b.setUint16(34,8,1);w(36,'data');b.setUint32(40,s,1);for(let i=0;i<s;i++)b.setUint8(44+i,128+(i%40<20?6:-6));
+const a=new Audio(URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'})));addEventListener('touchend',()=>{a.play();const m=navigator.mediaSession;m.metadata=new MediaMetadata({title:'Prueba'});m.setActionHandler('seekto',e=>{a.currentTime=e.seekTime;put({n:'seekto',v:e.seekTime})});m.setActionHandler('seekforward',()=>put({n:'mas'}));for(const n of ['play','pause'])a.addEventListener(n,()=>put({n}));setInterval(()=>{if(a.duration)m.setPositionState({duration:a.duration,position:a.currentTime});put({n:'pos',v:a.currentTime})},500)},{once:true})}
+if(location.hash=='#cine'){addEventListener('touchend',()=>{document.documentElement.requestFullscreen()},{once:true})}
 t.oninput=()=>put({n:'texto',v:t.value});const di=()=>{if(innerWidth)put({n:'lista',w:innerWidth*k,h:innerHeight*k,y:Math.round((screen.height-innerHeight)*k)})};di();setTimeout(di,900)</script>"""
 CH = 'com.android.chrome'
 def web():
@@ -537,10 +538,11 @@ def ventanas():
     pad.tap('R3'); cx = b0 and b0[0] <= 960 <= b0[2] and b0[1] <= 540 <= b0[3]; say('cursor sobre la ventana', cx)
     hold = lambda: (pad.down('START'), time.sleep(.1), pad.axis(lt=1), time.sleep(.4)); free = lambda: (pad.axis(lt=0), time.sleep(.1), pad.up('START'), time.sleep(.6))
     hold(); pad.axis(rx=.5, ry=.3); time.sleep(.5); pad.axis(rx=0, ry=0); time.sleep(.8); b1 = bounds(); shot('ventana_movida'); pad.axis(lx=.7, ly=-.5); time.sleep(.5); pad.axis(lx=0, ly=0); time.sleep(.8); b2 = bounds(); shot('ventana_grande')
-    pad.dpad(-1, 0); time.sleep(.6); time.sleep(1); b3 = bounds(); shot('ventana_media'); pad.dpad(0, -1); time.sleep(.6); b4 = bounds(); pad.dpad(0, 1); time.sleep(.6); b5 = bounds(); free()
+    pad.dpad(-1, 0); time.sleep(.6); time.sleep(1); b3 = bounds(); shot('ventana_media'); pad.dpad(-1, 0); time.sleep(1.2); b3b = bounds(); pad.dpad(1, 0); time.sleep(1.2); b3c = bounds(); shot('ventana_tercio_centro'); pad.dpad(1, 0); time.sleep(.8); pad.dpad(0, -1); time.sleep(1.2); b3d = bounds(); shot('ventana_esquina'); pad.dpad(0, -1); time.sleep(1.2); b4 = bounds(); pad.dpad(0, 1); time.sleep(1.2); b5 = bounds(); free(); say('tercios', b3b, b3c, b3d)
     say('ventana', b0, b1, b2, b3, b4, b5, [l for l in notes().splitlines() if 'entana' in l][-4:])
     wd = lambda b: b[2] - b[0]
     check('la ventana se mueve sin cambiar de tamaño', b0 and b1 and b1[0] > b0[0] + 20 and abs(wd(b1) - wd(b0)) < 4); check('el otro joystick le cambia el tamaño', b1 and b2 and wd(b2) > wd(b1) + 20 and b2[3] - b2[1] < b1[3] - b1[1] - 10)
+    check('un tercio, y al centro', b3b and abs(wd(b3b) - 640) < 8 and b3b[0] < 5 and abs(wd(b3c) - 640) < 8 and abs(b3c[0] - 640) < 8); check('la esquina de arriba a la derecha', b3d and abs(wd(b3d) - 640) < 8 and b3d[0] > 1270 and b3d[3] - b3d[1] < 560)
     check('la cruceta la acomoda a la mitad', b3 and abs(wd(b3) - 960) < 8 and b3[0] < 5); check('a toda la pantalla y de regreso', b4 and wd(b4) > 1900 and b5 and wd(b5) < 1900)
     # Acomodos: dos ventanas, guardarlas, moverlas y abrirlas otra vez.
     prefs(svc); time.sleep(5); abrir(); sh('am', 'start', '--display', str(d), '--windowingMode', '5', '-n', f'{PKG}/.ui.MainActivity') if False else sh('am', 'start', '--display', str(d), '--windowingMode', '5', '-a', 'android.intent.action.VIEW', '-d', 'http://localhost:8765/', '-p', CH); time.sleep(5)
@@ -631,8 +633,106 @@ def videopad():
     box = lambda f: Image.open(f).convert('RGB').crop((280, 1950, 800, 2330)); a = box(shot('video_juego_quieto')); pad.axis(lx=-.9, ly=.3, lt=1, hx=1, hy=0); pad.down('Y'); time.sleep(.4); b0 = box(shot('video_juego_pronto')); time.sleep(.6); b = box(shot('video_juego')); pad.up('Y'); pad.axis(lx=0, ly=0, lt=0, hx=0, hy=0)
     d = sum(1 for p, q in zip(a.getdata(), b.getdata()) if sum(abs(i - j) for i, j in zip(p, q)) > 60); say('puntos distintos', d, 'al principio', sum(1 for p, q in zip(a.getdata(), b0.getdata()) if sum(abs(i - j) for i, j in zip(p, q)) > 60)); check('en un juego se ven también joysticks y cruceta', d > 2500)
 
+def valor(k):
+    x = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); m = [l.strip() for l in x.splitlines() if f'name="{k}"' in l]; return m[0] if m else ''
+def quita():
+    global pad
+    (pad.off if hasattr(pad, 'off') else lambda: (pad.p.terminate(), time.sleep(2.5)))()
+def flechas(f):
+    """Puntos blancos cerca del cursor naranja: la flecha de Android trae orilla blanca y es mucho más grande que el punto del centro."""
+    from PIL import Image
+    im = Image.open(f).convert('RGB'); w, h = im.size; o = [(i % w, i // w) for i, (r, g, b) in enumerate(im.getdata()) if r > 215 and 95 < g < 175 and b < 90]
+    if not o: return -1, None
+    cx = sum(p[0] for p in o) / len(o); cy = sum(p[1] for p in o) / len(o); c = im.crop((int(cx - 20), int(cy - 20), int(cx + 60), int(cy + 80))); return sum(1 for r, g, b in c.getdata() if min(r, g, b) > 235), (int(cx), int(cy))
+def padunico():
+    """El pad de PlayStation mueve un solo cursor."""
+    global pad
+    quita(); pad = Ds4()
+    for motor in (False, True):
+        tag = 'avanzado' if motor else 'normal'; prefs(B('motor', motor)); time.sleep(5); page(); pad.stick('r', .3, .2, .3); time.sleep(.4); a = flechas(shot(f'pad_{tag}_joystick'))
+        pad.swipe(500, 300, 900, 450); pad.swipe(500, 300, 800, 420); b = flechas(shot(f'pad_{tag}_mueve')); pad.swipe(900, 500, 700, 380); c = flechas(shot(f'pad_{tag}_mueve2')); say(tag, 'blancos', a, b, c); check(f'pad {tag}: el cursor se mueve', b[1] and c[1] and abs(b[1][0] - c[1][0]) > 30)
+        check(f'pad {tag}: no sale la flecha de Android', b[0] >= 0 and b[0] < a[0] + 60 and c[0] < a[0] + 60)
+        HITS[:] = [dict(n='-')]; pad.touch(0, 900, 500, True); time.sleep(.08); pad.touch(0); g = got('touchstart'); say('toque', g); check(f'pad {tag}: un toque hace clic', len(g) == 1)
+        HITS[:] = [dict(n='-')]; pad.touch(0, 900, 500, True); time.sleep(.1); pad.tap('PAD'); pad.touch(0); g = got('touchstart'); say('presionar', g); check(f'pad {tag}: presionarlo hace un solo clic', len(g) == 1)
+        sh(*LISTA); time.sleep(3); pad.tap('R3'); a = shot('pad_dos_antes'); pad.swipe(500, 800, 500, 250, .5, two=True); time.sleep(.8); check(f'pad {tag}: dos dedos desplazan', diff(a, shot('pad_dos_despues')) > .03)
+    say([l for l in notes().splitlines() if 'Pad t' in l or 'lecha' in l][-6:])
+def deslizar():
+    """Mantener A y deslizar con el joystick izquierdo."""
+    for motor in (True, False):
+        tag = 'avanzado' if motor else 'normal'; prefs(B('motor', motor) + FL('dragMs', 200.0)); time.sleep(4); page(); pad.tap('R3'); HITS[:] = [dict(n='-')]
+        pad.down('A'); time.sleep(.35); pad.axis(ly=-.8); time.sleep(.5); shot(f'deslizar_{tag}'); pad.axis(ly=0); time.sleep(.1); pad.up('A'); time.sleep(1.5); g = got('touchstart', 'touchmove', 'touchend'); ys = [p[2] for e in g for p in e['p']]; say(tag, len(g), ys[:1], min(ys or [0]))
+        check(f'mantener A y el izquierdo deslizan ({tag})', ys and ys[0] - min(ys) > 150); HITS[:] = [dict(n='-')]; pad.stick('l', 0, -.8, .3); check(f'al soltar, el izquierdo ya no arrastra ({tag})', not any(e['n'] == 'touchmove' and motor for e in got('touchmove')))
+def largos():
+    """Atajos que se mantienen, con gatillos y en cualquier orden."""
+    vol = lambda: int(re.findall(r'volume is (\d+)', sh('cmd', 'media_session', 'volume', '--stream', '3', '--get'))[-1]); sh('cmd', 'media_session', 'volume', '--stream', '3', '--set', '5')
+    prefs(B('motor', False) + S('list_comboLines', 'MODE|gt2500|MUTE&#10;LT+UP||VOL_UP&#10;LT+Y||VOL_DOWN&#10;LB+RB|t800|KEYBOARD') + IN('combosV', 4)); time.sleep(3); ajustes(); a0 = act(); v = vol()
+    pad.axis(lt=1); time.sleep(.2); pad.axis(hx=0, hy=-1); time.sleep(.12); pad.axis(hx=0, hy=0); time.sleep(.5); v1 = vol(); pad.tap('Y'); v2 = vol(); pad.axis(lt=0); time.sleep(.4); say('gatillo', v, v1, v2); check('gatillo y cruceta suben el volumen', v1 == v + 1); check('gatillo y botón lo bajan', v2 == v)
+    pad.down('Y'); time.sleep(.04); pad.axis(lt=1); time.sleep(.15); pad.up('Y'); pad.axis(lt=0); time.sleep(.5); check('casi a la vez no importa el orden', vol() == v - 1)
+    pad.down('MODE'); time.sleep(1.3); shot('cuenta_atras'); pad.up('MODE'); time.sleep(1); check('soltar antes cancela', act() == a0 and vol() == v - 1); pad.down('MODE'); time.sleep(3); pad.up('MODE'); time.sleep(.5); check('mantener el central hace su atajo', vol() == 0 and act() == a0); shot('central_mantenido')
+    sh('cmd', 'media_session', 'volume', '--stream', '3', '--set', '5'); pad.tap('MODE'); time.sleep(1.5); check('un toque corto hace lo de siempre', act() != a0)
+    ajustes(); pad.down('LB'); time.sleep(.1); pad.down('RB'); time.sleep(1.1); pad.up('RB'); pad.up('LB'); time.sleep(.6); shot('dos_mantenidos')
+    start(1, 1); shot('atajos_pagina'); start(1, 1, 'listos'); time.sleep(.6); shot('atajos_listos'); start(1, 1, 'combinacion'); pad.down('MODE'); time.sleep(.2); pad.up('MODE'); time.sleep(.4); shot('atajo_uno_solo')
+def vivo():
+    """La batería cambia sola en la pantalla y las vistas previas se quedan arriba."""
+    global pad
+    if not isinstance(pad, Ds4): quita(); pad = Ds4()
+    pad.r[30] = 9; prefs(''); time.sleep(4); start(1, 7); time.sleep(1.5); a = shot('bateria_antes'); pad.r[30] = 4; time.sleep(8); b = shot('bateria_despues'); say('batería', diff(a, b, (0, 100, 540, 560))); check('la batería se actualiza sola', diff(a, b, (0, 100, 540, 560)) > .002)
+    for t, s in ((1, 2), (1, 0), (1, 6), (2, 0), (3, 0), (4, 0)): start(t, s); pad.tap('R3'); a = shot(f'fijo_{t}_{s}'); pad.stick('l', 0, .9, 1); time.sleep(.5); b = shot(f'fijo_{t}_{s}_abajo'); say(t, s, 'arriba', diff(a, b, (60, 150, 1000, 420)), 'abajo', diff(a, b, (0, 1300, 1080, 2050))); check(f'la vista previa no se mueve ({t}, {s})', diff(a, b, (0, 1300, 1080, 2050)) > .02)
+    start(1, 8); shot('mis_controles'); start(1, 0, 'secciones'); shot('secciones')
+def focos():
+    """Un control sin foco azul: el azul no debe salir rojo."""
+    global pad
+    if not isinstance(pad, Ds4): quita(); pad = Ds4()
+    prefs(''); time.sleep(4); start(1, 6, 'focos'); time.sleep(1.5); shot('foco_1'); c = pad.lights()[-1]; say(c); check('prende solo el rojo', c[0][0] > 200 and max(c[0][1:]) < 6)
+    d = '054c_05c4'; k = [l for l in notes().splitlines() if 'Control' in l][-1]
+    import re as _r; ids = _r.findall(r'054c:([0-9a-f]{4})', sh('dumpsys', 'input').lower()); pid = '09cc' if 'vendor=0x054c, product=0x09cc' in sh('dumpsys', 'input') else '05c4'
+    for name, col, seen, good in (('azul', -16776961, 'RED,GREEN,RED', lambda r, g, b: g > 100 and r < 8 and b < 8), ('blanco', -1, 'RED,GREEN,RED', lambda r, g, b: g > 60 and r + b > 60), ('rojo', -65536, 'RED,GREEN,RED', lambda r, g, b: r + b > 90 and g < 8), ('rojo cambiado', -65536, 'BLUE,GREEN,RED', lambda r, g, b: b > 90 and r < 8 and g < 8)):
+        prefs(S('lightMode', 'FIXED') + IN('lightColor', col) + S(f'led_seen_054c_{pid}', seen)); time.sleep(4); l = pad.lights()[-1]; say(name, l); check(f'mezcla con otros focos: {name}', good(*l[0]))
+    start(1, 6); shot('luz_sin_azul')
+def avisos():
+    """Avisos de una app y buscar el control."""
+    global pad
+    if not isinstance(pad, Ds4): quita(); pad = Ds4()
+    prefs(B('alerts', True) + S('alert_com.android.shell', 'THREE|-65536') + S('lightMode', 'FIXED') + IN('lightColor', -16711936) + S('list_comboLines', 'SELECT+A||FIND_PAD') + IN('combosV', 4)); time.sleep(4); k = len(pad.lights()); sh("cmd notification post -S bigtext -t 'Hola' prueba 'un mensaje'"); time.sleep(2.5); l = pad.lights()[k:]; say('aviso', l[:14]); check('un aviso vibra en el control', any(max(m) > 0 for _, m in l)); check('y destella de su color', any(c[0] > 100 and c[1] < 10 for c, _ in l)); check('la luz vuelve a la suya', pad.lights()[-1][0][1] > 80)
+    ajustes(); a0 = act(); k = len(pad.lights()); combo2('SELECT', 'A'); time.sleep(2.6); l = pad.lights()[k:]; shot('buscando'); check('buscarlo lo hace vibrar', any(max(m) > 100 for _, m in l)); check('y brillar', any(min(c) > 90 for c, _ in l)); pad.tap('A'); time.sleep(1); shot('encontrado'); check('al presionar se detiene y no hace nada más', 'Buscando el control' in notes() and act() == a0); k = len(pad.lights()); time.sleep(2.5); check('ya no vibra', not any(max(m) > 0 for _, m in pad.lights()[k:]))
+def porcontrol():
+    """Cada control con sus ajustes."""
+    global pad
+    quita(); pad = PadSim(); prefs(B('motor', False) + S('list_comboLines', 'SELECT+A||SAVER') + IN('combosV', 4) + S('saver', 'AUTO')); time.sleep(4); ajustes(); pad.tap('R3'); quita(); pad = Ds4(); time.sleep(2); ajustes(); combo2('SELECT', 'A'); time.sleep(1); a = valor('saver'); quita(); pad = PadSim(); time.sleep(3); ajustes(); b = valor('saver'); quita(); pad = Ds4(); time.sleep(3); ajustes(); c = valor('saver')
+    say('ahorro', a, b, c, [l for l in notes().splitlines() if 'configuración' in l][-3:]); check('cada control guarda lo suyo', 'ON' in a and 'AUTO' in b and 'ON' in c); start(1, 8); shot('mis_controles_dos'); start(0); shot('inicio_nombre')
+def siguiente():
+    """La palabra que sigue."""
+    prefs(B('motor', False)); time.sleep(4); page(); sh('input', 'tap', '400', str(int(LISTA_Y[0]) + 80)); time.sleep(1.5); combo2('SELECT', 'Y'); time.sleep(1); pad.tap('Y'); time.sleep(.6); shot('siguiente_1'); [pad.dpad(0, -1) for _ in range(4)]; shot('siguiente_2'); HITS[:] = [dict(n='-')]; pad.tap('A'); time.sleep(.6); v = texto(); say('siguiente', v); shot('siguiente_3'); pad.tap('B')
+def pelicula():
+    """Un video a toda la pantalla."""
+    prefs(''); time.sleep(4); page(extra='#cine'); pad.tap('R3'); pad.tap('A'); time.sleep(8); shot('pelicula'); check('entra solo con un video completo', 'Modo película: entra' in notes()); HITS[:] = [dict(n='-')]; pad.tap('A'); time.sleep(1.5); g = got('play', 'pause'); say('pausa', g, sh('dumpsys', 'media_session')[:1500]); check('A pausa el video', any(x['n'] == 'pause' for x in g)); check('y no toca la pantalla', not got('touchstart'))
+    pad.tap('A'); time.sleep(1); HITS[:] = [dict(n='-')]; pad.dpad(1, 0); time.sleep(1); g = got('seekto', 'mas'); say(g); check('la cruceta adelanta', any(x['n'] in ('seekto', 'mas') for x in g)); pad.axis(rx=.5); time.sleep(.4); pad.axis(rx=0); time.sleep(.2); shot('pelicula_cursor'); check('al mover el joystick vuelve el cursor', orange(last_shot) > 300); time.sleep(4); shot('pelicula_sin_cursor'); check('y se vuelve a esconder', orange(last_shot) < 60); pad.tap('B'); time.sleep(3); check('al salir se quita', notes().rstrip().count('Modo película: sale') > 0); shot('pelicula_sale')
+def enjuego():
+    """Panel de juego y joysticks a la medida."""
+    prefs(FIJOS + B('gamePanel', True) + S('panelPlace', 'BOTTOM_LEFT') + B('tunes', True) + S('tune_com.android.settings', '0.300,1.000,0.900,0.000,0.000,2.000,1.000,0.200')); time.sleep(4); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(6); shot('panel_juego')
+    node = next((x.splitlines()[0].split(':')[1].strip() for x in sh('getevent', '-i').split('add device')[1:] if 'PadCursor Gamepad' in x), ''); say('nodo', node); check('el juego recibe el control ajustado', node)
+    if node:
+        def lee(f): g = subprocess.Popen(['adb', 'shell', 'timeout', '3', 'getevent', '-l', node], stdout=subprocess.PIPE, text=True); time.sleep(.8); f(); return [l.split()[-3:] for l in g.communicate(timeout=20)[0].splitlines() if 'SYN' not in l]
+        val = lambda o, c: [int(x[2], 16) for x in o if x[1] == c]; o = lee(lambda: pad.stick('l', .2, 0, .5)); say(o); check('la zona muerta no deja pasar lo chiquito', not val(o, 'ABS_X')); o = lee(lambda: pad.stick('l', .6, 0, .5)); v = max(val(o, 'ABS_X') or [0]); say(v); check('lo demás llega en proporción', abs((v / 32767.5 - 1) - .5) < .03); o = lee(lambda: pad.stick('r', .1, 0, .5)); v = max(val(o, 'ABS_Z') or val(o, 'ABS_RX') or [0]); say(v); check('empieza desde donde se pidió', abs((v / 32767.5 - 1) - .208) < .03)
+    prefs(FIJOS + B('gamePanel', True) + B('panelColumn', True) + S('panelPlace', 'TOP_RIGHT') + FL('panelSize', 1.3) + B('motor', False)); time.sleep(4); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(4); shot('panel_columna'); sh('input', 'keyevent', 'HOME'); time.sleep(2); shot('panel_fuera')
+    start(0, 0, 'joysticks --es app com.android.settings'); pad.axis(lx=.25, rx=.4, ry=-.3); time.sleep(.5); shot('hoja_joysticks'); pad.axis(lx=0, rx=0, ry=0)
+def alconectar():
+    """Lo que se hace solo al conectar un monitor."""
+    prefs(B('motor', False) + B('autoOn', True) + IN('autoVolume', 80)); time.sleep(4); vol = lambda: int(re.findall(r'volume is (\d+)', sh('cmd', 'media_session', 'volume', '--stream', '3', '--get'))[-1]); sh('cmd', 'media_session', 'volume', '--stream', '3', '--set', '5'); sh('settings', 'put', 'global', 'overlay_display_devices', '1280x720/160'); time.sleep(12); v = vol(); say('volumen', v, [l for l in notes().splitlines() if 'conectar la pantalla' in l or 'No se pudo dibujar' in l][-3:]); shot('al_conectar')
+    if 'No se pudo dibujar' not in notes(): check('al conectar pone el volumen', v == 12)
+    sh('settings', 'delete', 'global', 'overlay_display_devices'); time.sleep(4); check('al quitarlo regresa', vol() == 5)
+def nuevas():
+    prefs(B('tunes', True) + S('tune_com.android.settings', '0.060,1.000,1.000,0.000,0.060,1.000,1.000,0.000') + B('alerts', True) + S('alert_com.android.chrome', 'TWO|0') + S('list_layoutIds', '1') + S('layout_1', 'Mi escritorio|com.android.settings,0,0,0.5,1')); time.sleep(4)
+    for i in range(14, 21): subprocess.run(['adb', 'shell', f'am start -W -f 0x10008000 -n {PKG}/.ui.MainActivity --es sheet herramienta --ei at {i}'], capture_output=True, timeout=90); time.sleep(1.4); shot(f'nueva_{i}')
+    start(0, 0, 'aviso --es app com.android.chrome'); shot('hoja_aviso'); start(0); pad.tap('R3'); pad.stick('l', 0, .9, 2.2); time.sleep(.4); shot('inicio_ajustes'); start(5); shot('apps')
+    for name, size, dens in (('acostado', '2400x1080', 420), ('tablet', '2560x1600', 320)):
+        sh('wm', 'size', size); sh('wm', 'density', str(dens)); time.sleep(4)
+        for t, s in ((1, 2), (1, 0), (2, 0), (3, 0), (4, 0)): start(t, s); shot(f'{name}_{t}_{s}')
+        sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
+
+
 try:
-    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, porapp, flor, ritmo, cambiados, herramientas, videopad, ventanas, playstation, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
+    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, porapp, flor, ritmo, cambiados, herramientas, videopad, deslizar, largos, siguiente, pelicula, enjuego, alconectar, nuevas, ventanas, playstation, padunico, vivo, focos, avisos, porcontrol, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout

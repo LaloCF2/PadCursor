@@ -35,9 +35,8 @@ class HomePage(private val a: MainActivity) {
             body.addView(tiles(), k.lp(top = if (a.wide) 18 else 16))
             body.addView(k.section("Herramientas"), k.lp(top = 28)); body.addView(a.toolTiles(), k.lp(top = 12))
             body.addView(k.section("Equipos conectados"), k.lp(top = 28)); body.addView(a.gearPanel { a.show(Tab.HOME) }, k.lp(top = 12))
-            body.addView(screens(s), k.lp(top = 28))
         }
-        body.addView(k.section("Ajustes de la app"), k.lp(top = 28)); body.addView(general(), k.lp(top = 12))
+        body.addView(k.section("Ajustes de la app"), k.lp(top = 28)); body.addView(general(s), k.lp(top = 12))
         out.addView(body, k.lp())
         return out
     }
@@ -75,11 +74,11 @@ class HomePage(private val a: MainActivity) {
                 })
             }
         } else if (other) k.text(g!!.name + (g.batteryText?.let { ", $it" } ?: ""), 15, ink, Fonts.bold).apply { background = k.shape(withAlpha(ink, 0.13f), 20); setPadding(k.dp(15), k.dp(9), k.dp(15), k.dp(9)) }
-        else if (Pad.connected) k.row(k.text(Pad.kind.title, 15, ink, Fonts.bold)).apply {
+        else if (Pad.connected) k.row(k.text(com.lalocf.padcursor.core.PerPad.nameOf(Pad.device) ?: Pad.kind.title, 15, ink, Fonts.bold)).apply {
             background = k.shape(withAlpha(ink, 0.13f), 20); setPadding(k.dp(15), k.dp(9), k.dp(15), k.dp(9))
             Pad.batteryText?.let { b ->
                 addView(BatteryView(a, ink, pal.accent), LinearLayout.LayoutParams(k.dp(30), k.dp(15)).apply { leftMargin = k.dp(14) })
-                addView(k.text(b, 15, ink, Fonts.bold), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = k.dp(7) })
+                addView(k.live(15, ink, Fonts.bold) { Pad.batteryText ?: b }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = k.dp(7) })
                 if (Pad.charging) addView(k.icon(R.drawable.ic_power, ink, 16), LinearLayout.LayoutParams(k.dp(16), k.dp(16)).apply { leftMargin = k.dp(5) })
             }
         } else null
@@ -156,30 +155,35 @@ class HomePage(private val a: MainActivity) {
             }
         }
         val pref = k.toggle("Preferir la pantalla externa", "Al conectar un monitor, una TV o DeX, el cursor se pasa solo.", Prefs.preferExternal) { Prefs.preferExternal = it }
-        return k.col(k.section("Pantallas")).apply { addView(k.panel(*(rows + pref).toTypedArray()), k.lp(top = 12)) }
+        return k.group("Pantallas", R.drawable.ic_screens, if (rows.size == 1) "Solo esta" else "${rows.size} conectadas", rows.size > 1, *(rows + pref + k.link("Al conectar un monitor", if (Prefs.autoOn) "Se hace solo lo que elegiste." else "Que abra tu acomodo, cambie de perfil y ponga el volumen.", R.drawable.ic_auto) { a.tool(Tool.AUTO) }).toTypedArray())
     }
 
-    private fun general(): View {
+    private fun general(s: PadService?): View {
         val v = a.packageManager.getPackageInfo(a.packageName, 0).versionName
         val crash = File(a.filesDir, "crash.txt").exists()
-        val look = k.panel(
+        val look = k.group("Aspecto de la app", R.drawable.ic_palette, "${Prefs.theme.title}, ${Prefs.backdrop.title.lowercase()}", false,
             k.pick("Tema", ThemeMode.values().toList(), Prefs.theme, { it.title }) { Prefs.theme = it; a.build() },
             k.pick("Tono de la app", Backdrop.values().toList(), Prefs.backdrop, { it.title }, "El color fuerte es el de tu cursor.") { Prefs.backdrop = it; a.build() },
         )
-        val more = k.panel(
-            a.motorRow(),
+        val store = k.group("Perfiles y respaldo", R.drawable.ic_profile, com.lalocf.padcursor.core.Profiles.current.ifEmpty { "Guarda y lleva tus ajustes" }, false,
+            k.link("Mis controles", "Cada uno con su configuración, y si tiene actualización.", R.drawable.ic_devices) { a.padSection = PadSection.MINE; a.show(Tab.PAD) },
             k.link("Perfiles y respaldo", com.lalocf.padcursor.core.Profiles.current.ifEmpty { null }?.let { "En uso: $it" } ?: "Guarda varios juegos de ajustes, o llévalos a otro equipo.", R.drawable.ic_profile) { a.profileSheet() },
+        )
+        val more = k.group("Ayuda e información", R.drawable.ic_info, if (crash) "Hubo un cierre inesperado" else "Informe, versión y ajustes originales", crash,
             k.link("Copiar informe", if (crash) "Hubo un cierre inesperado. Cópialo y mándalo para arreglarlo." else "Datos de tu control y pantallas, por si algo falla.", R.drawable.ic_copy) {
                 a.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("PadCursor", Report.build(a)))
                 android.widget.Toast.makeText(a, "Informe copiado", android.widget.Toast.LENGTH_SHORT).show()
             },
             k.link("Volver a los ajustes originales", "Borra todo lo que cambiaste, también las palabras aprendidas.", R.drawable.ic_undo) {
                 a.openSheet("¿Volver a los ajustes originales?", k.col(k.text("Se pierden colores, botones, rueda y ajustes por app.", 16, pal.soft)).apply {
-                    addView(Flow(a, k.dp(10)).apply { addView(k.button("Borrar mis ajustes", R.drawable.ic_undo, Kit.Btn.MAIN) { Prefs.resetAll(); a.build() }); addView(k.button("Cancelar") { a.closeSheet() }) }, k.lp(top = 18)); setPadding(0, 0, 0, k.dp(10))
+                    addView(Flow(a, k.dp(10)).apply { addView(k.button("Borrar mis ajustes", R.drawable.ic_undo, Kit.Btn.MAIN) { Prefs.resetAll(); com.lalocf.padcursor.core.PerPad.clear(); com.lalocf.padcursor.service.Follow.forget(a); a.build() }); addView(k.button("Cancelar") { a.closeSheet() }) }, k.lp(top = 18)); setPadding(0, 0, 0, k.dp(10))
                 })
             },
             k.link("PadCursor $v", "Por LaloCF. Ver el proyecto en GitHub.", R.drawable.ic_info) { a.go(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/LaloCF2/PadCursor"))) },
         )
-        return if (a.widthDp >= 900) LinearLayout(a).apply { addView(look, LinearLayout.LayoutParams(0, -2, 1f)); addView(more, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(24) }) } else k.col().apply { addView(look, k.lp()); addView(more, k.lp(top = 14)) }
+        val motor = k.panel(a.motorRow()); val l = listOfNotNull(motor, s?.let { screens(it) }, store, look, more)
+        if (a.widthDp < 900) return k.col().apply { l.forEachIndexed { i, v -> addView(v, k.lp(top = if (i == 0) 0 else 12)) } }
+        val left = k.col(); val right = k.col(); l.forEachIndexed { i, v -> (if (i % 2 == 0) left else right).let { it.addView(v, k.lp(top = if (it.childCount == 0) 0 else 12)) } }
+        return LinearLayout(a).apply { addView(left, LinearLayout.LayoutParams(0, -2, 1f)); addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(24) }) }
     }
 }

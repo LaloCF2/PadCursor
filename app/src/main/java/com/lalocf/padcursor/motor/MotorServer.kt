@@ -29,7 +29,10 @@ class MotorServer : Binder() {
                 KEY -> key(data.readInt(), data.readInt(), data.readInt())
                 MOUSE_ON -> { if (data.readInt() == 1) mouse = mouse ?: Uhid("PadCursor Mouse", 0x1209, 0x5061, Uhid.BUS_VIRTUAL, MOUSE_MAP) {} else { mouse?.close(); mouse = null }; reply?.writeInt(1) }
                 MOUSE -> moveMouse(data.readInt(), data.readInt(), data.readInt(), data.readInt(), data.readInt())
-                GAME_ON -> { val v = data.readInt(); val p = data.readInt(); val cb = data.readStrongBinder(); game?.close(); eyes?.close(); eyes = null; val g = GameBridge(v, p, cb).also { it.watcher = watcher; it.remap(gameMap) }; game = g; reply?.writeString(g.start()) }
+                GAME_ON -> { val v = data.readInt(); val p = data.readInt(); val cb = data.readStrongBinder(); game?.close(); eyes?.close(); eyes = null; val g = GameBridge(v, p, cb).also { it.watcher = watcher; it.remap(gameMap); it.tune(gameTune) }; game = g; reply?.writeString(g.start()) }
+                PAD_TOUCH -> { val v = data.readInt(); val p = data.readInt(); val cb = data.readStrongBinder(); touchpad?.close(); touchpad = null; if (cb == null) reply?.writeString("") else { val t = PadTouch(v, p, cb); val r = t.start(); if (r.isEmpty()) { touchpad = t; cb.linkToDeath({ t.close() }, 0) }; reply?.writeString(r) } }
+                PAD_INFO -> { val v = data.readInt(); val p = data.readInt(); reply?.writeString(padInfo(v, p)) }
+                GAME_TUNE -> { gameTune = data.createFloatArray()?.takeIf { it.size == GameBridge.TUNE_SIZE }; game?.tune(gameTune) }
                 GAME_MAP -> { gameMap = data.createIntArray()?.takeIf { it.size == GameBridge.MAP_SIZE }; game?.remap(gameMap) }
                 WIN_LIST -> { val d = data.readInt(); reply?.writeString(windows(d)) }
                 WIN_OPEN -> { val c = data.readString().orEmpty(); val d = data.readInt(); reply?.writeString(if (Regex("[A-Za-z0-9_.$/]+").matches(c)) shell("am", "start", "--display", "$d", "--windowingMode", "5", "-n", c) else "nombre raro") }
@@ -47,7 +50,7 @@ class MotorServer : Binder() {
                 BRIGHT -> { val d = data.readInt(); reply?.writeString(bright(d)) }
                 USB_GRANT -> { val n = data.readString().orEmpty(); val uid = data.readInt(); reply?.writeString(usbGrant(n, uid)) }
                 VERSION_ASK -> reply?.writeInt(VERSION)
-                DESTROY -> { mouse?.close(); game?.close(); eyes?.close(); exitProcess(0) }
+                DESTROY -> { mouse?.close(); touchpad?.close(); game?.close(); eyes?.close(); exitProcess(0) }
                 else -> return super.onTransact(code, data, reply, flags)
             }
         } catch (e: Throwable) {
@@ -55,6 +58,21 @@ class MotorServer : Binder() {
             if (flags and IBinder.FLAG_ONEWAY == 0) reply?.writeString("error: $e")
         }
         return true
+    }
+
+    private var touchpad: PadTouch? = null; private var gameTune: FloatArray? = null
+    /** Versión que trae el control por dentro: "la que da al conectarse|firmware|modelo", en hexadecimal; vacío lo que no se sepa. */
+    private fun padInfo(vendor: Int, product: Int): String {
+        var ven = -1; var pro = -1; var name = ""; var ver = ""; var found = ""
+        fun flush() { if (ven == vendor && pro == product && !name.startsWith("PadCursor") && ver.isNotEmpty() && found.isEmpty()) found = ver }
+        for (l in shell("getevent", "-i").lines()) {
+            if (l.startsWith("add device")) { flush(); ven = -1; pro = -1; name = ""; ver = ""; continue }
+            val t = l.trim()
+            when { t.startsWith("vendor") -> ven = t.substringAfter("vendor").trim().toIntOrNull(16) ?: -1; t.startsWith("product") -> pro = t.substringAfter("product").trim().toIntOrNull(16) ?: -1; t.startsWith("version") -> ver = t.substringAfter("version").trim(); t.startsWith("name:") -> name = t.substringAfter('"').substringBefore('"') }
+        }
+        flush(); var fw = ""; var hw = ""; val id = "%04X:%04X".format(vendor, product)
+        runCatching { java.io.File("/sys/bus/hid/devices").listFiles()?.firstOrNull { id in it.name.uppercase() }?.let { d -> fw = runCatching { java.io.File(d, "firmware_version").readText().trim() }.getOrDefault(""); hw = runCatching { java.io.File(d, "hardware_version").readText().trim() }.getOrDefault("") } }
+        return "$found|$fw|$hw"
     }
 
     // ---- Eventos en una posición exacta
@@ -222,11 +240,11 @@ class MotorServer : Binder() {
     private var game: GameBridge? = null; private var gameMap: IntArray? = null
 
     companion object {
-        const val VERSION = 6
+        const val VERSION = 7
         private val MODS = arrayOf(intArrayOf(1, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON), intArrayOf(4, KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON), intArrayOf(2, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON), intArrayOf(8, KeyEvent.KEYCODE_META_LEFT, KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON))
         const val POINTER = 1; const val KEY = 2; const val MOUSE_ON = 3; const val MOUSE = 4; const val GAME_ON = 5; const val GAME_OFF = 6; const val TILT = 7; const val VIBRATE_PADS = 8; const val VERSION_ASK = 9
         const val PAD_OFF = 10; const val CLOSE_APP = 11; const val BRIGHT = 12; const val USB_GRANT = 13
-        const val TOUCH = 14; const val PAD_KEY = 15; const val WIN_AT = 16; const val WIN_SET = 17; const val WATCH = 18; const val GAME_MAP = 19; const val WIN_LIST = 20; const val WIN_OPEN = 21; const val SEEK = 22
+        const val TOUCH = 14; const val PAD_KEY = 15; const val WIN_AT = 16; const val WIN_SET = 17; const val WATCH = 18; const val GAME_MAP = 19; const val WIN_LIST = 20; const val WIN_OPEN = 21; const val SEEK = 22; const val PAD_TOUCH = 23; const val PAD_INFO = 24; const val GAME_TUNE = 25
         /** Código con el que Shizuku pide cerrar el proceso. */
         const val DESTROY = 16777115
         const val HOVER = 0; const val DOWN = 1; const val MOVE = 2; const val UP = 3; const val SCROLL = 4; const val LEAVE = 5; const val CANCEL = 6

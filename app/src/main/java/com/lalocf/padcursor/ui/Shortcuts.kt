@@ -22,47 +22,29 @@ import com.lalocf.padcursor.service.PadService
 import com.lalocf.padcursor.service.XboxLight
 import kotlin.math.pow
 
-// ---------------------------------------------------------------- Combinaciones
-fun MainActivity.comboList(redo: () -> Unit): View {
-    val k = kit
-    val rows = Prefs.combos.map { c ->
-        k.row(KeysView(this, pal, c.keys), k.col(k.ellipsized(k.text(c.bind.title(this), 16, face = Fonts.medium), 2)).apply {
-            if (c.game) addView(k.note("También en juegos"), k.lp(top = 2)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(16) }
-        }, k.icon(R.drawable.ic_right, pal.soft, 24)).apply { setPadding(k.dp(14), k.dp(12), k.dp(12), k.dp(12)); background = k.pressable(null, 14); isClickable = true; isFocusable = true; setOnClickListener { comboSheet(c, redo) } }
-    }
-    return k.col(k.note("Mantén el primero y presiona el segundo. Funcionan encima de cualquier app.")).apply {
-        addView(Flow(this@comboList, k.dp(10)).apply { addView(k.button("Nueva combinación", R.drawable.ic_add, Kit.Btn.MAIN) { newCombo(redo = redo) }); addView(k.button("Verlas en pantalla", R.drawable.ic_help) { PadService.instance?.stage?.openHelp() ?: android.widget.Toast.makeText(this@comboList, "Activa PadCursor primero", android.widget.Toast.LENGTH_SHORT).show() }) }, k.lp(top = 14))
-        addView(if (rows.isEmpty()) k.panel(k.missing("No tienes ninguna combinación.")) else k.panel(*rows.toTypedArray()), k.lp(top = 16))
-        addView(k.note("${Pad.kind.pauseCombo} siempre pausa o sigue, y no se puede cambiar."), k.lp(top = 12))
-        addView(k.button("Volver a las originales", R.drawable.ic_undo) { Prefs.resetCombos(); redo() }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(14) })
-    }
-}
-private fun MainActivity.comboSheet(c: Combo, redo: () -> Unit) {
-    val k = kit; fun swap(n: Combo?) { Prefs.combos = Prefs.combos.mapNotNull { if (it.same(c.keys)) n else it }; redo() }
-    val rows = arrayListOf<View>(k.link(c.bind.title(this), "Cambiar lo que hace", c.bind.action.icon) { pickBind("¿Qué hace?", c.bind) { swap(Combo(c.keys, it, c.game)) } })
-    if (c.canGame) rows.add(k.toggle("También dentro de los juegos", "El último botón ya no le llega al juego mientras mantienes el primero.", c.game) { swap(Combo(c.keys, c.bind, it)) })
-    rows.add(k.link("Quitar", "Los botones vuelven a hacer solo lo suyo.", R.drawable.ic_trash) { closeSheet(); swap(null) })
-    openSheet("Combinación", k.col().apply { addView(KeysView(this@comboSheet, pal, c.keys, 22f), LinearLayout.LayoutParams(-2, -2)); addView(k.panel(*rows.toTypedArray()), k.lp(top = 16)); setPadding(0, 0, 0, k.dp(12)) })
-}
-
+// ---------------------------------------------------------------- Atajo nuevo
 /** Se arma presionando los botones en el control, o tocándolos en la lista. */
 fun MainActivity.newCombo(preset: Bind? = null, redo: () -> Unit) {
-    val k = kit; val keys = ArrayList<String>(); val down = HashSet<String>(); var fresh = true
+    val k = kit; val keys = ArrayList<String>(); val down = HashSet<String>(); var fresh = true; var time = 0
     val all = PadButton.values().filter { Pad.kind.has(it) && it != PadButton.PAD }.map { it.name } + Dir.values().map { it.name }
     val shown = KeysView(this, pal, keys, 26f); val note = k.note(""); val cells = HashMap<String, View>()
     val done = k.button(if (preset != null) "Usar estos" else "Elegir qué hace", if (preset != null) R.drawable.ic_check else R.drawable.ic_right, Kit.Btn.MAIN) {
-        val l = keys.toList(); if (l.size < 2) return@button
-        if (preset != null) { Prefs.combos = Prefs.combos.filter { !it.same(l) && it.bind != preset } + Combo(l, preset); closeSheet(); redo(); return@button }
-        pickBind("¿Qué hace esta combinación?", Bind.of(PadAction.NONE)) { b -> if (b.action != PadAction.NONE) Prefs.combos = Prefs.combos.filter { !it.same(l) } + Combo(l, b); redo() }
+        val l = keys.toList(); val ms = time; val need = if (ms > 0) 1 else 2; if (l.size < need) return@button
+        // En juegos, uno que se mantiene no le quita nada al juego: se activa ahí también.
+        fun make(b: Bind) = Combo(l, b, ms > 0 && Combo(l, b).canGame, ms)
+        if (preset != null) { val c = make(preset); Prefs.combos = Prefs.combos.filter { !it.same(c) && it.bind != preset } + c; closeSheet(); redo(); return@button }
+        pickBind("¿Qué hace este atajo?", Bind.of(PadAction.NONE)) { b -> if (b.action != PadAction.NONE) { val c = make(b); Prefs.combos = Prefs.combos.filter { !it.same(c) } + c }; redo() }
     }
     fun paint() {
-        val pause = keys.size == 2 && "START" in keys && "SELECT" in keys; val old = Prefs.combos.firstOrNull { it.same(keys) }; val first = Combo.button(keys.firstOrNull().orEmpty())
+        val pause = keys.size == 2 && "START" in keys && "SELECT" in keys; val old = Prefs.combos.firstOrNull { it.same(keys) && (it.time > 0) == (time > 0) }; val first = Combo.button(keys.firstOrNull().orEmpty())
         shown.requestLayout(); shown.invalidate(); cells.forEach { (n, v) -> v.background = k.pressable(if (n in keys) k.shape(mix(pal.panel, pal.accent, 0.22f), 18, pal.accent, 2.5f) else k.shape(pal.panel, 18), 18) }
-        val ready = keys.size >= 2 && !pause; done.isEnabled = ready; done.alpha = if (ready) 1f else 0.4f
+        val ready = keys.size >= (if (time > 0) 1 else 2) && !pause; done.isEnabled = ready; done.alpha = if (ready) 1f else 0.4f
         note.text = when {
             pause -> "Esa ya la usa PadCursor para pausar y seguir."; old != null -> "Ahora hace: ${old.bind.title(this)}. Se va a cambiar."
+            ready && time > 0 -> "Mantén ${if (keys.size == 1) "el botón" else "los botones"} todo ese tiempo. Si sueltas antes, no pasa nada."
+            keys.size == 1 -> "Presiona otro a la vez, o sube la barra para que baste con mantener este."
             ready && first != null && Prefs.action(first).action.held -> "Ojo: ${Pad.kind.name(first)} también hace ${Prefs.action(first).short(this).lowercase()} mientras lo mantienes."
-            ready -> "Mantén el primero y presiona ${if (keys.size == 2) "el segundo" else "los otros"}."; else -> "Presiona los botones juntos en tu control, o tócalos aquí. Dos o tres."
+            ready -> "Mantén el primero y presiona ${if (keys.size == 2) "el segundo" else "los otros"}."; else -> "Presiona los botones en tu control, o tócalos aquí. Hasta tres."
         }
     }
     fun press(n: String) { if (fresh) { keys.clear(); fresh = false }; down.add(n); if (n !in keys && keys.size < 3) keys.add(n); paint() }
@@ -79,7 +61,7 @@ fun MainActivity.newCombo(preset: Bind? = null, redo: () -> Unit) {
     val grid = Grid(this, k.dp(74), k.dp(8), 6)
     all.forEach { n -> grid.addView(FrameLayout(this).apply { addView(KeysView(this@newCombo, pal, listOf(n), 15f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); minimumHeight = k.dp(54); isClickable = true; isFocusable = true; contentDescription = Combo.button(n)?.let { Pad.kind.name(it) } ?: "Cruceta ${Combo.dir(n)!!.title.lowercase()}"
         setOnClickListener { fresh = false; if (!keys.remove(n) && keys.size < 3) keys.add(n); paint() }; cells[n] = this }) }
-    openSheet("Nueva combinación", k.col(FrameLayout(this).apply { minimumHeight = k.dp(74); background = k.shape(pal.panel, 22); addView(shown, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)) }).apply { addView(note, k.lp(top = 12)); addView(grid, k.lp(top = 14)); addView(done, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(16) }); setPadding(0, 0, 0, k.dp(12)) })
+    openSheet("Nuevo atajo", k.col(FrameLayout(this).apply { minimumHeight = k.dp(74); background = k.shape(pal.panel, 22); addView(shown, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)) }).apply { addView(note, k.lp(top = 12)); addView(timePanel(0) { time = it; paint() }, k.lp(top = 12)); addView(grid, k.lp(top = 14)); addView(done, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(16) }); setPadding(0, 0, 0, k.dp(12)) })
     onSheetClosed = { Pad.onRawKey = null; Pad.onRawMotion = null }; paint()
 }
 

@@ -13,7 +13,6 @@ import android.view.Choreographer
 import android.view.SurfaceControl
 import android.view.View
 import android.view.WindowManager
-import com.lalocf.padcursor.core.CursorStyle
 import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.ui.withAlpha
 
@@ -85,7 +84,7 @@ class CursorSurface(ctx: Context, private val wm: WindowManager, private val par
         val key = "${Prefs.style}${Prefs.color}$radius"
         if (key == look) { place(cx, cy); return }
         look = key
-        half = Math.ceil((radius * if (Prefs.style == CursorStyle.ARROW) 2.7 else 1.65)).toInt() + 2
+        half = Math.ceil((radius * if (Prefs.style.tip) 2.9 else 1.65)).toInt() + 2
         put(main, image(half) { c, m -> painter.draw(c, m, m, radius, Prefs.style, Prefs.color, 1f, 0f) })
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
         ringHalf = Math.ceil(radius * 1.2).toInt() + 2

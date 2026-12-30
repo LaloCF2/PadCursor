@@ -55,6 +55,8 @@ object Report {
         appendLine("Macros: ${if (Prefs.macros) "sí" else "no"}, ${Macros.all.size}. Lupa: ${Prefs.lens}. Control en pantalla: ${Prefs.padView}")
         appendLine("Dos controles: ${Prefs.twoPads}, ${Pad.all.size} conectados. Botones cambiados: ${if (Prefs.swaps) "sí" else "no"}, en ${Prefs.swapApps().joinToString().ifEmpty { "ninguno" }}. Botones por app: ${Prefs.keyApps().joinToString().ifEmpty { "ninguna" }}")
         appendLine("Acomodos: ${Layouts.all.size}. Teclado: ${Prefs.kbMode}, ondas ${Prefs.waves}")
+        appendLine("Joysticks en juegos: ${if (Prefs.tunes) "sí" else "no"}, en ${Prefs.tuneApps().joinToString().ifEmpty { "ninguno" }}. Panel ${Prefs.gamePanel}. Película ${Prefs.film}, luz ${Prefs.filmLight}. Avisos ${if (Prefs.alerts) Prefs.alertApps().size else "no"}. Al conectar ${Prefs.autoOn}")
+        appendLine("Controles guardados: ${PerPad.all.joinToString { it.name + " " + (PerPad.firmware(it.id) ?: "") }.ifEmpty { "ninguno" }}. LED vistos: ${Prefs.ledSeen(Pad.idOf(Pad.device)) ?: "sin probar"}")
         appendLine("Perfil: ${Profiles.current.ifEmpty { "ninguno" }}")
         appendLine("Notas:")
         synchronized(notes) { notes.forEach { appendLine("  $it") } }

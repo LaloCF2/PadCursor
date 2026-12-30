@@ -93,6 +93,8 @@ object Motor {
     }
     /** Qué botón hace de cuál en el juego; null los deja como son. */
     fun gameMap(m: IntArray?) = post(MotorServer.GAME_MAP) { writeIntArray(m) }
+    /** Joysticks a la medida del juego; null los deja como son. */
+    fun gameTune(t: FloatArray?) = post(MotorServer.GAME_TUNE) { writeFloatArray(t) }
     fun gameOff() { call(MotorServer.GAME_OFF, {}) { readInt() } }
     fun tilt(steer: Float, x: Float, y: Float) = post(MotorServer.TILT) { writeFloat(steer); writeFloat(x); writeFloat(y) }
     /** Pide a Android que las vibraciones de los juegos lleguen al control. */
@@ -125,6 +127,15 @@ object Motor {
         val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code != 2) return super.onTransact(code, d, r, fl); val a = d.createFloatArray() ?: return true; if (a.size == 6) g(a, d.readInt(), d.readInt(), d.readInt()); return true } } }
         post(MotorServer.WATCH) { writeInt(vendor); writeInt(product); writeStrongBinder(b) }
     }
+    /**
+     * Toma el pad táctil para que Android no saque su flecha. Avisa los dedos puestos (número, x, y de cada uno) y si está presionado.
+     * Regresa null si se pudo; con f en null lo suelta.
+     */
+    fun padTouch(vendor: Int, product: Int, f: ((FloatArray, Boolean) -> Unit)?): String? {
+        val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code != 3) return super.onTransact(code, d, r, fl); val n = d.readInt().coerceIn(0, 2); val a = FloatArray(n * 3); for (i in 0 until n) { a[i * 3] = d.readInt().toFloat(); a[i * 3 + 1] = d.readFloat(); a[i * 3 + 2] = d.readFloat() }; g(a, d.readInt() == 1); return true } } }
+        return (call(MotorServer.PAD_TOUCH, { writeInt(vendor); writeInt(product); writeStrongBinder(b) }) { readString() } ?: "sin respuesta").ifEmpty { null }
+    }
+    fun padInfo(vendor: Int, product: Int) = call(MotorServer.PAD_INFO, { writeInt(vendor); writeInt(product) }) { readString() }
     fun usbGrant(name: String) = call(MotorServer.USB_GRANT, { writeString(name); writeInt(android.os.Process.myUid()) }) { readString() }
     fun vibratePads(on: Boolean) = call(MotorServer.VIBRATE_PADS, { writeInt(if (on) 1 else 0) }) { readString() }
 }

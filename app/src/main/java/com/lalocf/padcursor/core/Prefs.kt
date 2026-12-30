@@ -9,7 +9,11 @@ import kotlin.reflect.KProperty
 /** Cada tipo de pantalla recuerda su propio tamaño y velocidad. */
 enum class ScreenKind(val title: String) { PHONE("Teléfono"), TABLET("Tablet"), BIG("Monitor o TV") }
 
-enum class CursorStyle(val title: String) { CIRCLE("Círculo"), RING("Aro"), DOT("Punto"), CROSS("Mira"), ARROW("Flecha"), HALO("Halo") }
+enum class CursorStyle(val title: String) { CIRCLE("Círculo"), RING("Aro"), DOT("Punto"), CROSS("Mira"), ARROW("Flecha"), HALO("Halo"),
+    HAND("Mano"), PIXEL("Píxel"), SPARK("Destello"), STAR("Estrella"), HEART("Corazón"), BOLT("Rayo"), PAW("Huella"), GEM("Diamante"), TARGET("Blanco"), ORBIT("Órbita"), NOTE("Nota"), DART("Avión"), BUBBLE("Burbuja"), CORNERS("Esquinas");
+    /** Los que señalan con la punta de arriba a la izquierda, y no con el centro. */
+    val tip get() = this == ARROW || this == PIXEL || this == DART || this == HAND
+}
 
 enum class DpadMode(val title: String, val note: String) {
     JUMP("Saltar entre botones", "El cursor brinca al botón, ícono o campo más cercano."),
@@ -53,6 +57,10 @@ enum class GyroUse(val title: String) { OFF("Apagado"), HOLD("Con un botón"), A
 enum class PointerMode(val title: String) { APP("El de PadCursor"), SYSTEM("El del sistema") }
 enum class ClickAs(val title: String) { AUTO("Automático"), MOUSE("Mouse"), TOUCH("Dedo") }
 enum class Perf(val title: String) { AUTO("Automático"), SMOOTH("Máxima fluidez"), COOL("Fresco") }
+/** Lo que puede enseñar el panel de juego. */
+enum class PanelItem(val title: String) { CLOCK("Hora"), PHONE("Batería del equipo"), PAD("Batería del control"), HEAT("Temperatura"), PLAY("Tiempo jugando") }
+/** Cómo se siente en la mano un aviso: milisegundos de vibrar y de parar. */
+enum class Knock(val title: String, val beat: LongArray) { ONE("Un toque", longArrayOf(160)), TWO("Dos toques", longArrayOf(110, 120, 110)), THREE("Tres toques", longArrayOf(90, 100, 90, 100, 90)), LONG("Largo", longArrayOf(650)), HEART("Latido", longArrayOf(70, 90, 190)), CLIMB("Corto y largo", longArrayOf(80, 110, 420)) }
 /** Qué hace el giro del control dentro de un juego. */
 enum class GameGyro(val title: String) { OFF("Nada"), WHEEL("Volante"), AIM("Apuntar") }
 
@@ -100,9 +108,9 @@ object Prefs {
     fun init(ctx: Context) { sp = Safe(ctx.getSharedPreferences("padcursor", Context.MODE_PRIVATE)); upgrade() }
     /** Agrega las combinaciones nuevas a una lista guardada con una versión anterior, sin tocar las del usuario. */
     private fun upgrade() {
-        val v = sp.getInt("combosV", 1); if (v >= 3) return
-        val old = sp.getString("list_comboLines", null); val e = sp.edit().putInt("combosV", 3); val fresh = (if (v < 2) Combo.added else emptyList()) + Combo.added6
-        if (old != null) { val now = old.split('\n').mapNotNull { Combo.parse(it) }; e.putString("list_comboLines", (now + fresh.mapNotNull { Combo.parse(it) }.filter { n -> now.none { it.same(n.keys) } }).joinToString("\n") { it.line }) }
+        val v = sp.getInt("combosV", 1); if (v >= 4) return
+        val old = sp.getString("list_comboLines", null); val e = sp.edit().putInt("combosV", 4); val fresh = (if (v < 2) Combo.added else emptyList()) + (if (v < 3) Combo.added6 else emptyList()) + Combo.added7
+        if (old != null) { val now = old.split('\n').mapNotNull { Combo.parse(it) }; e.putString("list_comboLines", (now + fresh.mapNotNull { Combo.parse(it) }.filter { n -> now.none { it.same(n) } }).joinToString("\n") { it.line }) }
         e.apply(); comboCache = null
     }
     fun listen(l: () -> Unit) { listeners.add(l) }
@@ -189,12 +197,18 @@ object Prefs {
     fun setSticks(pad: String, v: FloatArray?) = put { if (v == null) remove("cal_$pad") else putString("cal_$pad", v.joinToString(",")) }
 
     // ---- Combinaciones
-    private var comboLines by L(Combo.defaults + Combo.added + Combo.added6)
+    private var comboLines by L(Combo.defaults + Combo.added + Combo.added6 + Combo.added7)
     private var comboCache: List<Combo>? = null; init { forget.add { comboCache = null } }
     var combos: List<Combo>
         get() = comboCache ?: comboLines.mapNotNull { Combo.parse(it) }.also { comboCache = it }
         set(v) { comboCache = v; comboLines = v.map { it.line } }
     fun resetCombos() { comboCache = null; put { remove("list_comboLines") } }
+
+    // ---- Mantener el clic y deslizar con el otro joystick
+    var dragOther by B(true)
+    /** Cuánto hay que sostener el clic para que el otro joystick empiece a deslizar. */
+    var dragMs by F(200f)
+    var dragSpeed by F(1f)
 
     // ---- Joysticks y cruceta
     var glideScroll by B(false)
@@ -237,6 +251,10 @@ object Prefs {
     fun ledMix(pad: String, k: LedKey): FloatArray? = sp.getString("led_${pad}_${k.name}", null)?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 3 }?.toFloatArray()
     fun setLedMix(pad: String, k: LedKey, v: FloatArray?) = put { if (v == null) remove("led_${pad}_${k.name}") else putString("led_${pad}_${k.name}", v.joinToString(",")) }
 
+    /** Lo que se vio al prender cada LED por separado: tres nombres de Seen. */
+    fun ledSeen(pad: String): String? = sp.getString("led_seen_$pad", null)
+    fun setLedSeen(pad: String, v: String?) = put { if (v == null) remove("led_seen_$pad") else putString("led_seen_$pad", v) }
+
     // ---- Luz del logo de Xbox (solo por cable)
     var xboxOn by B(false)
     var xboxLevel by F(0.4f)
@@ -249,6 +267,9 @@ object Prefs {
     fun setUsage(pad: String, v: String) = sp.edit().putString("use_$pad", v).apply()
     var saver by E(Saver.values(), Saver.AUTO)
     var batteryAlert by B(true)
+    /** Cada control guarda sus propios ajustes. */
+    var perPad by B(true)
+    var padSpeed by F(1f)
     var padUse by E(PadUse.values(), PadUse.CURSOR)
     var gyro by E(GyroUse.values(), GyroUse.HOLD)
     var gyroSpeed by F(1f)
@@ -261,6 +282,8 @@ object Prefs {
     var hideSystemKeyboard by B(true)
     var suggestions by B(true)
     var learnWords by B(true)
+    /** Al terminar una palabra, propone la que sigue. */
+    var nextWord by B(true)
     var kbTheme by E(KbTheme.values(), KbTheme.NIGHT)
     var kbShape by E(KbShape.values(), KbShape.SOFT)
     var kbKeys by E(KbKeys.values(), KbKeys.SOLID)
@@ -356,6 +379,47 @@ object Prefs {
     fun setSwapLine(p: String, v: String?) = put { if (v.isNullOrEmpty()) remove("swap_$p") else putString("swap_$p", v) }
     fun swapApps() = sp.all.keys.filter { it.startsWith("swap_") }.map { it.removePrefix("swap_") }.sorted()
 
+    // ---- Joysticks a la medida de cada juego (apagado de inicio)
+    var tunes by B(false)
+    fun tuneLine(p: String) = sp.getString("tune_$p", null)
+    fun setTuneLine(p: String, v: String?) = put { if (v.isNullOrEmpty()) remove("tune_$p") else putString("tune_$p", v) }
+    fun tuneApps() = sp.all.keys.filter { it.startsWith("tune_") }.map { it.removePrefix("tune_") }.sorted()
+
+    // ---- Panel de juego (apagado de inicio)
+    var gamePanel by B(false)
+    var panelPlace by E(PadViewPlace.values(), PadViewPlace.TOP_LEFT)
+    var panelSize by F(1f)
+    var panelAlpha by F(0.8f)
+    var panelColumn by B(false)
+    fun panelItem(i: PanelItem) = sp.getBoolean("panel_${i.name}", true)
+    fun setPanelItem(i: PanelItem, v: Boolean) = put { putBoolean("panel_${i.name}", v) }
+
+    // ---- Modo película
+    var film by B(true)
+    var filmLight by B(true)
+    var filmKeys by B(true)
+    /** Elegido a mano en una app; null = que lo decida PadCursor. */
+    fun appFilm(p: String): Boolean? = if (sp.contains("film_$p")) sp.getBoolean("film_$p", true) else null
+    fun setAppFilm(p: String, v: Boolean?) = put { if (v == null) remove("film_$p") else putBoolean("film_$p", v) }
+
+    // ---- Avisos en el control
+    var alerts by B(false)
+    var alertsInGame by B(true)
+    fun alertLine(p: String) = sp.getString("alert_$p", null)
+    fun setAlertLine(p: String, v: String?) = put { if (v == null) remove("alert_$p") else putString("alert_$p", v) }
+    fun alertApps() = sp.all.keys.filter { it.startsWith("alert_") }.map { it.removePrefix("alert_") }.sorted()
+
+    // ---- Al conectar un monitor
+    var autoOn by B(false)
+    /** Acomodo que se abre; 0 = ninguno. */
+    var autoLayout by I(0)
+    /** Volumen de 0 a 100; -1 = no tocarlo. */
+    var autoVolume by I(-1)
+    var autoBack by B(true)
+    var autoProfile: String
+        get() = sp.getString("autoProfile", "").orEmpty()
+        set(v) = put { putString("autoProfile", v) }
+
     // ---- Lugares guardados y acomodos de ventanas
     fun placeLine(p: String, wide: Boolean) = sp.getString("place_${p}_${if (wide) "h" else "v"}", null)
     fun setPlaceLine(p: String, wide: Boolean, v: String?) = put { val k = "place_${p}_${if (wide) "h" else "v"}"; if (v.isNullOrEmpty()) remove(k) else putString(k, v) }
@@ -427,20 +491,20 @@ object Prefs {
 
     // ---- Perfiles y respaldo
     /** Lo que es de cada equipo y no de un perfil. */
-    private val fixed = listOf("cal_", "led_", "use_", "map_", "axes_", "gear", "learned", "list_recent", "list_clip", "best_", "paused")
+    private val fixed = listOf("cal_", "led_", "use_", "map_", "axes_", "gear", "learned", "list_recent", "list_clip", "best_", "paused", "auto", "perPad")
     private fun own(k: String) = k == "pausedApps" || fixed.none { k.startsWith(it) }
-    fun dump() = org.json.JSONObject().also { j ->
-        sp.all.filterKeys(::own).forEach { (k, v) ->
+    fun dump(take: (String) -> Boolean = ::own) = org.json.JSONObject().also { j ->
+        sp.all.filterKeys(take).forEach { (k, v) ->
             val t = when (v) { is Boolean -> "b"; is Int -> "i"; is Float -> "f"; is String -> "s"; is Set<*> -> "l"; else -> null } ?: return@forEach
             j.put(k, org.json.JSONArray().put(t).put(when (v) { is Set<*> -> org.json.JSONArray(v.map { it.toString() }); is Float -> v.toDouble(); else -> v }))
         }
     }
-    fun load(j: org.json.JSONObject) {
+    fun load(j: org.json.JSONObject, take: (String) -> Boolean = ::own) {
         forget.forEach { it() }
         put {
-            sp.all.keys.filter(::own).forEach { remove(it) }
+            sp.all.keys.filter(take).forEach { remove(it) }
             for (k in j.keys()) {
-                if (!own(k) || k.length > 200) continue; val a = j.optJSONArray(k) ?: continue
+                if (!take(k) || k.length > 200) continue; val a = j.optJSONArray(k) ?: continue
                 when (a.optString(0)) {
                     "b" -> putBoolean(k, a.optBoolean(1)); "i" -> putInt(k, a.optInt(1)); "f" -> putFloat(k, a.optDouble(1).toFloat()); "s" -> putString(k, a.optString(1).take(20_000))
                     "l" -> a.optJSONArray(1)?.let { l -> putStringSet(k, (0 until l.length()).map { l.optString(it) }.toSet()) }

@@ -74,6 +74,7 @@ class Stage(private val service: PadService, val display: Display) {
     val screenY get() = y + origin[1]
     val offX get() = origin[0].toFloat()
     val offY get() = origin[1].toFloat()
+    val dpi = ctx.resources.displayMetrics.densityDpi
     val density = ctx.resources.displayMetrics.density
     /** La pantalla sin sus barras: hasta dónde puede crecer una ventana. */
     fun area(): Rect { val m = wm.maximumWindowMetrics; val i = m.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars()); return Rect(origin[0] + i.left, origin[1] + i.top, origin[0] + w - i.right, origin[1] + h - i.bottom) }
@@ -110,7 +111,7 @@ class Stage(private val service: PadService, val display: Display) {
     }
 
     fun detach() {
-        hideKeyboard(false); closeEditor(); hints(null); padView(false)
+        hideKeyboard(false); closeEditor(); hints(null); padView(false); gamePanel(false) { 0L }
         if (::cursor.isInitialized) cursor.close()
         ctx.unregisterComponentCallbacks(configs)
         if (attached) { runCatching { wm.removeViewImmediate(root) }; runCatching { wm.removeViewImmediate(awake) } }
@@ -174,6 +175,22 @@ class Stage(private val service: PadService, val display: Display) {
     var editor: TouchEditor? = null; private set
     fun openEditor(l: List<Spot>, done: (List<Spot>) -> Unit) { closeEditor(); val v = TouchEditor(ctx, l) { closeEditor(); done(it) }; editor = v; runCatching { wm.addView(v, layerParams("PadCursor editor", true)) }.onFailure { editor = null; Report.note("Editor: $it") } }
     fun closeEditor() { drop(editor); editor = null }
+
+    private var panel: com.lalocf.padcursor.overlay.GamePanel? = null; private var panelLook = ""
+    /** Hora, baterías y tiempo de juego en una orilla. */
+    fun gamePanel(on: Boolean, played: () -> Long) {
+        val look = "${Prefs.panelPlace}${Prefs.panelSize}${Prefs.panelAlpha}${Prefs.panelColumn}${Prefs.color}${com.lalocf.padcursor.core.PanelItem.values().map { Prefs.panelItem(it) }}$w"
+        if (on && panel != null && look == panelLook) return
+        drop(panel); panel = null; if (!on) return; panelLook = look; val at = Prefs.panelPlace
+        val v = com.lalocf.padcursor.overlay.GamePanel(ctx, unit, played); panel = v; val m = (18 * unit).toInt()
+        val lp = layerParams("PadCursor panel", false).apply { width = LayoutParams.WRAP_CONTENT; height = LayoutParams.WRAP_CONTENT; gravity = (if (at.x == 0f) Gravity.LEFT else if (at.x == 1f) Gravity.RIGHT else Gravity.CENTER_HORIZONTAL) or (if (at.y == 0f) Gravity.TOP else Gravity.BOTTOM); x = if (at.x == 0.5f) 0 else m; y = m }
+        runCatching { wm.addView(v, lp) }.onFailure { panel = null; Report.note("Panel de juego: $it") }
+    }
+    /** Ventana de un instante para esconder la flecha de Android. */
+    fun cover(v: View) = attached && runCatching { wm.addView(v, layerParams("PadCursor flecha", true)) }.onFailure { Report.note("Flecha: $it") }.isSuccess
+    fun uncover(v: View) = drop(v)
+    /** La app de enfrente escondió la barra de estado: está a toda la pantalla. */
+    fun immersed() = runCatching { !wm.currentWindowMetrics.windowInsets.isVisible(android.view.WindowInsets.Type.statusBars()) }.getOrDefault(false)
 
     private var viewer: ControllerView? = null; private var viewerLook = ""
     /** El control dibujado en una esquina, para que se vea en los videos. */

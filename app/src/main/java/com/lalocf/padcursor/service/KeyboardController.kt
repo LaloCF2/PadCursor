@@ -78,7 +78,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
     fun onField() {
         val v = view ?: return
         v.password = text.isPassword; v.enterLabel = text.enterLabel
-        word.clear(); v.suggestions = emptyList(); refresh(); lookField()
+        word.clear(); said.clear(); v.suggestions = emptyList(); refresh(); lookField()
     }
 
     // --- Botones ---
@@ -193,17 +193,21 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
         val v = view ?: return
         val w = v.suggestions.getOrNull(index) ?: return
         text.replaceBefore(word.length, "$w "); learn(w); word.clear()
-        v.shift = v.caps; v.suggestions = emptyList(); refresh()
+        v.shift = v.caps; updateSuggestions(); refresh()
     }
 
     private fun type(t: String) {
         val v = view ?: return
         if (!text.insert(t)) { s.toast("Primero toca un campo de texto", R.drawable.ic_keyboard); return }
         if (t.length == 1 && t[0].isLetter()) word.append(t) else { if (word.isNotEmpty()) learn(word.toString()); word.clear() }
+        if (t.any { it in ".!?\n" }) said.clear()
         if (v.shift && !v.caps && t.isNotBlank()) v.shift = false
         updateSuggestions(); refresh(capsAfter = t == " ")
     }
-    private fun learn(w: String) { if (!text.isPlainField) suggest.learn(w) }
+    /** Últimas palabras de la frase, para proponer la que sigue. */
+    private val said = ArrayDeque<String>()
+    private fun learn(w: String) { if (text.isPlainField || w.isEmpty() || !w.all { it.isLetter() }) { said.clear(); return }; suggest.learn(w); suggest.follow(said, w); said.addLast(w); while (said.size > 2) said.removeFirst() }
+    private fun hear(b: String) { said.clear(); b.takeLast(120).split('.', '!', '?', '\n').last().split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }.takeLast(2).forEach { said.addLast(it) } }
     private fun delete() { text.backspace(); if (word.isNotEmpty()) word.setLength(word.length - 1); updateSuggestions(); refresh() }
     private fun move(d: Int) { text.key(if (d < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT); word.clear(); updateSuggestions(); refresh() }
     private fun enter() { if (word.isNotEmpty()) learn(word.toString()); word.clear(); if (text.enter()) s.closeKeyboard() else { updateSuggestions(); refresh() } }
@@ -214,7 +218,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
 
     private fun updateSuggestions() {
         val v = view ?: return
-        v.suggestions = if (Prefs.suggestions && !text.isPlainField) suggest.find(word.toString()) else emptyList()
+        v.suggestions = if (Prefs.suggestions && !text.isPlainField) (if (word.isEmpty()) suggest.next(said) else suggest.find(word.toString())) else emptyList()
     }
 
     private val relook = Runnable { lookField() }
@@ -225,6 +229,8 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
             text.read { b, a ->
                 val v = view ?: return@read
                 v.preview = b to a
+                // Borrar o mover el cursor cambia lo que hay antes: se vuelve a leer la frase.
+                if (word.isEmpty()) { if (b.isEmpty() || b.last().isWhitespace()) { hear(b); updateSuggestions() } else v.suggestions = emptyList(); v.invalidate() }
                 if (capsAfter && text.wantsCaps && Regex("[.!?] $").containsMatchIn(b)) v.shift = true
             }
         }

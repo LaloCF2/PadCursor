@@ -21,7 +21,7 @@ class WindowMover(private val sv: PadService) {
         val s = sv.stage ?: return false; val id = s.display.displayId; val x = s.screenX.toInt(); val y = s.screenY.toInt()
         if (sv.systemPointer) { sv.toast("Esto funciona con el cursor de PadCursor", R.drawable.ic_window); return false }
         start.setEmpty(); pushedAt = 0L
-        if (sv.pro && !dragOnly) Motor.windowAt(id, x, y)?.let { (t, b) -> if (Motor.canMove(t, b)) { task = t; start.set(b); if (before != null && lastTask != t) before = null; lastTask = t; take(b); on = true; Report.note("Ventana $t: $b"); return true } }
+        if (sv.pro && !dragOnly) Motor.windowAt(id, x, y)?.let { (t, b) -> if (Motor.canMove(t, b)) { task = t; start.set(b); if (lastTask != t) { before = null; snapped = Rect() }; lastTask = t; take(b); on = true; Report.note("Ventana $t: $b"); return true } }
         val b = floating(id, x, y) ?: run { sv.toast("Esto mueve ventanas sueltas, como las de DeX", R.drawable.ic_window); return false }
         task = 0; take(b); hx = b.exactCenterX(); hy = b.top + s.density * 13f; sv.dragFrom(hx, hy); on = true
         return true
@@ -54,17 +54,40 @@ class WindowMover(private val sv: PadService) {
         push(); prove()
     }
     private fun push() { r.set(fx.roundToInt(), fy.roundToInt(), (fx + fw).roundToInt(), (fy + fh).roundToInt()); if (r != sent) { sent.set(r); Motor.moveWindow(task, r) } }
-    /** Cruceta: a una mitad, a toda el área, o como estaba. */
+    // Dónde quedó: de qué columna a qué columna (en sextos del ancho) y qué parte de lo alto (0 toda, -1 arriba, 1 abajo).
+    private var c0 = -1; private var c1 = -1; private var part = 0; private var snapped = Rect()
+    /**
+     * Cruceta. A los lados va cambiando de mitad a un tercio y a dos tercios; ya en un lado, arriba y abajo la dejan en
+     * esa esquina. En el centro, arriba la hace grande y abajo la regresa a como estaba.
+     */
     fun snap(x: Int, y: Int) {
         val s = sv.stage ?: return
         if (task == 0) { sv.toast("Acomodarla así necesita el modo avanzado", R.drawable.ic_window); return }
-        val a = s.area(); if (before == null || abs(fw - a.width() / 2f) > 3f && abs(fw - a.width()) > 3f) before = Rect(r)
+        val a = s.area(); if (abs(r.left - snapped.left) + abs(r.top - snapped.top) + abs(r.right - snapped.right) + abs(r.bottom - snapped.bottom) > 24) { before = Rect(r); c0 = -1; c1 = -1; part = 0 }
+        val side = c0 >= 0 && !(c0 == 0 && c1 == 6); var name = ""
         when {
-            x != 0 -> { fw = a.width() / 2f; fh = a.height().toFloat(); fx = if (x < 0) a.left.toFloat() else a.left + fw; fy = a.top.toFloat() }
-            y < 0 -> { fx = a.left.toFloat(); fy = a.top.toFloat(); fw = a.width().toFloat(); fh = a.height().toFloat() }
-            else -> { val b = before; if (b != null && (b.width() < a.width() - 3)) take(b) else { fw = a.width() * 0.6f; fh = a.height() * 0.7f; fx = a.left + (a.width() - fw) / 2; fy = a.top + (a.height() - fh) / 2 } }
+            x != 0 -> {
+                val l = x < 0
+                when {
+                    !side -> { c0 = if (l) 0 else 3; c1 = c0 + 3; part = 0 }
+                    l && c0 == 0 -> c1 = when (c1) { 3 -> 2; 2 -> 4; else -> 3 }
+                    !l && c1 == 6 -> c0 = when (c0) { 3 -> 4; 4 -> 2; else -> 3 }
+                    // De un tercio al de junto; de un lado al otro, con el mismo ancho.
+                    c1 - c0 == 2 -> { c0 += if (l) -2 else 2; c1 = c0 + 2 }
+                    else -> { val w = c1 - c0; c0 = if (l) 0 else 6 - w; c1 = c0 + w }
+                }
+            }
+            side && y != 0 && part != y -> part = if (part == -y) 0 else y
+            y < 0 -> { c0 = 0; c1 = 6; part = 0 }
+            else -> { c0 = -1; c1 = -1; part = 0; val b = before; if (b != null && b.width() < a.width() - 3) take(b) else { fw = a.width() * 0.6f; fh = a.height() * 0.7f; fx = a.left + (a.width() - fw) / 2; fy = a.top + (a.height() - fh) / 2 }; name = "Como estaba" }
         }
-        sent = Rect(); push(); s.moveTo(r.centerX() - s.offX, r.centerY() - s.offY); settle(Rect(r), task)
+        if (c0 >= 0) {
+            fx = a.left + a.width() * c0 / 6f; fw = a.width() * (c1 - c0) / 6f; fy = if (part > 0) a.top + a.height() / 2f else a.top.toFloat(); fh = if (part == 0) a.height().toFloat() else a.height() / 2f
+            val w = c1 - c0; val where = if (w == 6) "" else if (c0 == 0) "izquierda" else if (c1 == 6) "derecha" else "al centro"
+            name = if (w == 6) "Toda la pantalla" else if (part != 0) "Esquina, $where ${if (part < 0) "arriba" else "abajo"}" else (when (w) { 3 -> "Mitad"; 2 -> "Un tercio"; else -> "Dos tercios" }) + ", $where"
+        }
+        sv.toast(name, R.drawable.ic_thirds)
+        sent = Rect(); push(); snapped = Rect(r); s.moveTo(r.centerX() - s.offX, r.centerY() - s.offY); settle(Rect(r), task)
     }
     private val h = android.os.Handler(android.os.Looper.getMainLooper())
     /** Si el equipo iba ocupado y se le pasó el último cambio, se le vuelve a pedir. */

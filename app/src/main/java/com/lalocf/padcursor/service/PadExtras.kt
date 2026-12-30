@@ -19,6 +19,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import com.lalocf.padcursor.R
 import com.lalocf.padcursor.core.Feel
+import com.lalocf.padcursor.core.Firmware
 import com.lalocf.padcursor.core.GameGyro
 import com.lalocf.padcursor.core.Gear
 import com.lalocf.padcursor.core.GyroUse
@@ -65,6 +66,11 @@ object Rumble {
             } else if (Prefs.vibPhone) phone(ctx)?.vibrate(VibrationEffect.createOneShot(base.coerceAtMost(40), amp))
         }.onFailure { if (SystemClock.uptimeMillis() - lastError > 60_000) { lastError = SystemClock.uptimeMillis(); Report.note("Vibración: $it") } }
     }
+    /** Un ritmo de vibrar y parar, siempre fuerte: para avisos que no se deben perder. */
+    fun beat(ctx: Context, beat: LongArray) {
+        val t = LongArray(beat.size + 1); val a = IntArray(beat.size + 1); for (i in beat.indices) { t[i + 1] = beat[i]; a[i + 1] = if (i % 2 == 0) 230 else 0 }
+        runCatching { val e = VibrationEffect.createWaveform(t, a, -1); val m = Pad.device?.vibratorManager; if (m != null && m.vibratorIds.isNotEmpty()) m.vibrate(CombinedVibration.createParallel(e)) else if (Prefs.vibPhone) phone(ctx)?.vibrate(e) }.onFailure { Report.note("Vibración: $it") }
+    }
     /** Vibración que pidió un juego, tal cual: motor grave y agudo de 0 a 100. */
     fun raw(strong: Int, weak: Int, ms: Int) {
         val m = Pad.device?.vibratorManager ?: return; val ids = m.vibratorIds; if (ids.isEmpty()) return
@@ -110,7 +116,7 @@ class PadExtras(private val s: PadService) {
     private val tick = Runnable { light() }
 
     fun used() {
-        val now = SystemClock.uptimeMillis(); val asleep = now - lastUse > IDLE; lastUse = now
+        val now = SystemClock.uptimeMillis(); com.lalocf.padcursor.core.Stats.used(now); val asleep = now - lastUse > IDLE; lastUse = now
         if (asleep) light() else if (Prefs.lightEffect == LightEffect.MOVE && Pad.hasLight) { energy = maxOf(energy, Math.hypot(Pad.rx.toDouble(), Pad.ry.toDouble()).toFloat(), Math.hypot(Pad.lx.toDouble(), Pad.ly.toDouble()).toFloat()); if (!h.hasCallbacks(tick)) h.postDelayed(tick, STEP) }
     }
     fun clicked() { if (Prefs.lightEffect == LightEffect.CLICK && Pad.hasLight) { flashAt = SystemClock.uptimeMillis(); light() } }
@@ -137,6 +143,11 @@ class PadExtras(private val s: PadService) {
             LightEffect.PATROL -> if (Prefs.lightMode != LightMode.OFF) c = if ((now * sp / 420f).toLong() % 2 == 0L) Color.RED else Color.BLUE
             LightEffect.STILL -> {}
         }
+        if (now < alarmTo && preview == null) {
+            val lit = ((alarmTo - now) / 210) % 2 == 0L; seen = if (lit) alarmColor else Color.BLACK
+            if (lit) { Led.mix(alarmColor, Pad.idOf(Pad.device), blend); blend.copyInto(goal) } else goal.fill(0f); return
+        }
+        if (s.filmDark) k *= 0.16f
         preview?.let { it.copyInto(goal); seen = Color.WHITE; return }
         // Los LED son lineales y el ojo no: por eso el brillo lleva esta curva y el color se mezcla aparte (ver Led).
         val gain = k.coerceIn(0f, 1f).pow(2.2f); Led.mix(c, Pad.idOf(Pad.device), blend); seen = c
@@ -146,9 +157,10 @@ class PadExtras(private val s: PadService) {
     fun light() {
         h.removeCallbacks(tick)
         val d = Pad.device
-        if (d == null || Prefs.lightMode == LightMode.SYSTEM || (!Pad.hasLight && !Pad.hasPlayers && !Pad.hasDimmer)) { endLight(); return }
+        if (d == null || (Prefs.lightMode == LightMode.SYSTEM && SystemClock.uptimeMillis() > alarmTo) || (!Pad.hasLight && !Pad.hasPlayers && !Pad.hasDimmer)) { endLight(); return }
         val now = SystemClock.uptimeMillis()
-        val effect = !Pad.saving && Pad.hasLight && Prefs.lightMode != LightMode.OFF && when (Prefs.lightEffect) {
+        val alarmed = now < alarmTo && preview == null && Pad.hasLight
+        val effect = alarmed || !Pad.saving && Pad.hasLight && Prefs.lightMode != LightMode.OFF && when (Prefs.lightEffect) {
             LightEffect.BREATH, LightEffect.RAINBOW, LightEffect.HEART, LightEffect.CANDLE, LightEffect.PATROL -> true; LightEffect.MOVE -> energy > 0f || now - lastUse < 300; LightEffect.CLICK -> now - flashAt < 420; else -> false }
         runCatching {
             if (sessionFor != d.id || session == null) { endLight(); session = d.lightsManager.openSession(); sessionFor = d.id }
@@ -157,7 +169,7 @@ class PadExtras(private val s: PadService) {
             if (!before.contentEquals(goal)) settle = 0
             // Se acerca al color nuevo en pocos pasos: se ve como un desvanecido.
             val k = if (effect || far < 0.02f) 1f else 0.5f
-            if (Prefs.lightEffect == LightEffect.PATROL && effect) goal.copyInto(now3)
+            if (alarmed || Prefs.lightEffect == LightEffect.PATROL && effect) goal.copyInto(now3)
             for (i in 0..2) now3[i] += (goal[i] - now3[i]) * k
             if (far >= 0.004f || settle < SETTLE.size || Prefs.player != sentPlayer) send(d)
             when {
@@ -202,12 +214,20 @@ class PadExtras(private val s: PadService) {
     // ---- Batería
     private var warned = false
     private val reader = BluetoothBattery(s) { battery() }
-    private val watch = object : Runnable { override fun run() { battery(); reader.read(); h.postDelayed(this, 120_000) } }
+    /** Con la app abierta se pregunta seguido, para que se vea en vivo; si no, cada minuto y medio. */
+    var eager = false; set(v) { if (field != v) { field = v; h.removeCallbacks(watch); h.postDelayed(watch, if (v) 200 else 90_000) } }
+    private var askedAt = 0L
+    private val watch: Runnable = object : Runnable { override fun run() { battery(); val now = SystemClock.uptimeMillis(); if (now - askedAt > (if (eager) 18_000 else 85_000)) { askedAt = now; reader.read() }; h.postDelayed(this, if (eager) 2_500 else 90_000) } }
     fun readBluetooth() = reader.read(force = true)
+    // ---- Avisos con la luz
+    private var alarmColor = 0; private var alarmTo = 0L
+    /** Destella de un color un momento y luego regresa al de siempre. */
+    fun alarm(color: Int, ms: Long) { alarmColor = color; alarmTo = SystemClock.uptimeMillis() + ms; light() }
     val idle get() = SystemClock.uptimeMillis() - lastUse
     private fun battery() {
         val was = Pad.battery; val wasSaving = Pad.saving; val wasCharging = Pad.charging
         Pad.readBattery(); if (Pad.connected) Usage.note(Pad.idOf(Pad.device), Pad.battery, Pad.charging)
+        if (Firmware.check(s)) s.stateChanged()
         if (was != Pad.battery || wasCharging != Pad.charging) { Pad.notifyChange(); light(); s.stateChanged() }
         Gear.live()
         if (wasSaving != Pad.saving) gyro()

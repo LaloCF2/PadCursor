@@ -40,13 +40,17 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var content: FrameLayout
     private var tab = Tab.HOME
-    private val scrolls = HashMap<Tab, Int>()
+    private val scrolls = HashMap<String, Int>()
     private val navItems = HashMap<Tab, Pair<ImageView, TextView>>()
     private var sheet: View? = null
     /** Ancho útil en dp: decide entre barra abajo (teléfono) y barra lateral (tablet, monitor, TV). */
     var widthDp = 400; private set
     val wide get() = widthDp >= 640
     var topInset = 0; private set
+    /** Hay ancho para poner la vista previa junto a sus opciones, también en un teléfono acostado. */
+    val sideBySide get() = widthDp >= 900 || (widthDp >= 560 && resources.configuration.screenHeightDp < 560)
+    var pageScroll: ScrollView? = null
+    private var shownKey = ""
 
     /** Apartado abierto dentro de Control. */
     var padSection = PadSection.BUTTONS
@@ -69,12 +73,17 @@ class MainActivity : Activity() {
         android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
     }
     private fun gear(e: MotionEvent) { if (e.isFromSource(InputDevice.SOURCE_MOUSE) && !Pad.isPadTouch(e.device)) { mouseArt?.feel(e); if (Gear.buttons != e.buttonState) { Gear.buttons = e.buttonState; Gear.live() } } }
-    override fun dispatchTouchEvent(e: MotionEvent): Boolean { gear(e); return super.dispatchTouchEvent(e) }
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean { gear(e); touching = e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL; return super.dispatchTouchEvent(e) }
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(code, p, r); PadService.instance?.readBattery(); show(tab) }
     private lateinit var marker: View
     private lateinit var shade: View
     private val refresh: () -> Unit = { root.removeCallbacks(redo); root.postDelayed(redo, 60) }
-    private val redo = Runnable { if (!isDestroyed && sheet == null && full == null && (tab == Tab.HOME || (tab == Tab.PAD && lastPad != shownPad))) show(tab) }
+    private val redo = Runnable { if (!isDestroyed && sheet == null && full == null && (tab == Tab.HOME || (tab == Tab.PAD && (lastPad != shownPad || shape() != shownShape)))) { if (tab != Tab.PAD || !touching) show(tab) else root.postDelayed(redoLater, 400) } }
+    private val redoLater = Runnable { refresh() }
+    /** Un dedo está sobre la pantalla: no se cambia nada debajo de él. */
+    private var touching = false
+    /** Lo que cambia qué opciones se ofrecen: si informa batería, si se está cargando, qué trae y si se le busca. */
+    private fun shape() = "${Pad.battery >= 0}${Pad.charging}${Pad.kind}${Pad.hasLight}${Pad.hasGyro}${Pad.hasTouchpad}${Pad.device?.let { com.lalocf.padcursor.core.PerPad.firmware(com.lalocf.padcursor.core.PerPad.idOf(it)) }}${PadService.instance?.alerts?.finding}"; private var shownShape = ""
     private var shownPad: Int? = null
     private var lastPad: Int? = null
     private val padListener: () -> Unit = { val id = Pad.device?.id; if (id != lastPad) { lastPad = id; refresh() } }
@@ -87,7 +96,7 @@ class MainActivity : Activity() {
         window.setDecorFitsSystemWindows(false)
         build()
         // Abrir directo una hoja, por ejemplo desde un aviso.
-        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "perfiles" -> profileSheet(); "combinacion" -> newCombo { show(Tab.PAD) }; "calibrar" -> StickCheck(this).start(); "herramienta" -> tool(Tool.values()[intent.getIntExtra("at", 0).coerceIn(0, Tool.values().size - 1)]); "botones" -> appKeys(intent.getStringExtra("app").orEmpty()); "cambios" -> swapSheet(intent.getStringExtra("app").orEmpty()); "teclas" -> pickKeys("Teclas de computadora", null) {}; "colores" -> matchColors(intent.getIntExtra("at", 0)); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
+        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "perfiles" -> profileSheet(); "combinacion" -> newCombo { show(Tab.PAD) }; "calibrar" -> StickCheck(this).start(); "focos" -> ledTest(); "joysticks" -> tuneSheet(intent.getStringExtra("app").orEmpty()); "listos" -> readyCombos { show(Tab.PAD) }; "aviso" -> alertSheet(intent.getStringExtra("app").orEmpty()); "secciones" -> sectionMenu(); "herramienta" -> tool(Tool.values()[intent.getIntExtra("at", 0).coerceIn(0, Tool.values().size - 1)]); "botones" -> appKeys(intent.getStringExtra("app").orEmpty()); "cambios" -> swapSheet(intent.getStringExtra("app").orEmpty()); "teclas" -> pickKeys("Teclas de computadora", null) {}; "colores" -> matchColors(intent.getIntExtra("at", 0)); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab.ordinal) }
 
@@ -153,8 +162,9 @@ class MainActivity : Activity() {
 
     fun show(t: Tab) {
         val same = t == tab && content.childCount > 0
-        (content.getChildAt(0) as? ScrollView)?.let { scrolls[tab] = it.scrollY }
-        tab = t; shownPad = Pad.device?.id
+        pageScroll?.let { scrolls[shownKey] = it.scrollY }; pageScroll = null
+        val key = "$t" + if (t == Tab.PAD) "$padSection" else ""; val sameKey = same && key == shownKey; shownKey = key; if (!sameKey) scrolls.remove(key)
+        tab = t; shownPad = Pad.device?.id; shownShape = shape()
         val big = widthDp >= 900
         navItems.forEach { (k, v) ->
             val on = k == t
@@ -164,13 +174,13 @@ class MainActivity : Activity() {
         // Al navegar sin tocar la pantalla, el foco acompaña a la sección abierta.
         if (!same) root.post { if (!root.isInTouchMode && tab == t) (navItems[t]?.first?.parent as? View)?.requestFocus() }
         val page: View = when (t) {
-            Tab.HOME -> scroll(HomePage(this).build(), true); Tab.PAD -> scroll(PadPage(this).build()); Tab.CURSOR -> scroll(CursorPage(this).build())
-            Tab.KEYBOARD -> scroll(KeyboardPage(this).build()); Tab.WHEEL -> scroll(WheelPage(this).build()); Tab.APPS -> AppsPage(this).build()
+            Tab.HOME -> scroll(HomePage(this).build(), true); Tab.PAD -> PadPage(this).build(); Tab.CURSOR -> CursorPage(this).build()
+            Tab.KEYBOARD -> KeyboardPage(this).build(); Tab.WHEEL -> WheelPage(this).build(); Tab.APPS -> AppsPage(this).build()
         }
         if (t == Tab.HOME && !wide) { val far = kit.dp(330); shade.alpha = 0f; page.setOnScrollChangeListener { _, _, y, _, _ -> val a = if (y > far) 1f else 0f; if (shade.alpha != a) shade.alpha = a } } else shade.alpha = 1f
         content.removeAllViews(); content.addView(page, FrameLayout.LayoutParams(-1, -1))
-        if (same) (page as? ScrollView)?.let { s -> s.post { s.scrollTo(0, scrolls[t] ?: 0) } }
-        else { page.alpha = 0f; page.translationY = kit.dp(10).toFloat(); page.animate().alpha(1f).translationY(0f).setDuration(200).start() }
+        if (sameKey) pageScroll?.let { s -> s.post { s.scrollTo(0, scrolls[key] ?: 0) } }
+        else if (!same) { page.alpha = 0f; page.translationY = kit.dp(10).toFloat(); page.animate().alpha(1f).translationY(0f).setDuration(200).start() }
     }
 
     /** Márgenes y ancho máximo iguales en todas las páginas. */
@@ -180,15 +190,17 @@ class MainActivity : Activity() {
         val max = kit.dp(1420)
         return FrameLayout(this).apply { setPadding(if (flush) 0 else side, if (flush) 0 else topInset + kit.dp(if (wide) 26 else 16), if (flush) 0 else side, kit.dp(32)); addView(v, FrameLayout.LayoutParams(if (!flush && avail > max + side * 2 + kit.dp(210)) max else -1, -2)) }
     }
-    private fun scroll(v: View, flush: Boolean = false) = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; clipToPadding = false; addView(pageBox(v, flush && !wide)) }
+    private fun scroll(v: View, flush: Boolean = false) = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; clipToPadding = false; addView(pageBox(v, flush && !wide)); pageScroll = this }
 
     // --- Hoja con opciones ---
-    fun openSheet(title: String, body: View) {
+    /** [pin] se queda arriba aunque se bajen las opciones. */
+    fun openSheet(title: String, body: View, pin: View? = null) {
         closeSheet(false); sheetTitle = title
         val panel = kit.col().apply { background = kit.shape(pal.bg, 30); isClickable = true; setPadding(kit.dp(20), kit.dp(20), kit.dp(20), kit.dp(12)) }
         panel.addView(kit.text(title, 23, face = Fonts.head))
+        pin?.let { panel.addView(it, kit.lp(top = 14)) }
         panel.addView(object : ScrollView(this) {
-            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(((this@MainActivity.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels) * 0.68f).toInt(), MeasureSpec.AT_MOST))
+            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(((this@MainActivity.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels) * (if (pin != null) 0.5f else 0.68f)).toInt(), MeasureSpec.AT_MOST))
         }.apply { isVerticalScrollBarEnabled = false; addView(body) }, kit.lp(top = 14))
         val s = FrameLayout(this).apply {
             setBackgroundColor(0x99081318.toInt()); isClickable = true; setOnClickListener { closeSheet() }
@@ -198,6 +210,9 @@ class MainActivity : Activity() {
         s.alpha = 0f; panel.translationY = kit.dp(36).toFloat(); s.animate().alpha(1f).setDuration(150).start(); panel.animate().translationY(0f).setDuration(200).start()
     }
     var onSheetClosed: (() -> Unit)? = null
+    private val sheetScroller: ScrollView? get() = ((sheet as? ViewGroup)?.getChildAt(0) as? ViewGroup)?.let { g -> (0 until g.childCount).map { g.getChildAt(it) }.firstOrNull { it is ScrollView } as? ScrollView }
+    val sheetScroll get() = sheetScroller?.scrollY ?: 0
+    fun sheetTo(y: Int) { sheetScroller?.let { s -> s.post { s.scrollTo(0, y) } } }
     fun closeSheet(animate: Boolean = true) {
         val s = sheet ?: return; sheet = null; onSheetClosed?.let { onSheetClosed = null; it() }
         if (animate) s.animate().alpha(0f).setDuration(120).withEndAction { (s.parent as? ViewGroup)?.removeView(s) }.start() else (s.parent as? ViewGroup)?.removeView(s)
@@ -214,9 +229,9 @@ class MainActivity : Activity() {
     // --- Vida ---
     override fun onResume() {
         super.onResume(); Pad.refreshDevices(); Gear.refresh(); lastPad = Pad.device?.id; lastGear = Gear.all.hashCode(); Gear.listen(gearListener); Motor.listen(motorListener); Motor.check(); XboxLight.listen(xboxListener)
-        PadService.listen(refresh); Pad.listen(padListener); if (tab == Tab.HOME) show(Tab.HOME)
+        PadService.listen(refresh); Pad.listen(padListener); PadService.instance?.watched(true); if (tab == Tab.HOME) show(Tab.HOME)
     }
-    override fun onPause() { quitRhythm(); Gear.unlisten(gearListener); Gear.keys.clear(); Gear.buttons = 0; Motor.unlisten(motorListener); XboxLight.unlisten(xboxListener); Pad.onRawKey = null; Pad.onRawMotion = null; PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
+    override fun onPause() { PadService.instance?.watched(false); com.lalocf.padcursor.core.Stats.save(); quitRhythm(); Gear.unlisten(gearListener); Gear.keys.clear(); Gear.buttons = 0; Motor.unlisten(motorListener); XboxLight.unlisten(xboxListener); Pad.onRawKey = null; Pad.onRawMotion = null; PadService.unlisten(refresh); Pad.unlisten(padListener); if (!PadService.running) Pad.reset(); super.onPause() }
 
     fun openAccessibility() {
         val me = "$packageName/com.lalocf.padcursor.service.PadService"

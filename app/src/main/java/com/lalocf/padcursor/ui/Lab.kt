@@ -32,7 +32,7 @@ abstract class PadLive(ctx: Context, protected val pal: Pal, private val high: F
 }
 
 /** Curva de respuesta: de lado, cuánto se inclina el joystick; hacia arriba, qué tan rápido va el cursor. */
-class CurveView(ctx: Context, pal: Pal) : PadLive(ctx, pal, 168f) {
+class CurveView(ctx: Context, pal: Pal, high: Float = 168f) : PadLive(ctx, pal, high) {
     private val path = Path()
     private fun speed(m: Float) = if (m <= Prefs.deadzone) 0f else ((m - Prefs.deadzone) / (Prefs.outer - Prefs.deadzone).coerceAtLeast(0.1f)).coerceIn(0f, 1f).pow(Prefs.curve)
     override fun onDraw(c: Canvas) {

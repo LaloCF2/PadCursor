@@ -24,6 +24,19 @@ class Suggest {
         return out.take(3).map { if (all) it.uppercase() else if (cap) it.replaceFirstChar { c -> c.uppercase() } else it }
     }
 
+    // ---- La palabra que sigue
+    private val pairs = Follow
+    /** Qué suele venir después; [before] son las últimas palabras de la frase, la más reciente al final. */
+    fun next(before: List<String>): List<String> {
+        if (!Prefs.nextWord) return emptyList()
+        val l = before.map { it.lowercase() }; val out = LinkedHashSet<String>()
+        if (l.size > 1) pairs.after(l.takeLast(2).joinToString(" ")).forEach { out.add(it) }
+        pairs.after(l.lastOrNull() ?: Follow.START).forEach { out.add(it) }
+        l.lastOrNull()?.let { w -> Follow.base[w]?.forEach { out.add(it) } } ?: Follow.base[Follow.START]!!.forEach { out.add(it) }
+        return out.take(3).map { if (l.isEmpty()) it.replaceFirstChar { c -> c.uppercase() } else it }
+    }
+    fun follow(before: List<String>, word: String) { if (Prefs.learnWords && Prefs.nextWord) pairs.learn(before.map { it.lowercase() }, word.lowercase()) }
+
     fun learn(word: String) {
         val w = word.lowercase()
         if (!Prefs.learnWords || w.length !in 3..20 || !w.all { it.isLetter() }) return
@@ -31,6 +44,7 @@ class Suggest {
         if (++dirty >= 5) save()
     }
     fun save() {
+        pairs.save()
         if (dirty == 0) return
         dirty = 0
         Prefs.learned = mine.entries.sortedByDescending { it.value }.take(400).map { "${it.key}|${it.value}" }.toSet()
