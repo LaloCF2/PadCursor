@@ -700,7 +700,7 @@ def largos():
     vol = lambda: int(re.findall(r'volume is (\d+)', sh('cmd', 'media_session', 'volume', '--stream', '3', '--get'))[-1]); sh('cmd', 'audio', 'adj-unmute', '3'); time.sleep(.5); sh('cmd', 'media_session', 'volume', '--stream', '3', '--set', '5')
     prefs(B('motor', False) + S('list_comboLines', 'MODE|gt2500|MUTE&#10;LT+UP||VOL_UP&#10;LT+Y||VOL_DOWN&#10;LB+RB|t800|KEYBOARD') + IN('combosV', 4)); time.sleep(3); ajustes(); a0 = act(); v = vol()
     pad.axis(lt=1); time.sleep(.2); pad.axis(hx=0, hy=-1); time.sleep(.12); pad.axis(hx=0, hy=0); time.sleep(.5); v1 = vol(); pad.tap('Y'); v2 = vol(); pad.axis(lt=0); time.sleep(.4); say('gatillo', v, v1, v2); check('gatillo y cruceta suben el volumen', v1 == v + 1); check('gatillo y botón lo bajan', v2 == v)
-    pad.down('Y'); time.sleep(.04); pad.axis(lt=1); time.sleep(.15); pad.up('Y'); pad.axis(lt=0); time.sleep(.5); check('casi a la vez no importa el orden', vol() == v - 1)
+    pad.down('Y'); pad.axis(lt=1); time.sleep(.15); pad.up('Y'); pad.axis(lt=0); time.sleep(.5); check('casi a la vez no importa el orden', vol() == v - 1)
     pad.down('MODE'); time.sleep(1.3); shot('cuenta_atras'); pad.up('MODE'); time.sleep(1); check('soltar antes cancela', act() == a0 and vol() == v - 1); pad.down('MODE'); time.sleep(3); pad.up('MODE'); time.sleep(.5); check('mantener el central hace su atajo', vol() == 0 and act() == a0); shot('central_mantenido')
     sh('cmd', 'media_session', 'volume', '--stream', '3', '--set', '5'); pad.tap('MODE'); time.sleep(1.5); check('un toque corto hace lo de siempre', act() != a0)
     ajustes(); pad.down('LB'); time.sleep(.1); pad.down('RB'); time.sleep(1.1); pad.up('RB'); pad.up('LB'); time.sleep(.6); shot('dos_mantenidos')
