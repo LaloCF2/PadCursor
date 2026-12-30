@@ -779,7 +779,7 @@ try:
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout
-    keep = [l for l in lc.splitlines() if 'PadCursor' in l or PKG in l or 'AndroidRuntime' in l or 'MotionEventInjector' in l or 'FATAL' in l]
+    keep = [l for l in lc.splitlines() if 'PadCursor|Vigia' in l or PKG in l or 'AndroidRuntime' in l or 'MotionEventInjector' in l or 'FATAL' in l]
     if os.environ.get('CORTA'): open(f'{OUT}/logcat_todo.txt', 'w').write(lc[-6000000:])
     open(f'{OUT}/logcat.txt', 'w').write('\n'.join(keep[-2500:]))
     check('ningún cierre inesperado', f'Process: {PKG}' not in lc)
