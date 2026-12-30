@@ -252,7 +252,9 @@ class MainActivity : Activity() {
         gear(e)
         if (e.isFromSource(InputDevice.SOURCE_JOYSTICK)) Pad.onRawMotion?.let { it(e); return true }
         if (direct && e.isFromSource(InputDevice.SOURCE_JOYSTICK)) { Pad.readMotion(e); Pad.notifyChange() }
-        return super.dispatchGenericMotionEvent(e)
+        val y0 = pageScroll?.scrollY; val r = super.dispatchGenericMotionEvent(e)   // TEMPORAL
+        if (e.actionMasked == MotionEvent.ACTION_SCROLL) android.util.Log.i("Vigia", "rueda ${e.getAxisValue(MotionEvent.AXIS_VSCROLL)} en ${e.x},${e.y}: $r, de $y0 a ${pageScroll?.scrollY}, alto ${pageScroll?.height} de ${pageScroll?.getChildAt(0)?.height}, tarde ${android.os.SystemClock.uptimeMillis() - e.eventTime}")
+        return r
     }
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (Pad.isPad(e.device)) Pad.onRawKey?.let { it(e); return true } else full?.let { if (it.keyboard(e)) return true }

@@ -157,6 +157,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         finder = ElementFinder(this); text = TextBridge(this); extras = PadExtras(this); kb = KeyboardController(this, text)
         finger = VirtualFinger(this).apply { onCancelled = { touchCut() }; onLifted = { if (!waiting) touch = null } }
         mover = WindowMover(this)
+        Vigia.start()
         scroller = Scroller(this, finger, finder, { fragile }) { touchCut() }
         getSystemService(InputManager::class.java).registerInputDeviceListener(deviceListener, h)
         getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, h)
