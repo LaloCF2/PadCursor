@@ -1,21 +1,22 @@
-Versión 0.6.0
+Versión 0.7.0
 
 **Nuevo**
-- Botones por app: cada botón puede hacer una cosa distinta en cada app. Trae puntos de partida para video, navegador, música y lectura.
-- Teclas de computadora: un botón puede mandar Ctrl + Tab, Alt + Tab y las que quieras. Con el modo avanzado.
-- Adelantar y regresar 10 segundos lo que esté sonando.
-- Etiquetas: cada botón de la pantalla muestra una clave y entras con uno o dos botones, sin mover el cursor.
-- Lugares guardados: marcas puntos de la pantalla y el cursor brinca a ellos.
-- Acomodos de ventanas: guardas cómo están en DeX y se abren igual.
-- Teclado de flor: el joystick elige un pétalo y la letra sale con A, B, X o Y.
-- Ondas de color al presionar, en el teclado y en el control en pantalla.
-- Cambiar botones dentro de juegos que aceptan mando, con repetición automática. Con el modo avanzado. Apagado de inicio.
-- Dos controles en juegos que se tocan: cada uno maneja sus propios botones. Apagado de inicio.
-- Prueba de ritmo: mide tu puntería, si tocas antes o después y tus toques por segundo.
+- Mantén A o Cruz y mueve el joystick izquierdo: desliza como un dedo. Al soltar, todo vuelve a lo normal.
+- Atajos con cualquier combinación, también con gatillos, y atajos que se mantienen de medio segundo a 15.
+- Cada control con su propia configuración, y una página para ver tus controles y si les falta una actualización.
+- Entrenar puntería: cinco pruebas de disparo con cuatro niveles, con el control, el teclado o el ratón.
+- Entrenar ritmo: flechas que suben o bajan, cinco dificultades, de 15 segundos a 10 minutos.
+- Modo película: en un video a toda la pantalla el cursor se esconde y los botones controlan el video.
+- Avisos en el control: vibra y brilla con las apps que elijas.
+- Encontrar mi control, Tus números y 14 formas más de cursor.
+- Siguiente palabra en el teclado.
+- Joysticks a tu medida en cada juego y panel de juego. Apagados de inicio.
+- DeX: tercios y esquinas para las ventanas, y cosas que se hacen solas al conectar una pantalla.
 
 **Mejorado**
-- Las herramientas de Inicio van en tres grupos.
-- En DeX sin modo avanzado, desplazar dentro de una ventana chica ya no le cambia el tamaño.
-- Un toque muy rápido de la cruceta ya no se pierde.
+- El pad de PlayStation mueve un solo cursor.
+- La batería y lo demás del control se actualizan solos en la app.
+- Los dibujos y las gráficas se quedan arriba mientras bajas las opciones, y los ajustes van en grupos.
+- Colores de PlayStation: una prueba de luz corrige el control que los enseña cambiados.
 
-**Instalar:** se instala encima de la 0.5.0 y conserva los ajustes. Necesita Android 14 o más nuevo.
+**Instalar:** se instala encima de la 0.6.0 y conserva los ajustes. Necesita Android 14 o más nuevo.

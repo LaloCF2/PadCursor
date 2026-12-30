@@ -11,8 +11,8 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 ## Qué hace
 
 - **Cualquier control:** reconoce Xbox, PlayStation 3, 4 y 5, Nintendo Switch, Stadia y genéricos, y muestra su dibujo y sus símbolos. Si Android lee mal alguno, *Enseñarle los botones* lo aprende.
-- **Cursor** con el joystick derecho, el pad táctil de PlayStation o inclinando el control. 6 formas, colores, estela, y tamaño y velocidad por pantalla.
-- **Teclado para el control** en español, con acentos, símbolos, emojis, frases rápidas y sugerencias. Estilos listos tipo Xbox, PlayStation, Switch, portátil retro, neón y más, transparencia, y se acomoda solo para no tapar lo que escribes.
+- **Cursor** con el joystick derecho, el pad táctil de PlayStation o inclinando el control. 20 formas, colores, estela, y tamaño y velocidad por pantalla.
+- **Teclado para el control** en español, con acentos, símbolos, emojis, frases rápidas y sugerencias, también de la palabra que sigue. Estilos listos tipo Xbox, PlayStation, Switch, portátil retro, neón y más, transparencia, y se acomoda solo para no tapar lo que escribes.
 - **Rueda de herramientas** en tres estilos, con el tamaño, el lugar y el contenido que quieras, también apps.
 - **Cambiar de app** con la cruceta.
 - **Modo juego:** el control queda libre para jugar y el teclado sale solo cuando el juego pide texto.
@@ -20,15 +20,20 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 - **Teclado y ratón de verdad:** al conectarlos por cable, receptor o Bluetooth salen por separado, con su dibujo en vivo. Con varios equipos eliges cuáles usar.
 - **Pantallas externas:** al conectar un monitor o una TV, el cursor se pasa solo.
 - **Cada botón** puede hacer algo al presionarlo, al presionarlo dos veces y al mantenerlo, y cada app puede tener sus propios ajustes.
-- **Atajos:** combinaciones de dos o tres botones para lo que quieras, algunas también dentro de los juegos.
+- **Deslizar sin soltar:** mantén A o Cruz y el joystick izquierdo arrastra como un dedo.
+- **Atajos:** cualquier combinación de botones, gatillos y cruceta, al instante o manteniéndola de medio segundo a 15. Algunas también dentro de los juegos.
+- **Cada control con lo suyo:** su propia configuración, su batería en vivo y si le falta una actualización.
 - **Sensibilidad:** curva en vivo, aceleración, suavizado, imán en los botones, y calibración para joysticks gastados.
 - **Juegos que solo se tocan:** pones tus botones encima de los del juego y lo manejas con el control.
-- **Ventanas de DeX** con el control: moverlas, cambiar su tamaño y acomodarlas.
+- **Ventanas de DeX** con el control: moverlas, cambiar su tamaño y acomodarlas en mitades, tercios y esquinas. Al conectar una pantalla puede poner el volumen, un acomodo y más.
 - **Botones por app:** cada botón hace una cosa distinta en cada app, también teclas de computadora como Ctrl + Tab.
 - **Etiquetas y lugares:** entras a cualquier botón con una clave corta, o brincas a puntos guardados.
 - **Acomodos de ventanas:** guardas cómo están en DeX y se abren igual.
 - **Teclado de flor**, además del normal, y ondas de color al escribir.
-- **Para jugar:** cambiar botones dentro de un juego, dos controles en juegos que se tocan y una prueba de ritmo.
+- **Para jugar:** cambiar botones dentro de un juego, joysticks a tu medida, un panel de juego y dos controles en juegos que se tocan.
+- **Entrenar:** puntería con cinco pruebas de disparo y ritmo con flechas, con niveles y de 15 segundos a 10 minutos.
+- **Video:** a toda la pantalla el cursor se esconde y los botones pausan, adelantan y cambian el volumen.
+- **Avisos en el control** con las apps que elijas, y **encontrar el control** haciéndolo vibrar y brillar.
 - **Extras:** macros, lupa, gestos dibujados, historial de copiado y el control en pantalla para grabar videos.
 - **Perfiles y respaldo:** varios juegos de ajustes, uno por control si quieres, y todo en un archivo.
 
@@ -91,6 +96,7 @@ Android no deja que una app común mueva el mouse de verdad. Con Shizuku encendi
 
 - Hacer que el cursor cuente como un mouse: al acercarlo a la orilla salen la barra de tareas y los botones de la ventana en DeX.
 - Mover la flecha del sistema en vez del cursor de PadCursor.
+- Leer directo el pad de PlayStation, así Android no saca su propia flecha.
 - Desplazar con la rueda de un mouse, sin cortes en ninguna pantalla.
 - Pasar el giroscopio a los juegos como volante o para apuntar.
 - Apagar el control, cerrar la app abierta y cambiar el brillo de la pantalla.
@@ -115,7 +121,7 @@ Cada cambio en `main` compila un APK de prueba en **Actions → Compilar APK →
 
 La firma usa los secretos `ANDROID_KEYSTORE` y `ANDROID_KEYSTORE_PASSWORD`.
 
-La rama `desarrollo` prueba la app en Android 14 y 16 virtuales, con controles de Xbox y de PlayStation 4, teclado, ratón y una pantalla externa simulados, y deja las capturas en las ramas `capturas` y `capturas36`.
+La rama `desarrollo` prueba la app en Android 14 y 16 virtuales, con controles de Xbox y de PlayStation 4, teclado, ratón y una pantalla externa simulados, y deja las capturas en las ramas `capturas`, `capturas34b` y `capturas36`.
 
 ---
 
