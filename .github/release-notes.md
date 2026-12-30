@@ -10,6 +10,7 @@ Versión 0.8.0
 - Sonidos en los entrenamientos, con su interruptor.
 - Copiar cualquier texto que señales, aunque la app no deje seleccionarlo.
 - Modo noche del control: baja la luz, suaviza la vibración y calla los avisos a la hora que digas.
+- Sentir el juego: vibración para los juegos que no la traen, según lo que suena y los gatillos que aprietas, con ajustes listos para Minecraft, disparos y carreras. En Xbox usa los motores de los gatillos, y también puede vibrar el teléfono o la tablet. Apagado de inicio.
 - Control por juego: además de los joysticks, el recorrido de los gatillos, ejes invertidos, joysticks y gatillos intercambiados y fuerza de la vibración.
 
 **Instalar:** se instala encima de la 0.7.0 y conserva los ajustes. Necesita Android 14 o más nuevo.

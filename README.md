@@ -33,6 +33,7 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 - **Para jugar:** cambiar botones dentro de un juego, joysticks, gatillos y vibración a tu medida, un panel de juego y dos controles en juegos que se tocan.
 - **Entrenar:** puntería con cinco pruebas de disparo y ritmo con flechas, con niveles y de 15 segundos a 10 minutos. También con tus canciones de FNF, de a dos con dos controles, y con tu progreso y un reto diario.
 - **Video:** a toda la pantalla el cursor se esconde y los botones pausan, adelantan y cambian el volumen.
+- **Sentir el juego:** vibra según lo que suena y los gatillos que aprietas, distinto en cada juego. En Xbox usa también los motores de los gatillos.
 - **Luz viva:** en controles con luz de color, sigue la música, tus notas, tus disparos o el video. **Modo noche** la baja a cierta hora.
 - **Reconectar solo:** después de apagar el control desde aquí, vuelve con solo presionar su botón central.
 - **Escribir y copiar:** la rayita se mueve con el gatillo izquierdo sin quitar el teclado, y se copia cualquier texto con solo señalarlo.
@@ -102,6 +103,8 @@ Android no deja que una app común mueva el mouse de verdad. Con Shizuku encendi
 - Leer directo el pad de PlayStation, así Android no saca su propia flecha.
 - Desplazar con la rueda de un mouse, sin cortes en ninguna pantalla.
 - Pasar el giroscopio a los juegos como volante o para apuntar.
+- Reconectar el control solo y usar los motores de los gatillos de Xbox.
+- Oír lo que suena en el equipo, sin micrófono y sin guardar nada, para la luz y la vibración.
 - Apagar el control, cerrar la app abierta y cambiar el brillo de la pantalla.
 - Toques sin retraso en los botones puestos sobre juegos.
 - Cambiar el tamaño de las ventanas, acomodarlas y abrirlas como las guardaste.
