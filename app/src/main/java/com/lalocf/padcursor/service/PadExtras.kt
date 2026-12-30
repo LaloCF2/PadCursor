@@ -224,7 +224,8 @@ class PadExtras(private val s: PadService) {
     /** Destella de un color un momento y luego regresa al de siempre. */
     fun alarm(color: Int, ms: Long) { alarmColor = color; alarmTo = SystemClock.uptimeMillis() + ms; light() }
     val idle get() = SystemClock.uptimeMillis() - lastUse
-    private fun battery() {
+    private fun battery() { val t = SystemClock.uptimeMillis(); level(); (SystemClock.uptimeMillis() - t).let { if (it > 200) Report.note("Leer la batería: $it ms") } }
+    private fun level() {
         val was = Pad.battery; val wasSaving = Pad.saving; val wasCharging = Pad.charging
         Pad.readBattery(); if (Pad.connected) Usage.note(Pad.idOf(Pad.device), Pad.battery, Pad.charging)
         if (Firmware.check(s)) s.stateChanged()

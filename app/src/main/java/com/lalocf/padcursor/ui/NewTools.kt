@@ -44,7 +44,7 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private fun MainActivity.say(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
-fun walked(m: Double) = if (m < 1000) "${m.roundToInt()} m" else "%.1f km".format(m / 1000)
+fun walked(m: Double) = if (m < 20) "%.1f m".format(m) else if (m < 1000) "${m.roundToInt()} m" else "%.1f km".format(m / 1000)
 
 /** Todas las secciones del control de un vistazo. */
 fun MainActivity.sectionMenu() {
@@ -60,7 +60,7 @@ fun MainActivity.sectionMenu() {
 // ---------------------------------------------------------------- Atajos
 /** Uno por renglón: los botones, cuánto se mantienen y qué hacen. */
 private fun MainActivity.comboRow(c: Combo, end: View, f: () -> Unit): View { val k = kit
-    return k.row(k.col(KeysView(this, pal, c.keys).apply { layoutParams = LinearLayout.LayoutParams(-2, -2) }).apply { gravity = Gravity.START; layoutParams = LinearLayout.LayoutParams(-2, -2); if (c.time > 0) addView(k.row(k.icon(R.drawable.ic_timer, pal.accentText, 15), k.text(c.timeText, 13.5, pal.accentText, Fonts.bold).apply { setPadding(k.dp(4), 0, 0, 0) }), LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(3); leftMargin = k.dp(3) }) },
+    return k.row(k.col().apply { addView(KeysView(this@comboRow, pal, c.keys), LinearLayout.LayoutParams(-2, -2)); gravity = Gravity.START; layoutParams = LinearLayout.LayoutParams(-2, -2); if (c.time > 0) addView(k.row(k.icon(R.drawable.ic_timer, pal.accentText, 15), k.text(c.timeText, 13.5, pal.accentText, Fonts.bold).apply { setPadding(k.dp(4), 0, 0, 0) }), LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(3); leftMargin = k.dp(3) }) },
         k.col(k.ellipsized(k.text(c.bind.title(this), 16, face = Fonts.medium), 2)).apply { if (c.game) addView(k.note("También en juegos"), k.lp(top = 2)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(16) } }, end).apply { setPadding(k.dp(14), k.dp(12), k.dp(12), k.dp(12)); background = k.pressable(null, 14); isClickable = true; isFocusable = true; setOnClickListener { f() } } }
 
 fun MainActivity.comboList(redo: () -> Unit): View {
@@ -208,7 +208,7 @@ private class TuneView(ctx: Context, pal: Pal, private val tune: () -> Tune) : P
         val rad = minOf(width / 4f - 14 * d, 58 * d); val cy = rad + 12 * d; val t = tune()
         for (i in 0..1) {
             val f = if (i == 0) t.left else t.right; val cx = width * (0.25f + 0.5f * i); val x = if (i == 0) Pad.rawL[0] else Pad.rawR[0]; val y = if (i == 0) Pad.rawL[1] else Pad.rawR[1]; val m = hypot(x, y); val o = f.out(m.coerceAtMost(1f))
-            fill(pal.well); c.drawCircle(cx, cy, rad, p); if (f.dead > 0f) { fill(withAlpha(pal.soft, 0.3f)); c.drawCircle(cx, cy, rad * f.dead, p) }; if (f.outer < 1f) { line(withAlpha(pal.soft, 0.6f), 1.5f); c.drawCircle(cx, cy, rad * f.outer, p) }
+            fill(withAlpha(pal.soft, 0.14f)); c.drawCircle(cx, cy, rad, p); if (f.dead > 0f) { fill(withAlpha(pal.soft, 0.3f)); c.drawCircle(cx, cy, rad * f.dead, p) }; if (f.outer < 1f) { line(withAlpha(pal.soft, 0.6f), 1.5f); c.drawCircle(cx, cy, rad * f.outer, p) }
             val ux = if (m > 0f) x / m else 0f; val uy = if (m > 0f) y / m else 0f; line(pal.soft, 2f); c.drawCircle(cx + x * rad, cy + y * rad, 9 * d, p); fill(pal.accent); c.drawCircle(cx + ux * o * rad, cy + uy * o * rad, 7 * d, p)
             tp.typeface = Fonts.medium; tp.textSize = 13 * d; tp.color = pal.soft; tp.textAlign = Paint.Align.CENTER; c.drawText("${if (i == 0) "Izquierdo" else "Derecho"} ${(o * 100).roundToInt()}%", cx, height - 4 * d, tp)
         }

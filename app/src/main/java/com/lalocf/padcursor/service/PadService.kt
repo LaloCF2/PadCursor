@@ -192,7 +192,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     override fun onInterrupt() {}
 
     /** Ajusta lo que se le pide a Android según el estado: en juego o en pausa, el control queda libre. */
-    private fun sync() {
+    private fun sync() { val t = SystemClock.uptimeMillis(); arrange(); (SystemClock.uptimeMillis() - t).let { if (it > 200) Report.note("Acomodar todo: $it ms") } }
+    private fun arrange() {
         remap()
         val listen = (active || taps.on || editing) && Pad.connected; val mine = active && Pad.connected
         // El pad táctil de PlayStation llega como mouse. Solo se toma si no hay un mouse de verdad conectado.
@@ -351,7 +352,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         override fun onInputDeviceRemoved(id: Int) = devices()
         override fun onInputDeviceChanged(id: Int) = devices()
     }
-    private fun devices() {
+    private fun devices() { val t = SystemClock.uptimeMillis(); look(); (SystemClock.uptimeMillis() - t).let { if (it > 200) Report.note("Revisar controles: $it ms") } }
+    private fun look() {
         val had = Pad.connected
         otherMouse = false
         val gear = Gear.refresh()
@@ -721,7 +723,11 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             if (second != null) {
                 val r = Runnable { holds.remove(b); pressing = b; acted.add(b); begin(b, second) }
                 holds[b] = r; h.postDelayed(r, Prefs.holdMs.toLong())
-            } else if (!dual && twice == null) { acted.add(b); press(b) }
+            } else if (!dual && twice == null) {
+                // Puede ser el segundo de un atajo cuyo primer botón llega un instante después: se espera un parpadeo.
+                if (free && !act.held && Prefs.combos.any { it.time == 0 && it.keys.last() == b.name }) { val r = Runnable { holds.remove(b); pressing = b; acted.add(b); press(b) }; holds[b] = r; h.postDelayed(r, 80) }
+                else { acted.add(b); press(b) }
+            }
         } else {
             holds.remove(b)?.let { h.removeCallbacks(it) }
             when {

@@ -161,7 +161,7 @@ class MainActivity : Activity() {
     }
 
     fun show(t: Tab) {
-        val same = t == tab && content.childCount > 0
+        val before = content.childCount > 0; val same = t == tab && before; val began = android.os.SystemClock.uptimeMillis()
         pageScroll?.let { scrolls[shownKey] = it.scrollY }; pageScroll = null
         val key = "$t" + if (t == Tab.PAD) "$padSection" else ""; val sameKey = same && key == shownKey; shownKey = key; if (!sameKey) scrolls.remove(key)
         tab = t; shownPad = Pad.device?.id; shownShape = shape()
@@ -180,7 +180,8 @@ class MainActivity : Activity() {
         if (t == Tab.HOME && !wide) { val far = kit.dp(330); shade.alpha = 0f; page.setOnScrollChangeListener { _, _, y, _, _ -> val a = if (y > far) 1f else 0f; if (shade.alpha != a) shade.alpha = a } } else shade.alpha = 1f
         content.removeAllViews(); content.addView(page, FrameLayout.LayoutParams(-1, -1))
         if (sameKey) pageScroll?.let { s -> s.post { s.scrollTo(0, scrolls[key] ?: 0) } }
-        else if (!same) { page.alpha = 0f; page.translationY = kit.dp(10).toFloat(); page.animate().alpha(1f).translationY(0f).setDuration(200).start() }
+        else if (!same && before) { page.alpha = 0f; page.translationY = kit.dp(10).toFloat(); page.animate().alpha(1f).translationY(0f).setDuration(200).start() }
+        (android.os.SystemClock.uptimeMillis() - began).let { if (it > 250) com.lalocf.padcursor.core.Report.note("Página $key: $it ms") }
     }
 
     /** Márgenes y ancho máximo iguales en todas las páginas. */
@@ -219,11 +220,11 @@ class MainActivity : Activity() {
     }
     @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
-    override fun onBackPressed() { if (full != null) { quitRhythm(); show(tab) } else if (sheet != null) closeSheet() else if (tab != Tab.HOME) show(Tab.HOME) else super.onBackPressed() }
+    override fun onBackPressed() { if (full != null) full?.back() else if (sheet != null) closeSheet() else if (tab != Tab.HOME) show(Tab.HOME) else super.onBackPressed() }
 
-    private var full: RhythmView? = null
+    private var full: TrainView? = null
     /** Prueba de ritmo a pantalla completa. */
-    fun rhythm() { quitRhythm(); val v = RhythmView(this, pal, topInset + if (wide) kit.dp(20) else 0, kit.dp(12)) { quitRhythm(); show(tab) }; full = v; root.addView(v, FrameLayout.LayoutParams(-1, -1)); v.alpha = 0f; v.animate().alpha(1f).setDuration(160).start(); v.keepScreenOn = true }
+    fun train(aim: Boolean) { quitRhythm(); val t = topInset + if (wide) kit.dp(20) else 0; val out = { quitRhythm(); show(tab) }; val v = if (aim) AimView(this, pal, t, kit.dp(12), out) else RhythmView(this, pal, t, kit.dp(12), out); full = v; root.addView(v, FrameLayout.LayoutParams(-1, -1)); v.alpha = 0f; v.animate().alpha(1f).setDuration(160).start(); v.keepScreenOn = true; v.requestFocus() }
     private fun quitRhythm() { full?.let { it.close(); root.removeView(it) }; full = null }
 
     // --- Vida ---
@@ -249,7 +250,7 @@ class MainActivity : Activity() {
         return super.dispatchGenericMotionEvent(e)
     }
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (Pad.isPad(e.device)) Pad.onRawKey?.let { it(e); return true }
+        if (Pad.isPad(e.device)) Pad.onRawKey?.let { it(e); return true } else full?.let { if (it.keyboard(e)) return true }
         if (Pad.isPad(e.device)) Pad.buttonOf(e)?.let { b: PadButton -> if (e.action == KeyEvent.ACTION_DOWN && direct) Pad.pressed.add(b) else Pad.pressed.remove(b); Pad.notifyChange() }
         else if (PadService.instance == null) Gear.key(e)
         return super.dispatchKeyEvent(e)

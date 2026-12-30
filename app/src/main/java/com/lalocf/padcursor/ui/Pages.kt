@@ -314,7 +314,7 @@ class AppsPage(private val a: MainActivity) {
             k.toggle("Teclado cuando el juego pida texto", "Se abre solo, escribes con el control y al cerrarlo sigues jugando.", Prefs.gameKeyboard) { Prefs.gameKeyboard = it },
             k.slider("Opacidad del teclado al jugar", 0.15f, 1f, Prefs.kbGameOpacity, ::pct) { Prefs.kbGameOpacity = it },
             k.toggle("Atajos sin salir del juego", null, Prefs.gameShortcuts) { Prefs.gameShortcuts = it },
-            *Prefs.combos.filter { it.game && it.canGame }.map { combo(it.keys, it.bind.title(a)) }.toTypedArray(), combo(listOf("SELECT", "START"), "Pausar o seguir, en cualquier app"),
+            *Prefs.combos.filter { it.game && it.canGame }.map { combo(it.keys, it.bind.title(a) + if (it.time > 0) ", manteniendo ${it.timeText}" else "") }.toTypedArray(), combo(listOf("SELECT", "START"), "Pausar o seguir, en cualquier app"),
             k.link("Cambiar los atajos", null, R.drawable.ic_combo) { a.padSection = PadSection.COMBOS; a.show(Tab.PAD) },
         ), k.lp(top = 18))
         head.addView(k.panel(a.field("Buscar app", "") { query = it.trim(); filter() }), k.lp(top = 18))

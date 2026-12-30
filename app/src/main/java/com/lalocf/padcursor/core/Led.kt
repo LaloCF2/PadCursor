@@ -44,7 +44,9 @@ object Led {
             if (a + b + c == 0) continue
             for (i in 0..2) o[i] = (a * l[0].light[i] + b * l[1].light[i] + c * l[2].light[i]) / STEPS
             val m = o.max(); if (m < 0.1f) continue
-            var e = (a + b + c) * 0.0002f; for (i in 0..2) { val d = o[i] / m - t[i] / top; e += d * d }
+            var e = (a + b + c) * 0.0002f + (if (l[0] != Seen.RED) a * 0.002f else 0f) + (if (l[1] != Seen.GREEN) b * 0.002f else 0f) + (if (l[2] != Seen.BLUE) c * 0.002f else 0f)
+            // Que un azul imposible no acabe en rojo: de los dos que quedan, se le parece más el verde.
+            for (i in 0..2) { val d = o[i] / m - t[i] / top; e += d * d * if (i == 0 && t[0] / top < 0.2f) 1.3f else 1f }
             if (e < best[3] - 0.0001f) { val k = maxOf(a, b, c).toFloat(); best[0] = a / k; best[1] = b / k; best[2] = c / k; best[3] = e }
         }
         return best

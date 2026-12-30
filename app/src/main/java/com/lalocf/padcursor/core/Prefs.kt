@@ -430,6 +430,9 @@ object Prefs {
 
     // ---- Prueba de ritmo
     /** Mejor resultado de cada velocidad; no cambia nada más, así que no avisa. */
+    /** Opciones de los entrenamientos: tampoco cambian nada del control, así que no avisan. */
+    fun option(k: String, def: Int) = sp.getInt("opt_$k", def)
+    fun setOption(k: String, v: Int) = sp.edit().putInt("opt_$k", v).apply()
     fun best(k: String) = sp.getFloat("best_$k", 0f)
     fun setBest(k: String, v: Float) = sp.edit().putFloat("best_$k", v).apply()
 

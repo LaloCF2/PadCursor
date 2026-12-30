@@ -78,15 +78,15 @@ class PadPointer(private val sv: PadService) {
     // ---- Sin el modo avanzado: flecha invisible
     private var cover: View? = null; private var hidden = ""; private var lastAt = 0L
     /** Mientras esto sea cierto, el pad le llega a la ventana que esconde la flecha y no a PadCursor. */
-    val covering get() = cover != null
+    val covering get() = cover != null && !seen; private var seen = false
     private fun place() = "${Pad.device?.id}|${sv.stage?.display?.displayId}"
     /** Android le pone a la flecha la forma que diga la ventana de abajo: se le muestra una, un instante, que la pide invisible. */
     @SuppressLint("ClickableViewAccessibility")
     fun hideArrow() {
         val now = SystemClock.uptimeMillis(); val idle = now - lastAt; lastAt = now
         if (cover != null || hidden == place() && idle < 90_000) return
-        val s = sv.stage ?: return; hidden = place(); var seen = 0
-        val v = View(sv).apply { pointerIcon = PointerIcon.getSystemIcon(sv, PointerIcon.TYPE_NULL); setOnHoverListener { _, _ -> if (++seen == 2) h.postDelayed({ uncover() }, 50); false }; setOnTouchListener { _, _ -> uncover(); true } }
+        val s = sv.stage ?: return; hidden = place(); seen = false; var n = 0
+        val v = View(sv).apply { pointerIcon = PointerIcon.getSystemIcon(sv, PointerIcon.TYPE_NULL); setOnHoverListener { _, _ -> if (++n == 3) h.postDelayed({ if (cover != null) { seen = true; sv.resync(); h.removeCallbacks(giveUp); h.postDelayed({ uncover() }, 260) } }, 40); false }; setOnTouchListener { _, _ -> uncover(); true } }
         if (!s.cover(v)) return
         cover = v; sv.resync(); h.postDelayed(giveUp, 700)
     }

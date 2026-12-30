@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_deslizar_largos_siguiente_pelicula_enjuego_alconectar_nuevas_padunico_vivo_focos_avisos_porcontrol' }
-          - { api: 36, rama: capturas36, corta: 'xbox_deslizar_largos_siguiente_pelicula_enjuego_alconectar_nuevas_padunico_vivo_focos_avisos_porcontrol' }
+          - { api: 34, rama: capturas, corta: 'xbox_cursor_atajos_deslizar_largos_siguiente_pelicula_ritmo_tiros_ventanas_padunico_padaparte_vivo_focos_porcontrol' }
+          - { api: 36, rama: capturas36, corta: 'xbox_atajos_deslizar_largos_siguiente_pelicula_ritmo_tiros_enjuego_nuevas_ventanas_padaparte' }
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

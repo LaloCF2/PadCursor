@@ -46,7 +46,7 @@ class CurveView(ctx: Context, pal: Pal, high: Float = 168f) : PadLive(ctx, pal, 
         line(pal.accent, 4f); c.drawPath(path, p)
         val m = hypot(if (Prefs.swapSticks) Pad.lx else Pad.rx, if (Prefs.swapSticks) Pad.ly else Pad.ry).coerceAtMost(1f)
         fill(pal.ink); c.drawCircle(px(m), py(speed(m)), 7 * d, p); fill(pal.panel); c.drawCircle(px(m), py(speed(m)), 3.5f * d, p)
-        tp.typeface = Fonts.medium; tp.textSize = 13 * d; tp.color = pal.soft; tp.textAlign = Paint.Align.LEFT; c.drawText("Zona muerta", x0, height - 12 * d, tp); tp.textAlign = Paint.Align.RIGHT; c.drawText("A fondo", x1, height - 12 * d, tp)
+        tp.typeface = Fonts.medium; tp.textSize = 13 * d; tp.color = pal.soft; tp.textAlign = Paint.Align.LEFT; c.drawText(if (width < 230 * d) "Quieto" else "Zona muerta", x0, height - 12 * d, tp); tp.textAlign = Paint.Align.RIGHT; c.drawText("A fondo", x1, height - 12 * d, tp)
     }
 }
 
@@ -61,7 +61,7 @@ class SticksView(ctx: Context, pal: Pal, private val raw: Boolean = false) : Pad
         for (i in 0..1) {
             val cx = width * (0.25f + 0.5f * i)
             val x = if (raw) (if (i == 0) Pad.rawL[0] else Pad.rawR[0]) else if (i == 0) Pad.lx else Pad.rx; val y = if (raw) (if (i == 0) Pad.rawL[1] else Pad.rawR[1]) else if (i == 0) Pad.ly else Pad.ry
-            fill(pal.well); c.drawCircle(cx, cy, rad, p); fill(withAlpha(pal.soft, 0.22f)); c.drawCircle(cx, cy, rad * Prefs.deadzone, p)
+            fill(if (pal.dark) withAlpha(pal.soft, 0.13f) else pal.well); c.drawCircle(cx, cy, rad, p); fill(withAlpha(pal.soft, 0.22f)); c.drawCircle(cx, cy, rad * Prefs.deadzone, p)
             line(pal.line, 1.2f); c.drawLine(cx - rad, cy, cx + rad, cy, p); c.drawLine(cx, cy - rad, cx, cy + rad, p)
             val t = trails[i]; val n = t.size / 2; heads[i] = (heads[i] + 1) % n; t[heads[i] * 2] = x; t[heads[i] * 2 + 1] = y
             for (k in 1 until n) { val a = (heads[i] - k + n) % n; fill(withAlpha(pal.accent, 0.5f * (1f - k / n.toFloat()))); c.drawCircle(cx + t[a * 2] * rad, cy + t[a * 2 + 1] * rad, 3 * d, p) }
@@ -73,7 +73,7 @@ class SticksView(ctx: Context, pal: Pal, private val raw: Boolean = false) : Pad
         val y = cy + rad + 44 * d
         for (i in 0..1) {
             val v = if (i == 0) Pad.lt else Pad.rt; val x0 = width * 0.5f * i + 22 * d; val x1 = width * 0.5f * (i + 1) - 22 * d
-            r.set(x0, y, x1, y + 16 * d); fill(pal.well); c.drawRoundRect(r, 8 * d, 8 * d, p)
+            r.set(x0, y, x1, y + 16 * d); fill(if (pal.dark) withAlpha(pal.soft, 0.13f) else pal.well); c.drawRoundRect(r, 8 * d, 8 * d, p)
             if (v > 0.02f) { r.right = x0 + (x1 - x0) * v; fill(if (v > Prefs.trigger) pal.accent else mix(pal.well, pal.accent, 0.5f)); c.drawRoundRect(r, 8 * d, 8 * d, p) }
             fill(pal.ink); val tx = x0 + (x1 - x0) * Prefs.trigger; c.drawRoundRect(tx - 1.2f * d, y - 3 * d, tx + 1.2f * d, y + 19 * d, d, d, p)
         }

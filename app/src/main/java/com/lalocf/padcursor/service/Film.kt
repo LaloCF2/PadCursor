@@ -41,7 +41,8 @@ class Film(private val sv: PadService) {
         if (v && told != sv.foreground) { told = sv.foreground; sv.toast("Modo película. ${Pad.kind.name(PadButton.A)}: pausa", R.drawable.ic_film) }
     }
     fun toggle() { if (on) { set(false); forced = false; skip = true; sv.toast("Modo película apagado", R.drawable.ic_film) } else { may = true; forced = true; told = ""; h.removeCallbacks(look); set(true) } }
-    fun moved() { if (on) { val was = peeking; peek = SystemClock.uptimeMillis() + 2600; if (!was) sv.filmChanged() } }
+    fun moved() { if (on) { val was = peeking; peek = SystemClock.uptimeMillis() + 2600; if (!was) sv.filmChanged(); h.removeCallbacks(rest); h.postDelayed(rest, 2650) } }
+    private val rest = Runnable { if (on && !peeking) sv.filmChanged() }
     fun stop() { h.removeCallbacksAndMessages(null); on = false }
 
     /** Qué hace cada botón con el video; null lo deja como siempre. */
