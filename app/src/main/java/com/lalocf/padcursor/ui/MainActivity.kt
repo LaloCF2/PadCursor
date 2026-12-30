@@ -28,6 +28,7 @@ import com.lalocf.padcursor.core.Profiles
 import com.lalocf.padcursor.motor.Motor
 import com.lalocf.padcursor.service.PadService
 import com.lalocf.padcursor.service.XboxLight
+import kotlin.math.roundToInt
 
 enum class Tab(val title: String, val icon: Int) {
     HOME("Inicio", R.drawable.ic_home), PAD("Control", R.drawable.ic_gamepad), CURSOR("Cursor", R.drawable.ic_click),
@@ -252,9 +253,14 @@ class MainActivity : Activity() {
         gear(e)
         if (e.isFromSource(InputDevice.SOURCE_JOYSTICK)) Pad.onRawMotion?.let { it(e); return true }
         if (direct && e.isFromSource(InputDevice.SOURCE_JOYSTICK)) { Pad.readMotion(e); Pad.notifyChange() }
-        val y0 = pageScroll?.scrollY; val r = super.dispatchGenericMotionEvent(e)   // TEMPORAL
-        if (e.actionMasked == MotionEvent.ACTION_SCROLL) android.util.Log.i("Vigia", "rueda ${e.getAxisValue(MotionEvent.AXIS_VSCROLL)} en ${e.x},${e.y}: $r, de $y0 a ${pageScroll?.scrollY}, alto ${pageScroll?.height} de ${pageScroll?.getChildAt(0)?.height}, tarde ${android.os.SystemClock.uptimeMillis() - e.eventTime}")
-        return r
+        return super.dispatchGenericMotionEvent(e) || e.actionMasked == MotionEvent.ACTION_SCROLL && roll(root, e)
+    }
+    /** En Android 14 la rueda no siempre le llega a una lista que va dentro de otra vista: aquí se le pasa a la que esté bajo el cursor. */
+    private fun roll(v: View, e: MotionEvent): Boolean {
+        val r = android.graphics.Rect(); if (!v.isShown || !v.getGlobalVisibleRect(r) || !r.contains(e.x.toInt(), e.y.toInt())) return false
+        if (v is ViewGroup) for (i in v.childCount - 1 downTo 0) if (roll(v.getChildAt(i), e)) return true
+        if (v !is ScrollView) return false
+        val was = v.scrollY; v.scrollBy(0, (-e.getAxisValue(MotionEvent.AXIS_VSCROLL) * android.view.ViewConfiguration.get(this).scaledVerticalScrollFactor).roundToInt()); return v.scrollY != was
     }
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (Pad.isPad(e.device)) Pad.onRawKey?.let { it(e); return true } else full?.let { if (it.keyboard(e)) return true }

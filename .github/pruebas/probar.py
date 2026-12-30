@@ -697,7 +697,7 @@ def deslizar():
         check(f'mantener A y el izquierdo deslizan ({tag})', ys and ys[0] - min(ys) > 150); HITS[:] = [dict(n='-')]; pad.stick('l', 0, -.8, .3); check(f'al soltar, el izquierdo ya no arrastra ({tag})', not any(e['n'] == 'touchmove' and motor for e in got('touchmove')))
 def largos():
     """Atajos que se mantienen, con gatillos y en cualquier orden."""
-    vol = lambda: int(re.findall(r'volume is (\d+)', sh('cmd', 'media_session', 'volume', '--stream', '3', '--get'))[-1]); sh('input', 'keyevent', '24'); time.sleep(.5); sh('cmd', 'media_session', 'volume', '--stream', '3', '--set', '5')
+    vol = lambda: int(re.findall(r'volume is (\d+)', sh('cmd', 'media_session', 'volume', '--stream', '3', '--get'))[-1]); sh('cmd', 'audio', 'adj-unmute', '3'); time.sleep(.5); sh('cmd', 'media_session', 'volume', '--stream', '3', '--set', '5')
     prefs(B('motor', False) + S('list_comboLines', 'MODE|gt2500|MUTE&#10;LT+UP||VOL_UP&#10;LT+Y||VOL_DOWN&#10;LB+RB|t800|KEYBOARD') + IN('combosV', 4)); time.sleep(3); ajustes(); a0 = act(); v = vol()
     pad.axis(lt=1); time.sleep(.2); pad.axis(hx=0, hy=-1); time.sleep(.12); pad.axis(hx=0, hy=0); time.sleep(.5); v1 = vol(); pad.tap('Y'); v2 = vol(); pad.axis(lt=0); time.sleep(.4); say('gatillo', v, v1, v2); check('gatillo y cruceta suben el volumen', v1 == v + 1); check('gatillo y botón lo bajan', v2 == v)
     pad.down('Y'); time.sleep(.04); pad.axis(lt=1); time.sleep(.15); pad.up('Y'); pad.axis(lt=0); time.sleep(.5); check('casi a la vez no importa el orden', vol() == v - 1)
@@ -779,7 +779,7 @@ try:
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout
-    keep = [l for l in lc.splitlines() if 'PadCursor|Vigia' in l or PKG in l or 'AndroidRuntime' in l or 'MotionEventInjector' in l or 'FATAL' in l]
+    keep = [l for l in lc.splitlines() if 'PadCursor' in l or PKG in l or 'AndroidRuntime' in l or 'MotionEventInjector' in l or 'FATAL' in l]
     if os.environ.get('CORTA'): open(f'{OUT}/logcat_todo.txt', 'w').write(lc[-6000000:])
     open(f'{OUT}/logcat.txt', 'w').write('\n'.join(keep[-2500:]))
     check('ningún cierre inesperado', f'Process: {PKG}' not in lc)

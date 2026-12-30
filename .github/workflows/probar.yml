@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_atajos_largos_tiros_enjuego_avisos_bajar' }
-          - { api: 36, rama: capturas36, corta: 'xbox_deslizar_padaparte' }
+          - { api: 34, rama: capturas, corta: 'xbox_atajos_largos_tiros_avisos_bajar_vivo' }
+          - { api: 36, rama: capturas36, corta: 'xbox_enjuego_avisos' }
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
