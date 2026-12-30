@@ -23,7 +23,7 @@ fun lengthText(s: Int) = if (s < 60) "$s segundos" else if (s == 60) "1 minuto" 
  * Intro y Escape), un ratón o el dedo. Usa la hora exacta en que se mandó cada botón, no cuándo llegó.
  */
 @SuppressLint("ViewConstructor")
-abstract class TrainView(ctx: Context, protected val pal: Pal, protected val top: Int, protected val low: Int, private val name: String, private val onExit: () -> Unit) : View(ctx) {
+abstract class TrainView(ctx: Context, protected val pal: Pal, protected val roof: Int, protected val low: Int, private val name: String, private val onExit: () -> Unit) : View(ctx) {
     protected enum class Stage { MENU, PLAY, PAUSE, DONE }
     /** Un renglón del menú: izquierda y derecha lo cambian. */
     protected class Opt(val title: String, val value: () -> String, val turn: (Int) -> Unit)
@@ -102,8 +102,8 @@ abstract class TrainView(ctx: Context, protected val pal: Pal, protected val top
         GlyphPainter.draw(c, at + g, r.centerY(), g, key, pal); at += g * 2 + 9 * d; c.drawText(s, at, r.centerY() + tp.textSize * 0.36f, tp)
     }
     private fun menu(c: Canvas) {
-        zones.clear(); val w = width.toFloat(); val h = (height - low).toFloat(); val free = h - top; val bw = minOf(w - 36 * d, 440 * d); val x = (w - bw) / 2; val rh = minOf(54 * d, free * 0.62f / opts.size)
-        val need = rh * opts.size + 150 * d; val artH = (free - need - 20 * d).coerceIn(0f, 190 * d); var y = top + 44 * d
+        zones.clear(); val w = width.toFloat(); val h = (height - low).toFloat(); val free = h - roof; val bw = minOf(w - 36 * d, 440 * d); val x = (w - bw) / 2; val rh = minOf(54 * d, free * 0.62f / opts.size)
+        val need = rh * opts.size + 150 * d; val artH = (free - need - 20 * d).coerceIn(0f, 190 * d); var y = roof + 44 * d
         text(c, name, w / 2, y, 30 * d, pal.ink, Fonts.head); y += 18 * d; if (artH > 70 * d) { art(c, y, artH); y += artH }; y += 8 * d
         fill(pal.panel); c.drawRoundRect(x, y, x + bw, y + rh * opts.size, 22 * d, 22 * d, p)
         opts.forEachIndexed { i, o ->
@@ -115,11 +115,11 @@ abstract class TrainView(ctx: Context, protected val pal: Pal, protected val top
         y += 14 * d; val bh = 50 * d; pill(c, x, y, bw * 0.6f, bh, "Empezar", true, PadButton.A) { go() }; pill(c, x + bw * 0.63f, y, bw * 0.37f, bh, "Salir", false, PadButton.B) { onExit() }
     }
     private fun pause(c: Canvas) {
-        zones.clear(); val w = width.toFloat(); val h = (height - low).toFloat(); val bw = minOf(w - 40 * d, 360 * d); val x = (w - bw) / 2; var y = top + (h - top) * 0.32f; text(c, "En pausa", w / 2, y, 34 * d, pal.ink, Fonts.head); y += 30 * d; val bh = 52 * d
+        zones.clear(); val w = width.toFloat(); val h = (height - low).toFloat(); val bw = minOf(w - 40 * d, 360 * d); val x = (w - bw) / 2; var y = roof + (h - roof) * 0.32f; text(c, "En pausa", w / 2, y, 34 * d, pal.ink, Fonts.head); y += 30 * d; val bh = 52 * d
         pill(c, x, y, bw, bh, "Seguir", true, PadButton.A) { resume() }; pill(c, x, y + bh + 10 * d, bw, bh, "Cambiar opciones", false, PadButton.X) { stage = Stage.MENU }; pill(c, x, y + (bh + 10 * d) * 2, bw, bh, "Salir", false, PadButton.B) { onExit() }
     }
     private fun finish(c: Canvas) {
-        val r = result ?: return; zones.clear(); val w = width.toFloat(); val h = (height - low).toFloat(); val short = h - top < 480 * d; val bw = minOf(w - 40 * d, 430 * d); val x = (w - bw) / 2; var y = top + (if (short) 36 else 60) * d
+        val r = result ?: return; zones.clear(); val w = width.toFloat(); val h = (height - low).toFloat(); val short = h - roof < 480 * d; val bw = minOf(w - 40 * d, 430 * d); val x = (w - bw) / 2; var y = roof + (if (short) 36 else 60) * d
         text(c, if (r.record) "Nuevo récord" else "Terminaste", w / 2, y, 26 * d, pal.ink, Fonts.head); y += (if (short) 54 else 84) * d; text(c, r.big, w / 2, y, (if (short) 48 else 66) * d, pal.accentText, Fonts.head); y += 25 * d; text(c, r.sub, w / 2, y, 16 * d, pal.soft); y += 18 * d
         val bh = 50 * d; val rh = minOf(42 * d, (h - y - bh - 34 * d) / r.rows.size.coerceAtLeast(1)); fill(pal.panel); c.drawRoundRect(x, y, x + bw, y + rh * r.rows.size + 12 * d, 22 * d, 22 * d, p); y += 6 * d
         for ((a, b) in r.rows) { val s = minOf(16 * d, rh * 0.42f); text(c, a, x + 18 * d, y + rh * 0.64f, s, pal.ink, Fonts.medium, Paint.Align.LEFT); text(c, b, x + bw - 18 * d, y + rh * 0.64f, s, pal.accentText, Fonts.bold, Paint.Align.RIGHT); y += rh }

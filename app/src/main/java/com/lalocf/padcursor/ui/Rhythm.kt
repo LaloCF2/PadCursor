@@ -23,7 +23,7 @@ enum class Weave(val title: String) { MIX("Mezclado"), FLOW("Corridas"), JUMPS("
 
 /** Prueba de ritmo: cuatro carriles de flechas. Mide la puntería, si se toca antes o después, y cuántos toques por segundo se alcanzan. */
 @SuppressLint("ViewConstructor")
-class RhythmView(ctx: Context, pal: Pal, top: Int, low: Int, onExit: () -> Unit) : TrainView(ctx, pal, top, low, "Entrenar ritmo", onExit) {
+class RhythmView(ctx: Context, pal: Pal, roof: Int, low: Int, onExit: () -> Unit) : TrainView(ctx, pal, roof, low, "Entrenar ritmo", onExit) {
     private class Note(var at: Long, val lane: Int) { var hit = 0 }   // 0 pendiente, 1 a 3 qué tan bien, -1 se fue
     private var pace = Pace.values()[saved("r_pace", 1).coerceIn(0, 4)]; private var weave = Weave.values()[saved("r_weave", 0).coerceIn(0, 4)]; private var secs = saved("r_secs", 30).let { s -> if (s in LENGTHS) s else 30 }
     private var down = saved("r_down", 0) == 1; private var speed = saved("r_speed", 100); private var climbs = saved("r_climb", 0) == 1; private var lives = saved("r_life", 0) == 1
@@ -83,7 +83,7 @@ class RhythmView(ctx: Context, pal: Pal, top: Int, low: Int, onExit: () -> Unit)
     }
 
     override fun frame(c: Canvas, now: Long, dt: Float) {
-        val w = width.toFloat(); val h = (height - low).toFloat(); val lw = minOf(w * (if (w > h) 0.5f else 0.92f), 440 * d); val cell = lw / 4; val x0 = (w - lw) / 2; val y0 = top + 46 * d; val y1 = h - 8 * d; val s = cell * 0.36f; val line = if (down) y1 - cell * 0.55f else y0 + cell * 0.55f; val run = (y1 - y0 - cell * 0.55f)
+        val w = width.toFloat(); val h = (height - low).toFloat(); val lw = minOf(w * (if (w > h) 0.5f else 0.92f), 440 * d); val cell = lw / 4; val x0 = (w - lw) / 2; val y0 = roof + 46 * d; val y1 = h - 8 * d; val s = cell * 0.36f; val line = if (down) y1 - cell * 0.55f else y0 + cell * 0.55f; val run = (y1 - y0 - cell * 0.55f)
         val v = run / (pace.fall * 1000f) * speed / 100f * if (down) -1 else 1
         for (l in 0..3) {
             val x = x0 + cell * (l + 0.5f); val f = (1f - (now - lit[l]) / 160f).coerceIn(0f, 1f); fill(withAlpha(pal.panel, 0.55f)); c.drawRoundRect(x - cell * 0.47f, y0, x + cell * 0.47f, y1, cell * 0.2f, cell * 0.2f, p)
@@ -98,7 +98,7 @@ class RhythmView(ctx: Context, pal: Pal, top: Int, low: Int, onExit: () -> Unit)
         }
         val mid = (y0 + y1) / 2
         if (now - wordAt < 420 && word.isNotEmpty() && now > t0 - 500) { val f = 1f - (now - wordAt) / 420f; text(c, word, w / 2, mid, (30 + 4 * f) * d, withAlpha(wordColor, f.coerceAtMost(0.6f) / 0.6f), Fonts.head) }
-        val ty = top + 26 * d; text(c, if (free) "Toca lo más rápido que puedas" else "Racha $streak", 20 * d, ty, 15 * d, pal.soft, Fonts.bold, Paint.Align.LEFT); text(c, clock(end - maxOf(now, t0)), w - 20 * d, ty, 15 * d, pal.soft, Fonts.bold, Paint.Align.RIGHT)
+        val ty = roof + 26 * d; text(c, if (free) "Toca lo más rápido que puedas" else "Racha $streak", 20 * d, ty, 15 * d, pal.soft, Fonts.bold, Paint.Align.LEFT); text(c, clock(end - maxOf(now, t0)), w - 20 * d, ty, 15 * d, pal.soft, Fonts.bold, Paint.Align.RIGHT)
         if (lives && !free) { val bw = minOf(w * 0.3f, 180 * d); val x = w / 2 - bw / 2; fill(pal.raised); c.drawRoundRect(x, ty - 13 * d, x + bw, ty - 1 * d, 6 * d, 6 * d, p); fill(if (life < 0.25f) 0xFFE5484D.toInt() else pal.good); c.drawRoundRect(x, ty - 13 * d, x + maxOf(12 * d, bw * life.coerceIn(0f, 1f)), ty - 1 * d, 6 * d, 6 * d, p) }
         if (now < t0) text(c, "${(t0 - now) / 650 + 1}", w / 2, mid, 58 * d, pal.ink, Fonts.head)
         else if (free) { while (taps.isNotEmpty() && taps.first() <= now - 1000) taps.removeFirst(); text(c, "${taps.size}", w / 2, mid, 84 * d, pal.ink, Fonts.head); text(c, "toques por segundo", w / 2, mid + 34 * d, 17 * d, pal.soft) }
@@ -110,9 +110,9 @@ class RhythmView(ctx: Context, pal: Pal, top: Int, low: Int, onExit: () -> Unit)
         stroke(col, s * if (hollow) 0.2f else 0.3f); if (!hollow) p.style = Paint.Style.FILL_AND_STROKE; c.drawPath(arrow, p); c.restore()
     }
     override fun art(c: Canvas, y: Float, h: Float) {
-        val cell = minOf(width - 36 * d, 440 * d) / 4; val x0 = (width - cell * 4) / 2; val s = minOf(cell * 0.3f, h * 0.17f); val top = y + s * 1.4f
+        val cell = minOf(width - 36 * d, 440 * d) / 4; val x0 = (width - cell * 4) / 2; val s = minOf(cell * 0.3f, h * 0.17f); val roof = y + s * 1.4f
         val keys = listOf(listOf("LEFT", "X", "LT"), listOf("DOWN", "A", "LB"), listOf("UP", "Y", "RB"), listOf("RIGHT", "B", "RT")); val room = h - s * 2.8f - 16 * d; val r = minOf(11 * d, room / 6.4f)
-        for (l in 0..3) { val x = x0 + cell * (l + 0.5f); shape(c, x, top, s, l, color[l], false); if (r > 5 * d) keys[l].forEachIndexed { i, k -> KeysPainter.draw(c, x - KeysPainter.width(r, listOf(k)) / 2, top + s * 1.5f + r * 1.2f + i * r * 2.35f, r, listOf(k), pal) } }
+        for (l in 0..3) { val x = x0 + cell * (l + 0.5f); shape(c, x, roof, s, l, color[l], false); if (r > 5 * d) keys[l].forEachIndexed { i, k -> KeysPainter.draw(c, x - KeysPainter.width(r, listOf(k)) / 2, roof + s * 1.5f + r * 1.2f + i * r * 2.35f, r, listOf(k), pal) } }
     }
     override fun touch(e: MotionEvent) {
         val w = width.toFloat(); val lw = minOf(w * (if (w > height) 0.5f else 0.92f), 440 * d); val l = ((e.getX(e.actionIndex) - (w - lw) / 2) / (lw / 4)).toInt().coerceIn(0, 3)

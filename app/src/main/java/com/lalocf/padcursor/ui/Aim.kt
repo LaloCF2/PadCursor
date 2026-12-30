@@ -27,7 +27,7 @@ enum class AimLevel(val title: String, val size: Float, val pace: Float) { EASY(
 
 /** Entrenar la puntería con el joystick, como en un juego de disparos. También con teclado, ratón o el dedo. */
 @SuppressLint("ViewConstructor")
-class AimView(ctx: Context, pal: Pal, top: Int, low: Int, onExit: () -> Unit) : TrainView(ctx, pal, top, low, "Entrenar puntería", onExit) {
+class AimView(ctx: Context, pal: Pal, roof: Int, low: Int, onExit: () -> Unit) : TrainView(ctx, pal, roof, low, "Entrenar puntería", onExit) {
     private class Target(var x: Float, var y: Float, val r: Float, var vx: Float = 0f, var vy: Float = 0f, var born: Long, var life: Long = 0L, val kind: Int = 0) { var hp = 1; var z = 0f }
     private class Bit(var x: Float, var y: Float, val vx: Float, val vy: Float, val at: Long, val color: Int, val size: Float)
     private class Pop(val x: Float, val y: Float, val at: Long, val text: String, val color: Int)
@@ -46,7 +46,7 @@ class AimView(ctx: Context, pal: Pal, top: Int, low: Int, onExit: () -> Unit) : 
     private var x = 0f; private var y = 0f; private var t0 = 0L; private var end = 0L; private var points = 0; private var shots = 0; private var hits = 0; private var gone = 0; private var streak = 0; private var best = 0; private var hearts = 3; private var nextAt = 0L; private var reactSum = 0L; private var fastest = 9999L; private var center = 0
     private var fine = false; private var firing = false; private var kick = 0f; private var shotAt = 0L; private var hurtAt = 0L; private var held = 0f; private var streakT = 0f; private var bestT = 0f; private var phase = 0f; private var level2 = 1f; private val keys = HashSet<String>()
     private val dark = Pal(true, pal.accent, Prefs.backdrop); private val red = 0xFFFF5C5C.toInt()
-    private val u get() = minOf(width, height - top - low).toFloat(); private val y0 get() = top + 44 * d; private val y1 get() = (height - low).toFloat() - 6 * d
+    private val u get() = minOf(width, height - roof - low).toFloat(); private val y0 get() = roof + 44 * d; private val y1 get() = (height - low).toFloat() - 6 * d
 
     override fun begin(now: Long) {
         targets.clear(); bits.clear(); pops.clear(); x = width / 2f; y = (y0 + y1) / 2; t0 = now + 1900; end = t0 + secs * 1000L; points = 0; shots = 0; hits = 0; gone = 0; streak = 0; best = 0; hearts = 3; nextAt = t0; reactSum = 0; fastest = 9999; center = 0; fine = false; firing = false; held = 0f; streakT = 0f; bestT = 0f; phase = rnd.nextFloat() * 50; keys.clear(); level2 = 1f; hurtAt = 0L
@@ -152,7 +152,7 @@ class AimView(ctx: Context, pal: Pal, top: Int, low: Int, onExit: () -> Unit) : 
         fill(withAlpha(0xFF000000.toInt(), 0.55f)); c.drawCircle(x, y, 4 * d, p); fill(dark.accent); c.drawCircle(x, y, 2.7f * d, p)
     }
     private fun hud(c: Canvas, w: Float, now: Long) {
-        val ty = top + 28 * d; text(c, "$points", 18 * d, ty, 22 * d, dark.ink, Fonts.head, Paint.Align.LEFT); text(c, clock(end - maxOf(now, t0)), w - 18 * d, ty, 16 * d, dark.soft, Fonts.bold, Paint.Align.RIGHT)
+        val ty = roof + 28 * d; text(c, "$points", 18 * d, ty, 22 * d, dark.ink, Fonts.head, Paint.Align.LEFT); text(c, clock(end - maxOf(now, t0)), w - 18 * d, ty, 16 * d, dark.soft, Fonts.bold, Paint.Align.RIGHT)
         if (mode == AimMode.WAVE) for (i in 0..2) { val hx = w / 2 + (i - 1) * 27 * d; val hy = ty - 7 * d; val s = 9 * d; path.rewind(); path.moveTo(hx, hy + s); path.cubicTo(hx - s * 1.5f, hy, hx - s, hy - s, hx, hy - s * 0.35f); path.cubicTo(hx + s, hy - s, hx + s * 1.5f, hy, hx, hy + s); path.close(); fill(if (i < hearts) red else dark.raised); c.drawPath(path, p) }
         else text(c, if (mode == AimMode.TRACK) "%.1f s encima".format(streakT) else if (streak >= 10) "Racha $streak, x${1 + (streak / 10).coerceAtMost(4)}" else "Racha $streak", w / 2, ty, 15 * d, if (streak >= 10 || streakT > 2) dark.accent else dark.soft, Fonts.bold)
     }
