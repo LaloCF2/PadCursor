@@ -608,6 +608,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if ((inGame || taps.on) && !typingInGame) { typingInGame = true; Report.note("Teclado dentro del juego"); sync(); changed() }
         if (kb.open()) { scroller.stop(); wake(); nav.clear() } else if (typingInGame) { typingInGame = false; sync() }
     }
+    /** Cierra lo que esté encima, para dejar libre la pantalla. */
+    fun clearTop() { if (kb.open) closeKeyboard(); stage?.let { if (it.wheel.open) it.wheel.hide(); if (it.switcher.open) cancelSwitch(); if (it.clips.open) it.clips.hide(); it.tags.hide(); it.layouts.hide() } }
     fun closeKeyboard() {
         kb.close(); lastClick = 0
         if (typingInGame) { typingInGame = false; Report.note("El control vuelve al juego"); sync(); changed() }

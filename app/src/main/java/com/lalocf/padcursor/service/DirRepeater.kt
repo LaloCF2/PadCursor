@@ -8,7 +8,10 @@ class DirRepeater(private val firstMs: Long, private val repeatMs: Long, private
     val fresh get() = count == 0
     val active get() = dx != 0 || dy != 0
 
+    private var last = 0L
     fun update(x: Int, y: Int, now: Long, step: (Int, Int) -> Unit) {
+        // Si el equipo se trabó un instante, ese rato no cuenta como tiempo presionado: así un toque nunca vale por dos.
+        val gap = now - last; last = now; if (active && gap > 60) nextAt += gap - 60
         if (x != dx || y != dy) {
             dx = x; dy = y; count = 0
             if (!active) return
