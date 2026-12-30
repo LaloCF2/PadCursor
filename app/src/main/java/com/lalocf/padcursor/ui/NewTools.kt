@@ -109,12 +109,12 @@ fun MainActivity.newTool(t: Tool, body: LinearLayout, again: () -> Unit): View? 
     fun wrap(v: View) = FrameLayout(this).apply { addView(v, FrameLayout.LayoutParams(-2, -2)) }
     when (t) {
         Tool.TUNE -> {
-            add(k.note("Quita el movimiento fantasma de un joystick gastado y cambia qué tan rápido responde, distinto en cada juego."))
-            add(k.panel(k.toggle("Ajustar joysticks en juegos", "Solo en los que elijas abajo.", Prefs.tunes) { Prefs.tunes = it; again() }))
+            add(k.note("Como en la app de accesorios de Xbox, pero distinto en cada juego: joysticks, gatillos, ejes invertidos y vibración. También quita el movimiento fantasma de un joystick gastado."))
+            add(k.panel(k.toggle("Ajustar el control en juegos", "Solo en los que elijas abajo.", Prefs.tunes) { Prefs.tunes = it; again() }))
             if (!Motor.ready) add(k.panel(k.missing("Esto solo funciona con el modo avanzado."), motorRow()), 12)
             add(wrap(k.button("Elegir un juego", R.drawable.ic_add, Kit.Btn.MAIN) { pickApp("¿En qué juego?") { Prefs.tunes = true; tuneSheet(it) } }))
             val l = Prefs.tuneApps(); if (l.isNotEmpty()) { head("Juegos ajustados"); add(k.panel(*l.map { p -> k.link(Apps.name(this, p), "Cambiar o quitar", R.drawable.ic_tuned) { tuneSheet(p) } }.toTypedArray()), 10) }
-            add(k.note("El juego ve un control de Xbox con tus joysticks ya corregidos. En juegos en línea con sistema contra trampas, revisa sus reglas."), 12)
+            add(k.note("El juego ve un control de Xbox con tus cambios ya puestos. En juegos en línea con sistema contra trampas, revisa sus reglas."), 12)
         }
         Tool.PANEL -> {
             val u = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) / 1080f; val v = GamePanel(this, u, { 47 * 60_000L }, true)
@@ -159,6 +159,17 @@ fun MainActivity.newTool(t: Tool, body: LinearLayout, again: () -> Unit): View? 
             else add(wrap(k.button(if (s.alerts.finding) "Detener" else "Buscar mi control", R.drawable.ic_find, Kit.Btn.MAIN) { s.alerts.find(); again() }))
         }
         Tool.NUMBERS -> numbers(body, again)
+        Tool.GLOW -> return glowTool(body)
+        Tool.NIGHT -> nightTool(body, again)
+        Tool.PROGRESS -> progressTool(body, again)
+        Tool.SONGS -> songsTool(body, again)
+        Tool.COPY -> {
+            add(k.note("Pon el cursor sobre un texto, aunque la app no deje seleccionarlo, y usa el atajo. Queda copiado, listo para pegar."))
+            add(shortcut(PadAction.COPY_ANY, "Copiar lo que señalo", again))
+            head("Repítelo para copiar más"); fun way(n: String, s: String) = k.row(k.text(n, 17, pal.accentText, Fonts.head).apply { layoutParams = LinearLayout.LayoutParams(k.dp(74), -2) }, k.text(s, 15.5).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }).apply { setPadding(k.dp(18), k.dp(12), k.dp(18), k.dp(12)) }
+            add(k.panel(way("1 vez", "Lo que señalas"), way("2 veces", "El bloque donde está"), way("3 veces", "Todo lo que se ve en la pantalla")), 10)
+            add(k.note("Un marco enseña lo que se copió. No lee letras dentro de una foto o un video, ni contraseñas."), 12)
+        }
         else -> {}
     }
     return null
@@ -200,12 +211,24 @@ private class WeekView(ctx: Context, private val pal: Pal) : View(ctx) {
     }
 }
 
-// ---------------------------------------------------------------- Joysticks por juego
-/** Los dos joysticks: el aro es donde está tu dedo y el punto lo que recibe el juego. */
+// ---------------------------------------------------------------- Control por juego
+/** Los dos joysticks, o los gatillos: el aro es donde está tu dedo y el punto lo que recibe el juego. */
 @SuppressLint("ViewConstructor")
 private class TuneView(ctx: Context, pal: Pal, private val tune: () -> Tune) : PadLive(ctx, pal, 152f) {
+    var pull = false
+    /** Dos barras: hasta dónde llega el dedo y cuánto recibe el juego. */
+    private fun drawPull(c: Canvas, t: Tune) {
+        val x0 = 20 * d; val x1 = width - 20 * d; val h = 14 * d; tp.typeface = Fonts.medium; tp.textSize = 13 * d
+        for (i in 0..1) {
+            val q = if (i == 0) t.lt else t.rt; val v = (if (i == 0) Pad.lt else Pad.rt).coerceIn(0f, 1f); val o = ((v - q.from) / (q.full - q.from).coerceAtLeast(0.02f)).coerceIn(0f, 1f); val y = 44 * d + i * 62 * d; fun px(m: Float) = x0 + (x1 - x0) * m
+            tp.color = pal.soft; tp.textAlign = Paint.Align.LEFT; c.drawText(if (i == 0) "Gatillo izquierdo" else "Gatillo derecho", x0, y - 12 * d, tp); tp.textAlign = Paint.Align.RIGHT; c.drawText("${(o * 100).roundToInt()}%", x1, y - 12 * d, tp)
+            fill(withAlpha(pal.soft, 0.14f)); c.drawRoundRect(x0, y, x1, y + h, h / 2, h / 2, p); fill(withAlpha(pal.soft, 0.3f)); c.drawRoundRect(px(q.from), y, px(q.full), y + h, h / 2, h / 2, p)
+            fill(pal.accent); if (o > 0f) c.drawRoundRect(px(q.from), y, maxOf(px(q.from) + h, px(q.from + (q.full - q.from) * o)), y + h, h / 2, h / 2, p); line(pal.ink, 2f); c.drawCircle(px(v), y + h / 2, 9 * d, p)
+        }
+    }
     override fun onDraw(c: Canvas) {
         val rad = minOf(width / 4f - 14 * d, 58 * d); val cy = rad + 12 * d; val t = tune()
+        if (pull) { drawPull(c, t); return }
         for (i in 0..1) {
             val f = if (i == 0) t.left else t.right; val cx = width * (0.25f + 0.5f * i); val x = if (i == 0) Pad.rawL[0] else Pad.rawR[0]; val y = if (i == 0) Pad.rawL[1] else Pad.rawR[1]; val m = hypot(x, y); val o = f.out(m.coerceAtMost(1f))
             fill(withAlpha(pal.soft, 0.14f)); c.drawCircle(cx, cy, rad, p); if (f.dead > 0f) { fill(withAlpha(pal.soft, 0.3f)); c.drawCircle(cx, cy, rad * f.dead, p) }; if (f.outer < 1f) { line(withAlpha(pal.soft, 0.6f), 1.5f); c.drawCircle(cx, cy, rad * f.outer, p) }
@@ -215,25 +238,40 @@ private class TuneView(ctx: Context, pal: Pal, private val tune: () -> Tune) : P
     }
 }
 fun MainActivity.tuneSheet(pkg: String) {
-    val k = kit; var t = Tune.parse(Prefs.tuneLine(pkg)) ?: Tune(Feelings(0.06f), Feelings(0.06f)); val dark = Pal(true, pal.accent, Prefs.backdrop); var right = false
+    val k = kit; var t = Tune.parse(Prefs.tuneLine(pkg)) ?: Tune(Feelings(0.06f), Feelings(0.06f)); val dark = Pal(true, pal.accent, Prefs.backdrop); var part = 0
     val view = TuneView(this, dark) { t }; val art = FrameLayout(this).apply { background = k.shape(pal.deep, 24); setPadding(k.dp(8), k.dp(8), k.dp(8), k.dp(10)); addView(view) }
-    fun put(l: Feelings, r: Feelings) { t = Tune(l, r); Prefs.tunes = true; Prefs.setTuneLine(pkg, t.line); view.invalidate() }
+    fun put(n: Tune) { t = n; Prefs.tunes = true; Prefs.setTuneLine(pkg, t.line); view.invalidate() }
     val box = FrameLayout(this)
-    fun draw() {
-        val f = if (right) t.right else t.left; fun set(n: Feelings) = if (right) put(t.left, n) else put(n, t.right)
+    fun stick(right: Boolean): View {
         fun cur() = if (right) t.right else t.left
-        box.removeAllViews()
-        box.addView(k.col(
+        fun set(n: Feelings) = put(if (right) t.with(right = n) else t.with(left = n))
+        val f = cur()
+        return k.col(
             k.slider("Zona muerta", 0f, 0.4f, f.dead, { if (it < 0.01f) "No" else pct(it) }) { set(cur().with(dead = if (it < 0.01f) 0f else it)) }, k.padded(k.note("Lo que se mueve solo dentro de ella no le llega al juego."), t = 0, b = 8),
             k.slider("Respuesta", 0.4f, 3f, f.curve, { when { it < 0.85f -> "Rápida"; it <= 1.15f -> "Normal"; it < 2f -> "Suave"; else -> "Muy precisa" } }) { set(cur().with(curve = if (it in 0.93f..1.07f) 1f else it)) },
             k.slider("Cuenta como a fondo", 0.6f, 1f, f.outer, ::pct) { set(cur().with(outer = it)) },
-            k.slider("Con cuánto empieza", 0f, 0.4f, f.start, { if (it < 0.01f) "Desde cero" else pct(it) }) { set(cur().with(start = if (it < 0.01f) 0f else it)) }, k.padded(k.note("Súbelo si el juego ignora los movimientos chiquitos."), t = 0, b = 12)))
+            k.slider("Con cuánto empieza", 0f, 0.4f, f.start, { if (it < 0.01f) "Desde cero" else pct(it) }) { set(cur().with(start = if (it < 0.01f) 0f else it)) }, k.padded(k.note("Súbelo si el juego ignora los movimientos chiquitos."), t = 0, b = 8),
+            k.toggle("Invertir arriba y abajo", null, t.has(if (right) Tune.RIGHT_Y else Tune.LEFT_Y)) { put(t.flip(if (right) Tune.RIGHT_Y else Tune.LEFT_Y, it)) },
+            *(if (right) arrayOf(k.toggle("Invertir izquierda y derecha", null, t.has(Tune.RIGHT_X)) { put(t.flip(Tune.RIGHT_X, it)) }) else emptyArray()),
+            k.toggle("Intercambiar los dos joysticks", null, t.has(Tune.STICKS)) { put(t.flip(Tune.STICKS, it)) })
     }
-    draw(); put(t.left, t.right)
-    val body = k.col(k.note("Mueve los joysticks: el aro es tu dedo y el punto es lo que recibe el juego.")).apply {
-        addView(k.panel(k.padded(k.choices(listOf(false, true), right, { if (it) "Derecho" else "Izquierdo" }) { right = it; draw() }, b = 4), box), k.lp(top = 12))
+    fun triggers(): View {
+        val rows = arrayListOf<View>()
+        for ((n, right) in listOf("izquierdo" to false, "derecho" to true)) {
+            fun cur() = if (right) t.rt else t.lt
+            fun set(q: Tune.Pull) = put(if (right) t.with(rt = q) else t.with(lt = q))
+            rows.add(k.slider("El $n empieza en", 0f, 0.8f, cur().from, { if (it < 0.01f) "Al tocarlo" else pct(it) }) { val a = if (it < 0.01f) 0f else it; set(Tune.Pull(a, cur().full.coerceAtLeast(a + 0.05f).coerceAtMost(1f))) })
+            rows.add(k.slider("El $n va a fondo en", 0.1f, 1f, cur().full, ::pct) { set(Tune.Pull(cur().from.coerceAtMost(it - 0.05f).coerceAtLeast(0f), it)) })
+        }
+        rows.add(k.padded(k.note("Para disparar más rápido, baja donde va a fondo: con apretar un poco ya cuenta entero."), t = 0, b = 8)); rows.add(k.toggle("Intercambiar los dos gatillos", null, t.has(Tune.TRIGGERS)) { put(t.flip(Tune.TRIGGERS, it)) }); return k.col(*rows.toTypedArray())
+    }
+    fun shake() = k.col(k.slider("Golpes fuertes", 0f, 2f, t.heavy, { if (it < 0.02f) "Nada" else pct(it) }) { put(t.with(heavy = if (it in 0.97f..1.03f) 1f else it)) }, k.slider("Golpes suaves", 0f, 2f, t.light, { if (it < 0.02f) "Nada" else pct(it) }) { put(t.with(light = if (it in 0.97f..1.03f) 1f else it)) }, k.padded(k.note("Cambia la vibración que manda el juego. En 100% queda como viene."), t = 0, b = 12))
+    fun draw() { box.removeAllViews(); box.addView(when (part) { 0 -> stick(false); 1 -> stick(true); 2 -> triggers(); else -> shake() }); view.pull = part == 2; view.invalidate() }
+    draw(); put(t)
+    val body = k.col(k.note("Mueve el control: el aro es tu dedo y el punto es lo que recibe el juego.")).apply {
+        addView(k.panel(k.padded(k.choices(listOf(0, 1, 2, 3), part, { listOf("Izquierdo", "Derecho", "Gatillos", "Vibración")[it] }) { part = it; draw() }, b = 4), box), k.lp(top = 12))
         if (!Motor.ready) addView(k.panel(k.missing("Esto solo funciona con el modo avanzado."), motorRow()), k.lp(top = 12))
-        addView(k.panel(k.link("Usar lo mismo en los dos", null, R.drawable.ic_copy) { val f = if (right) t.right else t.left; put(f, f); draw() }, k.link("Quitar de este juego", null, R.drawable.ic_trash) { closeSheet(); Prefs.setTuneLine(pkg, null); tool(Tool.TUNE) }), k.lp(top = 12)); setPadding(0, 0, 0, k.dp(12))
+        addView(k.panel(k.link("Usar el mismo ajuste en los dos joysticks", null, R.drawable.ic_copy) { val f = if (part == 1) t.right else t.left; put(t.with(left = f, right = f)); draw() }, k.link("Cambiar botones en este juego", null, R.drawable.ic_swap) { tool(Tool.SWAP) }, k.link("Quitar de este juego", null, R.drawable.ic_trash) { closeSheet(); Prefs.setTuneLine(pkg, null); tool(Tool.TUNE) }), k.lp(top = 12)); setPadding(0, 0, 0, k.dp(12))
     }
     openSheet(Apps.name(this, pkg), body, art)
 }
@@ -283,6 +321,7 @@ fun MainActivity.minePads(redo: () -> Unit): View {
             *listOfNotNull(if (i.how != null) k.link("Cómo actualizarlo", i.how, R.drawable.ic_help) { if (i.link != null) go(Intent(Intent.ACTION_VIEW, Uri.parse(i.link))) } else null,
                 if (i.state == Firmware.State.UNKNOWN && d.vendorId == 0x045e && !BluetoothBattery.allowed(this)) k.link("Dar permiso para leer la versión", "Android lo llama dispositivos cercanos. También sirve para la batería.", R.drawable.ic_bluetooth) { requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 5) } else null).toTypedArray()), k.lp())
     } else out.addView(k.panel(k.missing("Conecta un control para ver su versión y sus ajustes.")), k.lp())
+    out.addView(k.section("Conectar"), k.lp(top = 24)); out.addView(bondPanel(), k.lp(top = 12)); out.addView(k.section("Ajustes de cada uno"), k.lp(top = 24))
     out.addView(k.panel(k.toggle("Cada control con sus ajustes", "Botones, atajos, sensibilidad, vibración y luz van aparte, y entran solos al usar cada uno.", Prefs.perPad) { Prefs.perPad = it }), k.lp(top = 12))
     val all = PerPad.all; if (all.isNotEmpty()) {
         out.addView(k.section("Los que has usado"), k.lp(top = 24))

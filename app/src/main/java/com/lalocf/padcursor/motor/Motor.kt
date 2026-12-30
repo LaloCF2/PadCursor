@@ -97,9 +97,20 @@ object Motor {
     fun gameTune(t: FloatArray?) = post(MotorServer.GAME_TUNE) { writeFloatArray(t) }
     fun gameOff() { call(MotorServer.GAME_OFF, {}) { readInt() } }
     fun tilt(steer: Float, x: Float, y: Float) = post(MotorServer.TILT) { writeFloat(steer); writeFloat(x); writeFloat(y) }
-    /** Pide a Android que las vibraciones de los juegos lleguen al control. */
-    /** Desconecta el control por Bluetooth, con lo que se apaga. Regresa "ok" o el motivo. */
-    fun padOff(device: Int) = call(MotorServer.PAD_OFF, { writeInt(device) }) { readString() } ?: "sin respuesta"
+    /** Desconecta el control por Bluetooth, con lo que se apaga. Regresa "ok|su dirección" o el motivo. Con [back], queda listo para volver solo. */
+    fun padOff(device: Int, back: Boolean) = call(MotorServer.PAD_OFF, { writeInt(device); writeInt(if (back) 1 else 0) }) { readString() } ?: "sin respuesta"
+    /** Pide conectar un control ya vinculado: "ok", "ya" si lo estaba, o el motivo. */
+    fun padJoin(address: String) = call(MotorServer.PAD_JOIN, { writeString(address) }) { readString() } ?: "sin respuesta"
+    class Bond(val address: String, val on: Boolean, val name: String)
+    /** Controles vinculados por Bluetooth, prendidos o no. */
+    fun padBonds(): List<Bond> = call(MotorServer.PAD_BONDS, {}) { readString() }.orEmpty().lines().mapNotNull { l -> val p = l.split('|'); if (p.size == 3) Bond(p[0], p[1] == "1", p[2]) else { if (l.isNotEmpty()) Report.note("Controles vinculados: $l"); null } }
+    /** 1 mientras se espera a que se apague, 2 cuando ya se puede prender. */
+    fun padStage() = call(MotorServer.PAD_STAGE, {}) { readInt() } ?: 0
+    /** Mide lo que suena en el equipo: graves, medios, agudos (0 a 255) y si cayó un golpe. Con null deja de oír. Regresa el motivo si no se pudo. */
+    fun hear(f: ((Int, Int, Int, Boolean) -> Unit)?): String? {
+        val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code != 4) return super.onTransact(code, d, r, fl); g(d.readInt(), d.readInt(), d.readInt(), d.readInt() == 1); return true } } }
+        return (call(MotorServer.HEAR, { writeStrongBinder(b) }) { readString() } ?: "sin respuesta").ifEmpty { null }
+    }
     fun closeApp(pkg: String) = call(MotorServer.CLOSE_APP, { writeString(pkg) }) { readString() }
     /** Sube o baja el brillo de la pantalla; regresa cómo quedó, de 0 a 100. */
     fun bright(step: Int) = call(MotorServer.BRIGHT, { writeInt(step) }) { readString() }?.toIntOrNull()

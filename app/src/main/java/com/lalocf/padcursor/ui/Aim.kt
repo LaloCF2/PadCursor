@@ -27,7 +27,8 @@ enum class AimLevel(val title: String, val size: Float, val pace: Float) { EASY(
 
 /** Entrenar la puntería con el joystick, como en un juego de disparos. También con teclado, ratón o el dedo. */
 @SuppressLint("ViewConstructor")
-class AimView(ctx: Context, pal: Pal, roof: Int, low: Int, onExit: () -> Unit) : TrainView(ctx, pal, roof, low, "Entrenar puntería", onExit) {
+class AimView(ctx: Context, pal: Pal, roof: Int, low: Int, goal: com.lalocf.padcursor.core.Daily.Goal?, onExit: () -> Unit) : TrainView(ctx, pal, roof, low, "Entrenar puntería", goal, onExit) {
+    override val rest get() = if (mode == AimMode.TRACK) 0.15f else 0f
     private class Target(var x: Float, var y: Float, val r: Float, var vx: Float = 0f, var vy: Float = 0f, var born: Long, var life: Long = 0L, val kind: Int = 0) { var hp = 1; var z = 0f }
     private class Bit(var x: Float, var y: Float, val vx: Float, val vy: Float, val at: Long, val color: Int, val size: Float)
     private class Pop(val x: Float, val y: Float, val at: Long, val text: String, val color: Int)
@@ -86,15 +87,15 @@ class AimView(ctx: Context, pal: Pal, roof: Int, low: Int, onExit: () -> Unit) :
     private fun radius(t: Target, now: Long): Float { val a = ((now - t.born) / 120f).coerceIn(0f, 1f); return when (mode) { AimMode.QUICK -> t.r * (1f - ((now - t.born) / t.life.toFloat()).coerceIn(0f, 1f) * 0.75f); AimMode.WAVE -> t.r * (0.35f + 0.85f * ((now - t.born) / t.life.toFloat()).coerceIn(0f, 1f)); else -> t.r } * (0.5f + 0.5f * a) }
     private fun shoot(at: Long) {
         val now = android.os.SystemClock.uptimeMillis(); if (now < t0 || mode == AimMode.TRACK) return
-        shots++; shotAt = now; kick = 1f; val t = targets.filter { hypot(it.x - x, it.y - y) <= radius(it, now) + 3 * d }.minByOrNull { hypot(it.x - x, it.y - y) }
+        shots++; shotAt = now; kick = 1f; glow?.hit(0xFFFFE2A8.toInt(), 170); fx.play(Fx.S.SHOT, 0.5f, 0.94f + rnd.nextFloat() * 0.12f); val t = targets.filter { hypot(it.x - x, it.y - y) <= radius(it, now) + 3 * d }.minByOrNull { hypot(it.x - x, it.y - y) }
         if (t == null) { streak = 0; pops.add(Pop(x, y, now, "", dark.soft)); return }
-        hits++; streak++; best = maxOf(best, streak); val mid = hypot(t.x - x, t.y - y) < radius(t, now) * 0.36f; if (mid) center++; if (--t.hp > 0) { burst(x, y, now, 5, red); pops.add(Pop(t.x, t.y - t.r, now, "${t.hp}", dark.ink)); return }
+        hits++; streak++; best = maxOf(best, streak); val mid = hypot(t.x - x, t.y - y) < radius(t, now) * 0.36f; if (mid) center++; fx.play(if (mid) Fx.S.CENTER else Fx.S.BOOM, 0.7f, 1f + minOf(streak, 20) * 0.015f); if (--t.hp > 0) { burst(x, y, now, 5, red); pops.add(Pop(t.x, t.y - t.r, now, "${t.hp}", dark.ink)); return }
         val took = (at - t.born).coerceAtLeast(1); reactSum += took; fastest = minOf(fastest, took); val times = 1 + (streak / 10).coerceAtMost(4); val p0 = ((if (mid) 150 else 100) + if (mode == AimMode.QUICK) (100 * (1f - took / t.life.toFloat())).toInt().coerceAtLeast(0) else if (t.kind == 3) 200 else 0) * times
         points += p0; targets.remove(t); burst(t.x, t.y, now, 12, if (mid) dark.accent else 0xFF35C2FF.toInt()); pops.add(Pop(t.x, t.y - t.r * 0.6f, now, "+$p0", if (mid) dark.accent else dark.ink)); if (Prefs.vibrate) Rumble.raw(if (mid) 55 else 0, 45, 38)
         if (mode == AimMode.QUICK) nextAt = now + 250 + rnd.nextLong(900)
     }
     private fun burst(a: Float, b: Float, now: Long, n: Int, col: Int) { for (i in 0 until n) { val g = rnd.nextFloat() * 2 * PI.toFloat(); val v = u * (0.2f + rnd.nextFloat() * 0.5f); bits.add(Bit(a, b, cos(g) * v, sin(g) * v, now, if (i % 3 == 0) dark.ink else col, u * (0.006f + rnd.nextFloat() * 0.008f))) }; while (bits.size > 120) bits.removeAt(0) }
-    private fun lose(t: Target, now: Long) { gone++; streak = 0; if (mode == AimMode.WAVE) { hearts--; hurtAt = now; if (Prefs.vibrate) Rumble.raw(100, 60, 260); burst(t.x, t.y, now, 14, red) } }
+    private fun lose(t: Target, now: Long) { gone++; streak = 0; if (mode == AimMode.WAVE) { hearts--; hurtAt = now; fx.play(Fx.S.OUCH); glow?.hit(0xFFFF2030.toInt(), 420); if (Prefs.vibrate) Rumble.raw(100, 60, 260); burst(t.x, t.y, now, 14, red) } }
     private fun step(now: Long, dt: Float) {
         spawn(now); val it = targets.iterator(); val lost = ArrayList<Target>()
         while (it.hasNext()) { val t = it.next()
@@ -105,7 +106,7 @@ class AimView(ctx: Context, pal: Pal, roof: Int, low: Int, onExit: () -> Unit) :
                 AimMode.TRACK -> {
                     // Va por una curva que nunca se repite igual.
                     phase += dt * 0.62f * level.pace; val px = width / 2f + (width / 2f - t.r * 1.5f) * (0.62f * sin(phase * 1.1f) + 0.38f * sin(phase * 2.3f + 1.3f)); val py = (y0 + y1) / 2 + ((y1 - y0) / 2 - t.r * 1.5f) * (0.6f * sin(phase * 0.83f + 0.7f) + 0.4f * sin(phase * 1.9f)); t.x += (px - t.x) * (dt * 6).coerceAtMost(1f); t.y += (py - t.y) * (dt * 6).coerceAtMost(1f)
-                    if (hypot(t.x - x, t.y - y) < t.r) { held += dt; streakT += dt; bestT = maxOf(bestT, streakT); points = (held * 100).toInt() } else streakT = 0f
+                    if (hypot(t.x - x, t.y - y) < t.r) { if (streakT == 0f) fx.play(Fx.S.HIT, 0.4f); if (now - shotAt > 120) { shotAt = now; glow?.hit(0xFF3BE35A.toInt(), 240) }; held += dt; streakT += dt; bestT = maxOf(bestT, streakT); points = (held * 100).toInt() } else streakT = 0f
                 }
                 else -> {}
             }
@@ -131,7 +132,7 @@ class AimView(ctx: Context, pal: Pal, roof: Int, low: Int, onExit: () -> Unit) :
         val bi = bits.iterator(); while (bi.hasNext()) { val b = bi.next(); val a = (now - b.at) / 480f; if (a >= 1f) { bi.remove(); continue }; b.x += b.vx * dt * (1f - a); b.y += b.vy * dt * (1f - a) + 60 * d * dt * a; fill(withAlpha(b.color, 1f - a)); c.drawCircle(b.x, b.y, b.size * (1f - a * 0.6f), p) }
         val pi = pops.iterator(); while (pi.hasNext()) { val o = pi.next(); val a = (now - o.at) / 620f; if (a >= 1f) { pi.remove(); continue }; if (o.text.isEmpty()) { stroke(withAlpha(o.color, 0.6f * (1f - a)), 2 * d); c.drawCircle(o.x, o.y, (5 + 12 * a) * d, p) } else text(c, o.text, o.x, o.y - 26 * d * a, 18 * d, withAlpha(o.color, 1f - a * a), Fonts.head) }
         sight(c); c.restore(); if (now - hurtAt < 260) { fill(withAlpha(red, 0.28f * (1f - (now - hurtAt) / 260f))); c.drawRect(0f, 0f, w, height.toFloat(), p) }
-        hud(c, w, now); if (now < t0) { text(c, "${(t0 - now) / 650 + 1}", w / 2, y0 + (y1 - y0) * 0.3f, 60 * d, dark.ink, Fonts.head); text(c, mode.note, w / 2, y0 + (y1 - y0) * 0.3f + 36 * d, minOf(16 * d, w / 26), dark.soft) }
+        hud(c, w, now); if (now < t0) { count(c, t0 - now, w / 2, y0 + (y1 - y0) * 0.3f, dark.ink); text(c, mode.note, w / 2, y0 + (y1 - y0) * 0.3f + 36 * d, minOf(16 * d, w / 26), dark.soft) }
         if (now >= end || mode == AimMode.WAVE && hearts <= 0) over(now)
     }
     /** Un cuarto con fondo, para que se sienta la distancia. */
@@ -158,7 +159,7 @@ class AimView(ctx: Context, pal: Pal, roof: Int, low: Int, onExit: () -> Unit) :
         else text(c, if (mode == AimMode.TRACK) "%.1f s encima".format(streakT) else if (streak >= 10) "Racha $streak, x${1 + (streak / 10).coerceAtMost(4)}" else "Racha $streak", w / 2, ty, 15 * d, if (streak >= 10 || streakT > 2) dark.accent else dark.soft, Fonts.bold)
     }
     private fun over(now: Long) {
-        val key = "AIM_${mode.name}_${level.name}_$secs"; val rec = points > Prefs.best(key) && points > 0; if (rec) Prefs.setBest(key, points.toFloat()); val rows = arrayListOf("Prueba" to "${mode.title}, ${level.title.lowercase()}"); val lived = ((minOf(now, end) - t0) / 1000).toInt().coerceAtLeast(1)
+        val key = "AIM_${mode.name}_${level.name}_$secs"; val rec = log(key, "${mode.title} ${level.title.lowercase()}, ${lengthText(secs)}", points.toFloat(), false); val rows = arrayListOf("Prueba" to "${mode.title}, ${level.title.lowercase()}"); val lived = ((minOf(now, end) - t0) / 1000).toInt().coerceAtLeast(1)
         if (mode == AimMode.TRACK) { rows.add("Tiempo encima" to "${(held / secs * 100).roundToInt()}%"); rows.add("Lo más seguido" to "%.1f s".format(bestT)) }
         else { rows.add("Puntería" to if (shots == 0) "sin tiros" else "${hits * 100 / shots}%"); rows.add("Aciertos y tiros" to "$hits de $shots"); rows.add("Justo al centro" to "$center"); rows.add("Mejor racha" to "$best"); val k = hits.coerceAtLeast(1); if (mode != AimMode.WAVE && hits > 0) { rows.add("Tardas en promedio" to "${reactSum / k} ms"); rows.add("Tu más rápido" to "$fastest ms") }; if (mode == AimMode.WAVE) rows.add("Aguantaste" to lengthText(lived).let { if (lived < 60) it else clock(lived * 1000L) + " min" }) else if (gone > 0) rows.add("Se fueron" to "$gone") }
         lag?.let { rows.add("Del control a la app" to it) }

@@ -23,7 +23,7 @@ class Alerts(private val sv: PadService) {
     private val h = Handler(Looper.getMainLooper()); private val last = HashMap<String, Long>()
 
     fun on(e: AccessibilityEvent) {
-        if (!Prefs.alerts || !Pad.connected || (!Prefs.alertsInGame && (sv.inGame || sv.touching))) return
+        if (!Prefs.alerts || !Pad.connected || com.lalocf.padcursor.core.Night.quiet || (!Prefs.alertsInGame && (sv.inGame || sv.touching))) return
         val pkg = e.packageName?.toString() ?: return; val a = AlertStyle.of(pkg) ?: return
         val n = e.parcelableData as? Notification ?: return   // Los avisos cortos de abajo también llegan por aquí: esos no cuentan.
         if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0) return

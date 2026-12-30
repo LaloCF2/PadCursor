@@ -62,8 +62,9 @@ fun MainActivity.moreTool(t: Tool, body: LinearLayout, again: () -> Unit) {
             val l = Prefs.swapApps(); if (l.isNotEmpty()) { head("Juegos con cambios"); add(k.panel(*l.map { p -> k.link(Apps.name(this, p), swapText(p), R.drawable.ic_swap) { swapSheet(p) } }.toTypedArray()), 10) }
             add(k.note("El juego ve un control de Xbox con tus cambios ya puestos. En un juego en línea con sistema contra trampas, la repetición automática podría contar como ayuda externa. Revisa sus reglas."), 12)
         }
-        Tool.RHYTHM -> { closeSheet(false); train(false) }
-        Tool.AIM -> { closeSheet(false); train(true) }
+        Tool.RHYTHM -> { closeSheet(false); train(Drill.RHYTHM) }
+        Tool.AIM -> { closeSheet(false); train(Drill.AIM) }
+        Tool.DUEL -> { closeSheet(false); train(Drill.DUEL) }
         else -> {}
     }
 }

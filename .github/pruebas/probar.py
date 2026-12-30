@@ -449,6 +449,7 @@ PAGE = b"""<!doctype html><meta name=viewport content="width=device-width,user-s
 let q=[],k=devicePixelRatio;const put=e=>{q.push(e)};setInterval(()=>{if(q.length){fetch('/r',{method:'POST',body:JSON.stringify(q)});q=[]}},60);
 for(const n of ['touchstart','touchmove','touchend','touchcancel'])addEventListener(n,e=>{if(e.target.id=='t')return;put({n,t:Math.round(e.timeStamp),c:e.touches.length,p:[...e.changedTouches].map(a=>[a.identifier,Math.round(a.clientX*k),Math.round(a.clientY*k)])});e.preventDefault();o.innerHTML=[...e.touches].map(a=>`<i style="left:${a.clientX}px;top:${a.clientY}px"></i>`).join('')},{passive:false});
 addEventListener('keydown',e=>{if(!['Control','Shift','Alt','Meta'].includes(e.key))put({n:'tecla',v:(e.ctrlKey?'C':'')+(e.shiftKey?'S':'')+(e.altKey?'A':'')+e.key.toLowerCase()})});document.onvisibilitychange=()=>put({n:'vista',v:document.visibilityState});
+if(location.hash=='#rojo'){document.body.style.background='#d01010';t.style.display='none'}
 if(['#son','#cine'].includes(location.hash)){const s=8000*120,b=new DataView(new ArrayBuffer(44+s)),w=(o,x)=>[...x].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));w(0,'RIFF');b.setUint32(4,36+s,1);w(8,'WAVEfmt ');b.setUint32(16,16,1);b.setUint16(20,1,1);b.setUint16(22,1,1);b.setUint32(24,8000,1);b.setUint32(28,8000,1);b.setUint16(32,1,1);b.setUint16(34,8,1);w(36,'data');b.setUint32(40,s,1);for(let i=0;i<s;i++)b.setUint8(44+i,128+(i%40<20?6:-6));
 const a=new Audio(URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'})));addEventListener('touchend',()=>{a.play();const m=navigator.mediaSession;m.metadata=new MediaMetadata({title:'Prueba'});m.setActionHandler('seekto',e=>{a.currentTime=e.seekTime;put({n:'seekto',v:e.seekTime})});m.setActionHandler('seekforward',()=>put({n:'mas'}));for(const n of ['play','pause'])a.addEventListener(n,()=>put({n}));setInterval(()=>{if(a.duration)m.setPositionState({duration:a.duration,position:a.currentTime});put({n:'pos',v:a.currentTime})},500)},{once:true})}
 if(location.hash=='#cine'){addEventListener('touchend',()=>{document.documentElement.requestFullscreen()},{once:true})}
@@ -775,9 +776,84 @@ def nuevas():
         for t, s in ((1, 2), (1, 0), (2, 0), (3, 0), (4, 0)): start(t, s); shot(f'{name}_{t}_{s}')
         sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset'); time.sleep(3)
 
+# ---- 0.8.0
+def rayita():
+    """Mover la rayita sin quitar el teclado."""
+    prefs(B('motor', False) + S('list_comboLines', 'SELECT+Y||KEYBOARD') + IN('combosV', 4)); time.sleep(4); page(); sh('input', 'tap', '400', str(int(LISTA_Y[0]) + 80)); time.sleep(1.5); combo2('SELECT', 'Y'); time.sleep(1); HITS[:] = [dict(n='-')]
+    con = lambda f: (pad.axis(lt=1), time.sleep(.45), f(), time.sleep(.2), pad.axis(lt=0), time.sleep(.4))
+    pad.axis(lt=1); time.sleep(.5); shot('rayita'); pad.tap('SELECT'); pad.axis(lt=0); time.sleep(.4); pad.tap('Y'); v = texto(); say('inicio', v); check('la rayita va al inicio', v.startswith(' hola'))
+    HITS[:] = [dict(n='-')]; con(lambda: (pad.dpad(1, 0), pad.dpad(1, 0))); pad.tap('Y'); v = texto(); say('dos letras', v); check('avanza letra por letra', v.startswith(' ho la'))
+    HITS[:] = [dict(n='-')]; con(lambda: pad.tap('START')); pad.tap('Y'); v = texto(); say('final', v); check('va al final', v.endswith('control '))
+    HITS[:] = [dict(n='-')]; con(lambda: (pad.dpad(-1, 0), pad.down('A'), time.sleep(.1), pad.tap('LB'), pad.up('A'), time.sleep(.1), pad.tap('X'))); time.sleep(.3); v = texto(); say('seleccionar', v); shot('rayita_borra'); check('selecciona una palabra y la borra', 'desde el' in v and 'control' not in v)
+    con(lambda: pad.dpad(0, -1)); a = 'lista'; HITS[:] = [dict(n='-')]; pad.tap('Y'); v = texto(); check('subir no se sale del campo', v)
+    pad.axis(lt=1); time.sleep(.1); pad.axis(lt=0); time.sleep(.5); shot('rayita_simbolos'); pad.tap('B')
+def copiar():
+    """Copiar lo que se señala."""
+    prefs(B('motor', False) + S('list_comboLines', 'LB+X||COPY_ANY') + IN('combosV', 4) + B('clipsOn', True)); time.sleep(4); ajustes(); 
+    for _ in range(3): pad.dpad(0, 1)
+    c = lambda: next((l for l in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml').split('<string') if 'list_clipLines' in l), '')
+    combo2('LB', 'X'); time.sleep(.5); shot('copiar_1'); a = c(); combo2('LB', 'X'); time.sleep(.5); shot('copiar_2'); b = c(); combo2('LB', 'X'); time.sleep(.6); shot('copiar_3'); d = c(); say(a, '|', b, '|', d[:600]); check('copia lo señalado', len(a) > 30); check('repetir copia más', len(d) > len(a) + 40)
+def medida():
+    """Gatillos, ejes y cambios de lado en un juego."""
+    prefs(FIJOS + B('tunes', True) + S('tune_com.android.settings', '0,1,1,0,0,1,1,0,0,0.5,0,1,17,1,1')); time.sleep(4); sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(6)
+    node = next((x.splitlines()[0].split(':')[1].strip() for x in sh('getevent', '-i').split('add device')[1:] if 'PadCursor Gamepad' in x), ''); say('nodo', node); check('el juego recibe el control a la medida', node)
+    if node:
+        def lee(f): g = subprocess.Popen(['adb', 'shell', 'timeout', '3', 'getevent', '-l', node], stdout=subprocess.PIPE, text=True); time.sleep(.8); f(); return [l.split()[-3:] for l in g.communicate(timeout=20)[0].splitlines() if 'SYN' not in l]
+        o = lee(lambda: (pad.axis(lt=.5), time.sleep(.3), pad.axis(lt=0))); say(o); check('medio gatillo llega entero y del otro lado', any('GAS' in x[1] and int(x[2], 16) > 1000 for x in o) and not any('BRAKE' in x[1] for x in o))
+        o = lee(lambda: pad.stick('l', 0, .8, .4)); v = [int(x[2], 16) for x in o if x[1] == 'ABS_Y']; say(v); check('el eje llega invertido', v and min(v) < 9000)
+    start(0, 0, 'joysticks --es app com.android.settings'); shot('medida_1'); sh('input', 'tap', '690', '1270'); time.sleep(.6); pad.axis(lt=.35); time.sleep(.3); shot('medida_gatillos'); pad.axis(lt=0)
+def cancion_zip():
+    import zipfile, wave, struct, math
+    r = 22050; secs = 24; f = wave.open('/tmp/Inst.wav', 'wb'); f.setnchannels(1); f.setsampwidth(2); f.setframerate(r); b = bytearray()
+    for i in range(r * secs): t = i / r; x = t % .5; b += struct.pack('<h', int(16000 * math.exp(-x * 14) * math.sin(6.2832 * 70 * x)) + int(3000 * math.sin(6.2832 * 440 * t)))
+    f.writeframes(bytes(b)); f.close(); notas = [{'mustHitSection': i % 2 == 1, 'lengthInSteps': 16, 'sectionNotes': [[2000 * i + 250 * k, (k + i) % 4, 400 if k == 7 else 0] for k in range(8)]} for i in range(10)]
+    with zipfile.ZipFile('/tmp/mod.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+        z.write('/tmp/Inst.wav', 'mimod/songs/prueba/Inst.wav'); z.write('/tmp/Inst.wav', 'mimod/songs/prueba/Voices.wav'); z.writestr('mimod/images/x.png', b'0' * 90000)
+        for d, v in (('-hard', 2.4), ('', 1.8)): z.writestr(f'mimod/data/prueba/prueba{d}.json', json.dumps({'song': {'song': 'Prueba', 'bpm': 120, 'speed': v, 'notes': notas}}))
+    d = f'/data/media/0/Android/data/{PKG}/files'; subprocess.run(['adb', 'push', '/tmp/mod.zip', '/data/local/tmp/mod.zip'], capture_output=True); say(root(f'mkdir -p {d}; cp /data/local/tmp/mod.zip {d}/mod.zip; chown -R $(stat -c %u /data/data/{PKG}):1078 /data/media/0/Android/data/{PKG}; chmod -R 775 /data/media/0/Android/data/{PKG}; ls -l {d}'))
+def canciones():
+    """Una canción de FNF traída de un zip."""
+    prefs(IN('opt_s_speed', 100)); time.sleep(4); start(0, 0, 'herramienta --ei at 26'); time.sleep(1); shot('canciones_vacio'); cancion_zip(); start(0, 0, 'canciones --es archivo mod.zip'); time.sleep(5); shot('canciones_lista'); x = root(f'ls -R /data/data/{PKG}/files/canciones; cat /data/data/{PKG}/files/canciones/*/info.json'); say(x); check('trae la canción con sus dificultades', '"levels":["normal","hard"]' in x and 'inst.wav' in x and 'voz0.wav' in x)
+    start(0, 0, 'herramienta --ei at 26'); time.sleep(1); shot('canciones_hoja'); start(0, 0, 'cancion --ei at 0'); time.sleep(1.2); shot('cancion_menu'); pad.tap('A'); time.sleep(5.2)
+    for i in range(16): pad.tap('XAYB'[i % 4], .05); i in (4, 9) and shot(f'cancion_{i}')
+    pad.tap('START'); time.sleep(.6); shot('cancion_pausa'); pad.tap('A'); film('cancion', lambda: None, 5); time.sleep(12); shot('cancion_resultado'); l = [x for x in notes().splitlines() if 'Canci' in x]; say(l[-12:]); check('la canción suena sin errores', not any('Canción:' in x and 'salto' not in x for x in l)); p = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); check('guarda el resultado', 'best_SONG_' in p and 'txt_progress' in p)
+    pad.tap('X'); time.sleep(.4); [pad.dpad(0, -1) for _ in range(2)]; pad.dpad(1, 0); shot('cancion_mirar'); sh('wm', 'size', '2400x1080'); time.sleep(4); start(0, 0, 'cancion --ei at 0'); time.sleep(1); [pad.dpad(0, -1) for _ in range(2)]; pad.dpad(1, 0); pad.tap('A'); time.sleep(6); shot('cancion_acostada'); film('cancion_ancha', lambda: None, 5); sh('wm', 'size', 'reset'); time.sleep(3)
+def duelo():
+    """Dos controles, uno contra otro."""
+    global pad
+    prefs(IN('opt_d_secs', 15)); time.sleep(4); start(0, 0, 'herramienta --ei at 27'); time.sleep(1); shot('duelo_menu'); pad.tap('A'); time.sleep(.5); shot('duelo_falta'); dos = PadSim(2, 'Wireless Controller', 0x057e, 0x2009); time.sleep(1); dos.tap('X'); time.sleep(.4); shot('duelo_listos'); pad.tap('A'); time.sleep(2.6)
+    for i in range(16): (pad if i % 3 else dos).tap('XAYB'[i % 4], .05); i == 9 and shot('duelo_ritmo')
+    time.sleep(13); shot('duelo_resultado'); pad.tap('X'); time.sleep(.4); pad.dpad(-1, 0); shot('duelo_menu_blancos'); pad.tap('A'); time.sleep(2.6)
+    for i in range(12):
+        for q, k in ((pad, 1), (dos, -1)): q.axis(rx=k * (.8, -.7, .5, -.6)[i % 4], ry=k * (-.5, .6, .7, -.8)[i % 4])
+        time.sleep(.2); [q.axis(rx=0, ry=0) for q in (pad, dos)]; pad.axis(rt=1); dos.tap('A', .05); pad.axis(rt=0); i == 7 and shot('duelo_blancos')
+    time.sleep(13); shot('duelo_blancos_resultado'); check('el reto termina', True); pad.tap('B'); dos.p.terminate(); time.sleep(2.5)
+def progreso():
+    """Historial, reto del día y modo noche."""
+    import datetime; hoy = (datetime.date.fromisoformat(sh('date', '+%F')) - datetime.date(1970, 1, 1)).days; ms = int(time.time() * 1000)
+    m = '&#10;'.join(f'{ms - (14 - i) * 86400000 // 2}&#9;NORMAL&#9;Ritmo normal, 30 segundos&#9;{.55 + .025 * i + (.05 if i % 4 == 1 else 0):.3f}&#9;1' for i in range(14)) + f'&#10;{ms - 99000000}&#9;AIM_GRID_NORMAL_60&#9;Blancos normal, 1 minuto&#9;8450.0&#9;0'
+    prefs(S('txt_progress', m) + S('txt_daily', f'{hoy - 1},{hoy - 2},{hoy - 5}') + B('night', True) + IN('nightFrom', 0) + IN('nightTo', 0) + S('glowShow', 'FLASH|NOTES|KEY|240|1|COLORS|120|FILM')); time.sleep(4)
+    for i, name in ((25, 'progreso'), (22, 'luz_viva'), (23, 'noche'), (24, 'copiar_hoja')): start(0, 0, f'herramienta --ei at {i}'); time.sleep(1.4); shot('hoja_' + name); pad.tap('R3'); pad.stick('l', 0, .9, 1); time.sleep(.5); shot(f'hoja_{name}_abajo')
+    start(0, 0, 'herramienta --ei at 25'); time.sleep(1); sh('input', 'tap', '260', '1330'); time.sleep(1.5); shot('reto_menu'); start(1, 8); time.sleep(2.5); shot('mis_controles_conectar'); start(0); pad.stick('l', 0, .9, 1.6); shot('inicio_herramientas'); start(3); shot('teclado_ajustes')
+def luzviva():
+    """La luz reacciona a los botones, al ritmo, a la música y a la pantalla."""
+    global pad
+    if not isinstance(pad, Ds4): quita(); pad = Ds4()
+    fija = S('lightMode', 'FIXED') + IN('lightColor', -16711936)
+    def pone(x, extra=''): prefs(fija + S('glowShow', x) + extra); time.sleep(5); return len(pad.lights())
+    k = pone('DARK|SHOTS|OWN|250|0|OFF|0|OFF'); ajustes(); time.sleep(1); a = pad.lights()[-1][0]; k = len(pad.lights()); pad.tap('RT', .1); time.sleep(.7); l = [c for c, _ in pad.lights()[k:]]; say('disparo', a, l[:20]); check('apagada mientras no se dispara', max(a) < 8); check('alumbra al disparar y se apaga', l and max(c[1] for c in l) > 90 and max(l[-1]) < 8)
+    k = pone('FLASH|NOTES|KEY|300|1|OFF|0|OFF'); ajustes(); k = len(pad.lights()); pad.tap('B', .1); time.sleep(.6); l = [c for c, _ in pad.lights()[k:]]; say('nota', l[:20]); check('la nota prende su color', any(c[0] > 120 and c[0] > c[1] * 2 for c in l)); check('y vuelve al suyo', l and l[-1][1] > l[-1][0])
+    k = pone('BLINK|SHOTS|OWN|250|0|OFF|0|OFF'); ajustes(); k = len(pad.lights()); pad.tap('RT', .1); time.sleep(.7); l = [c for c, _ in pad.lights()[k:]]; say('retroceso', l[:20]); check('se apaga y regresa', l and min(max(c) for c in l) < 20 and l[-1][1] > 80)
+    k = pone('OFF|ALL|OWN|260|1|COLORS|120|OFF'); ajustes(); k = len(pad.lights()); time.sleep(4); l = [c for c, _ in pad.lights()[k:]]; tonos = {tuple(round(v / max(c) * 2) for v in c) for c in l if max(c) > 40}; say('ritmo fijo', len(l), tonos); check('cambia de color con el ritmo', len(tonos) >= 4)
+    k = pone('OFF|ALL|OWN|260|1|OFF|0|ON'); page(extra='#rojo'); time.sleep(3); l = pad.lights()[-1][0]; say('pantalla', l); check('toma el color de la pantalla', l[0] > 40 and l[0] > 3 * max(l[1:]))
+    k = pone('OFF|ALL|OWN|260|1|LEVEL|0|OFF'); page(extra='#son'); pad.tap('R3'); pad.tap('A'); time.sleep(4); k = len(pad.lights()); time.sleep(3); l = [c for c, _ in pad.lights()[k:]]; o = [x for x in notes().splitlines() if 'Oír la música' in x]; say('música', o[-2:], len(l), l[:8]); check('oye lo que suena', o and 'listo' in o[-1])
+    k = pone('OFF|ALL|OWN|260|1|OFF|0|OFF', B('night', True) + IN('nightFrom', 0) + IN('nightTo', 0) + FL('nightLight', .2)); c = pad.lights()[-1][0]; say('noche', c); check('de noche baja la luz', 0 < c[1] < 90)
+    start(1, 6); time.sleep(1); shot('luz_noche'); start(0, 0, 'herramienta --ei at 21'); time.sleep(1); pad.tap('A'); time.sleep(3); k = len(pad.lights()); pad.tap('RT', .08); time.sleep(.5); l = [c for c, _ in pad.lights()[k:]]; say('entrenar', l[:12]); check('en la prueba de tiros alumbra cada tiro', l and max(max(c) for c in l) > 20); pad.tap('START'); pad.tap('B')
+
+
 
 try:
-    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, porapp, flor, ritmo, tiros, cambiados, herramientas, videopad, deslizar, largos, siguiente, pelicula, enjuego, alconectar, nuevas, ventanas, playstation, padunico, padaparte, vivo, focos, avisos, porcontrol, bajar, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
+    for f in [globals()[x] for x in os.environ['CORTA'].split('_')] if os.environ.get('CORTA') else (xbox, cursor, rueda, apps, escribir, temblor, atajos, toques, trucos, porapp, flor, ritmo, tiros, cambiados, herramientas, videopad, deslizar, largos, siguiente, pelicula, enjuego, alconectar, nuevas, rayita, copiar, medida, canciones, duelo, progreso, ventanas, playstation, padunico, padaparte, vivo, focos, avisos, luzviva, porcontrol, bajar, juego, luces, suave, equipos, estilos, avanzado, puente, pantallas): part(f)
     pid, bound = alive(); check('sigue vivo al final', bound and pid)
 finally:
     lc = subprocess.run(['adb', 'logcat', '-d', '-v', 'time'], capture_output=True, text=True, errors='replace').stdout

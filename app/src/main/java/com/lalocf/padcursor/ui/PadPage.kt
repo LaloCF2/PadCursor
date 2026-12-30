@@ -219,6 +219,7 @@ class PadPage(private val a: MainActivity) {
         }
         if (Pad.hasPlayers || Pad.kind == PadKind.PS3 || Pad.kind == PadKind.PS5) rows.add(k.pick("Luces de jugador", listOf(1, 2, 3, 4), Prefs.player, { "$it" }) { Prefs.player = it; a.show(Tab.PAD) })
         out.addView(k.panel(*rows.toTypedArray()), k.lp(top = if (out.childCount > 0) 12 else 0))
+        if (Pad.hasLight || !Pad.connected) out.addView(k.panel(k.link("Luz viva", "Que siga la música, tus notas, tus tiros o el video.", R.drawable.ic_glow) { a.tool(Tool.GLOW) }, k.link("Modo noche", if (Prefs.night) "Encendido" else "Baja la luz a cierta hora.", R.drawable.ic_night) { a.tool(Tool.NIGHT) }), k.lp(top = 12))
         out.addView(k.note("Los efectos que se mueven mandan datos sin parar y gastan un poco más de batería del control."), k.lp(top = 10))
         return out
     }
@@ -271,7 +272,7 @@ class PadPage(private val a: MainActivity) {
         off.add(k.toggle("Apagarlo al apagar la pantalla", "Solo en la pantalla del teléfono o tablet.", Prefs.offWithScreen) { Prefs.offWithScreen = it })
         if (Motor.ready && Pad.connected) off.add(k.link("Apagarlo ahora", Prefs.combos.filter { it.bind.action == PadAction.PAD_OFF }.joinToString(" o ") { c -> c.keys.joinToString(" + ") { n -> Combo.button(n)?.let { Pad.kind.label(it) } ?: n } + if (c.time > 0) " durante ${c.timeText}" else "" }.let { if (it.isEmpty()) "Puedes ponerle un atajo en Atajos." else "También con $it." }, R.drawable.ic_sleep) { PadService.instance?.padOff() })
         out.addView(k.group("Apagar el control", R.drawable.ic_sleep, if (Prefs.offMinutes > 0) "Tras ${Prefs.offMinutes} min sin usarlo" else "Solo cuando tú lo pidas", true, *off.toTypedArray()), k.lp(top = 12))
-        out.addView(k.note("Funciona por Bluetooth y con el modo avanzado. Para volver a usarlo, presiona su botón central. Sin el modo avanzado, mantén ese mismo botón unos segundos para apagarlo."), k.lp(top = 10))
+        out.addView(k.note("Funciona por Bluetooth y con el modo avanzado. Para volver a usarlo, presiona su botón central${if (Prefs.padBack) " y se conecta solo" else ""}. Sin el modo avanzado, mantén ese mismo botón unos segundos para apagarlo."), k.lp(top = 10))
         return out
     }
 

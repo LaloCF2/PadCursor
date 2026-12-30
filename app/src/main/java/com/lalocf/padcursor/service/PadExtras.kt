@@ -32,6 +32,7 @@ import com.lalocf.padcursor.core.VibMotor
 import com.lalocf.padcursor.core.VibStyle
 import com.lalocf.padcursor.core.Apps
 import com.lalocf.padcursor.core.Led
+import com.lalocf.padcursor.core.Night
 import com.lalocf.padcursor.core.Usage
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -50,7 +51,7 @@ object Rumble {
     fun play(ctx: Context, f: Feel, force: Boolean = false) {
         if (!force && (!Prefs.vibrate || !Prefs.feel(f) || Pad.saving)) return
         val base = (f.ms * Prefs.vibLength).toLong().coerceAtLeast(8)
-        val amp = (Prefs.vibPower * f.force * 255).toInt().coerceIn(1, 255)
+        val amp = (Prefs.vibPower * f.force * Night.feel * 255).toInt().coerceIn(1, 255)
         val effect = when (Prefs.vibStyle) {
             VibStyle.CRISP -> VibrationEffect.createOneShot(base, amp)
             VibStyle.SOFT -> VibrationEffect.createWaveform(longArrayOf(base / 2 + 4, base, base / 2 + 4), intArrayOf((amp * 0.35f).toInt().coerceAtLeast(1), (amp * 0.6f).toInt().coerceAtLeast(1), (amp * 0.3f).toInt().coerceAtLeast(1)), -1)
@@ -97,6 +98,8 @@ class PadExtras(private val s: PadService) {
     var preview: FloatArray? = null; set(v) { field = v; settle = 0; light() }
     private val blend = FloatArray(3); private var seen = 0
     private var appColor = 0
+    /** Reacciona a los botones, la música y la pantalla. */
+    val glow = Glow(s) { light() }
     /** Color que más se nota en el ícono de la app abierta. */
     fun appIcon(pkg: String) {
         if (Prefs.lightMode != LightMode.APP || !Pad.hasLight) return
@@ -147,9 +150,10 @@ class PadExtras(private val s: PadService) {
             val lit = ((alarmTo - now) / 210) % 2 == 0L; seen = if (lit) alarmColor else Color.BLACK
             if (lit) { Led.mix(alarmColor, Pad.idOf(Pad.device), blend); blend.copyInto(goal) } else goal.fill(0f); return
         }
-        if (s.filmDark) k *= 0.16f
+        if (s.filmDark && !glow.busy(now)) k *= 0.16f
         preview?.let { it.copyInto(goal); seen = Color.WHITE; return }
         // Los LED son lineales y el ojo no: por eso el brillo lleva esta curva y el color se mezcla aparte (ver Led).
+val off = c == Color.BLACK; glow.mix(now, if (off) Prefs.lightColor else c, if (off) 0f else k, Prefs.lightPower); if (glow.training || !glow.show.idle) { k = glow.gain; c = glow.color }; k *= Night.light
         val gain = k.coerceIn(0f, 1f).pow(2.2f); Led.mix(c, Pad.idOf(Pad.device), blend); seen = c
         goal[0] = (blend[0] * Prefs.ledR * gain).coerceIn(0f, 1f); goal[1] = (blend[1] * Prefs.ledG * gain).coerceIn(0f, 1f); goal[2] = (blend[2] * Prefs.ledB * gain).coerceIn(0f, 1f)
     }
@@ -160,7 +164,8 @@ class PadExtras(private val s: PadService) {
         if (d == null || (Prefs.lightMode == LightMode.SYSTEM && SystemClock.uptimeMillis() > alarmTo) || (!Pad.hasLight && !Pad.hasPlayers && !Pad.hasDimmer)) { endLight(); return }
         val now = SystemClock.uptimeMillis()
         val alarmed = now < alarmTo && preview == null && Pad.hasLight
-        val effect = alarmed || !Pad.saving && Pad.hasLight && Prefs.lightMode != LightMode.OFF && when (Prefs.lightEffect) {
+        val lively = !alarmed && preview == null && Pad.hasLight && glow.busy(now)
+        val effect = alarmed || lively || !Pad.saving && Pad.hasLight && Prefs.lightMode != LightMode.OFF && when (Prefs.lightEffect) {
             LightEffect.BREATH, LightEffect.RAINBOW, LightEffect.HEART, LightEffect.CANDLE, LightEffect.PATROL -> true; LightEffect.MOVE -> energy > 0f || now - lastUse < 300; LightEffect.CLICK -> now - flashAt < 420; else -> false }
         runCatching {
             if (sessionFor != d.id || session == null) { endLight(); session = d.lightsManager.openSession(); sessionFor = d.id }
@@ -169,11 +174,11 @@ class PadExtras(private val s: PadService) {
             if (!before.contentEquals(goal)) settle = 0
             // Se acerca al color nuevo en pocos pasos: se ve como un desvanecido.
             val k = if (effect || far < 0.02f) 1f else 0.5f
-            if (alarmed || Prefs.lightEffect == LightEffect.PATROL && effect) goal.copyInto(now3)
+            if (alarmed || lively || Prefs.lightEffect == LightEffect.PATROL && effect) goal.copyInto(now3)
             for (i in 0..2) now3[i] += (goal[i] - now3[i]) * k
             if (far >= 0.004f || settle < SETTLE.size || Prefs.player != sentPlayer) send(d)
             when {
-                effect -> { settle = 0; h.postDelayed(tick, STEP) }
+                effect -> { settle = 0; h.postDelayed(tick, if (lively) 42L else STEP) }
                 far * (1 - k) > 0.004f -> h.postDelayed(tick, STEP)
                 settle < SETTLE.size -> { h.postDelayed(tick, SETTLE[settle]); settle++ }
                 Pad.saving && now - lastUse <= IDLE -> h.postDelayed(tick, IDLE + 200)
@@ -224,7 +229,8 @@ class PadExtras(private val s: PadService) {
     /** Destella de un color un momento y luego regresa al de siempre. */
     fun alarm(color: Int, ms: Long) { alarmColor = color; alarmTo = SystemClock.uptimeMillis() + ms; light() }
     val idle get() = SystemClock.uptimeMillis() - lastUse
-    private fun battery() { val t = SystemClock.uptimeMillis(); level(); (SystemClock.uptimeMillis() - t).let { if (it > 200) Report.note("Leer la batería: $it ms") } }
+    private var wasNight = false
+    private fun battery() { if (Night.now != wasNight) { wasNight = Night.now; light(); if (wasNight) Report.note("Modo noche del control") }; val t = SystemClock.uptimeMillis(); level(); (SystemClock.uptimeMillis() - t).let { if (it > 200) Report.note("Leer la batería: $it ms") } }
     private fun level() {
         val was = Pad.battery; val wasSaving = Pad.saving; val wasCharging = Pad.charging
         Pad.readBattery(); if (Pad.connected) Usage.note(Pad.idOf(Pad.device), Pad.battery, Pad.charging)
@@ -327,9 +333,9 @@ class PadExtras(private val s: PadService) {
     /** Llamar al cambiar de control o de ajustes. */
     fun refresh(newPad: Boolean) {
         if (newPad) { warned = false; bias.fill(0f); stopSensors(); endLight(); h.removeCallbacks(watch); h.postDelayed(watch, 1500) }
-        light(); gyro()
+        glow.sync(); light(); gyro()
     }
-    fun close() { h.removeCallbacksAndMessages(null); stopSensors(); endLight(); reader.close() }
+    fun close() { glow.close(); h.removeCallbacksAndMessages(null); stopSensors(); endLight(); reader.close() }
 
     companion object {
         private const val IDLE = 20_000L

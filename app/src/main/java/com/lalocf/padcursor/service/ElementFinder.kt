@@ -129,6 +129,38 @@ class ElementFinder(private val service: AccessibilityService) {
     }
     private var held: AccessibilityNodeInfo? = null; private var heldAt = Rect(); private var heldTime = 0L
 
+    /**
+     * Texto que está bajo un punto, aunque la app no deje seleccionarlo. Regresa del más chico al más grande: lo que se señala,
+     * el bloque donde está y toda la pantalla. Las contraseñas nunca se leen.
+     */
+    class Said(val text: String, val at: Rect)
+    fun textAt(displayId: Int, x: Int, y: Int, result: (List<Said>) -> Unit) {
+        if (worker.isShutdown) return
+        worker.execute {
+            val l = runCatching {
+                var path = nodesAt(displayId, x, y); if (path.isEmpty()) { Thread.sleep(160); path = nodesAt(displayId, x, y) }
+                val out = ArrayList<Said>(); val limit = SystemClock.uptimeMillis() + 700
+                for (n in path.reversed()) {
+                    if (n.isPassword) return@runCatching emptyList()
+                    val b = StringBuilder(); gather(n, b, limit); val t = b.toString().trim(); if (t.isEmpty() || out.lastOrNull()?.text == t) continue
+                    out.add(Said(t.take(20_000), Rect().also { n.getBoundsInScreen(it) }))
+                }
+                // Con tres tamaños basta: lo señalado, lo que lo rodea y todo.
+                if (out.size > 3) listOf(out[0], out.firstOrNull { it.text.length > out[0].text.length * 1.5 && it !== out.last() } ?: out[1], out.last()) else out
+            }.getOrDefault(emptyList())
+            main.post { result(l) }
+        }
+    }
+    private fun gather(n: AccessibilityNodeInfo, b: StringBuilder, limit: Long) {
+        if (!n.isVisibleToUser || n.isPassword || SystemClock.uptimeMillis() > limit || b.length > 20_000) return
+        val t = n.text?.toString()?.takeIf { it.isNotBlank() && !n.isShowingHintText }; val before = b.length
+        if (t != null) line(b, t)
+        for (i in 0 until n.childCount) n.getChild(i)?.let { gather(it, b, limit) }
+        // Los íconos y las imágenes suelen traer su texto en la descripción.
+        if (b.length == before) n.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { line(b, it) }
+    }
+    private fun line(b: StringBuilder, t: String) { val s = t.trim(); if (b.endsWith(s)) return; if (b.isNotEmpty()) b.append('\n'); b.append(s) }
+
     private fun act(result: (Boolean) -> Unit, f: () -> Boolean) = worker.execute {
         val ok = runCatching(f).getOrDefault(false)
         main.post { result(ok) }

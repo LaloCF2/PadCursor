@@ -51,7 +51,7 @@ enum class Tool(val title: String, val icon: Int, val group: ToolGroup, val stat
     LAYOUTS("Acomodos de ventanas", R.drawable.ic_layouts, ToolGroup.WINDOWS, { Layouts.all.size.let { if (it == 0) "Para DeX" else if (it == 1) "1 guardado" else "$it guardados" } }),
     SWAP("Cambiar botones", R.drawable.ic_swap, ToolGroup.GAMES, { if (!Prefs.swaps) "Apagado" else Prefs.swapApps().size.let { if (it == 0) "Encendido" else if (it == 1) "En 1 juego" else "En $it juegos" } }),
     RHYTHM("Entrenar ritmo", R.drawable.ic_rhythm, ToolGroup.GAMES, { Pace.values().filter { it != Pace.FREE }.maxOf { Prefs.best(it.name) }.let { if (it > 0f) "Mejor: ${Math.round(it * 100)}%" else "Mide tu puntería" } }),
-    TUNE("Joysticks por juego", R.drawable.ic_tuned, ToolGroup.GAMES, { if (!Prefs.tunes) "Apagado" else Prefs.tuneApps().size.let { if (it == 0) "Encendido" else if (it == 1) "En 1 juego" else "En $it juegos" } }),
+    TUNE("Control por juego", R.drawable.ic_tuned, ToolGroup.GAMES, { if (!Prefs.tunes) "Apagado" else Prefs.tuneApps().size.let { if (it == 0) "Encendido" else if (it == 1) "En 1 juego" else "En $it juegos" } }),
     PANEL("Panel de juego", R.drawable.ic_gauge, ToolGroup.GAMES, { if (Prefs.gamePanel) "Encendido" else "Apagado" }),
     FILM("Modo película", R.drawable.ic_film, ToolGroup.WINDOWS, { if (Prefs.film) "Automático" else "Apagado" }),
     AUTO("Al conectar monitor", R.drawable.ic_auto, ToolGroup.WINDOWS, { if (Prefs.autoOn) "Encendido" else "Apagado" }),
@@ -59,6 +59,12 @@ enum class Tool(val title: String, val icon: Int, val group: ToolGroup, val stat
     FIND("Encontrar mi control", R.drawable.ic_find, ToolGroup.DAILY, { if (PadService.instance?.alerts?.finding == true) "Buscando" else "Vibra y brilla" }),
     NUMBERS("Tus números", R.drawable.ic_chart, ToolGroup.DAILY, { com.lalocf.padcursor.core.Stats.meters.let { if (it < 1) "Empieza a mover" else walked(it) + " de cursor" } }),
     AIM("Entrenar puntería", R.drawable.ic_target, ToolGroup.GAMES, { "Disparos, 5 pruebas" }),
+    GLOW("Luz viva", R.drawable.ic_glow, ToolGroup.GAMES, { if (Prefs.show.idle && Prefs.glowApps().isEmpty()) "Apagada" else com.lalocf.padcursor.core.Show.ready.firstOrNull { it.third == Prefs.show }?.first ?: if (Prefs.show.idle) "Solo en algunas apps" else "A tu manera" }),
+    NIGHT("Modo noche", R.drawable.ic_night, ToolGroup.DAILY, { if (!Prefs.night) "Apagado" else if (com.lalocf.padcursor.core.Night.now) "Activo ahora" else "Desde las " + com.lalocf.padcursor.core.Night.text(Prefs.nightFrom) }),
+    COPY("Copiar cualquier texto", R.drawable.ic_copy_any, ToolGroup.DAILY, { "Señala y copia" }),
+    PROGRESS("Tu progreso", R.drawable.ic_trophy, ToolGroup.GAMES, { com.lalocf.padcursor.core.Daily.state() }),
+    SONGS("Tus canciones de FNF", R.drawable.ic_music, ToolGroup.GAMES, { com.lalocf.padcursor.core.Songs.all.size.let { if (it == 0) "Agrega la primera" else if (it == 1) "1 canción" else "$it canciones" } }),
+    DUEL("Reto de dos", R.drawable.ic_versus, ToolGroup.GAMES, { "Con dos controles" }),
 }
 
 fun MainActivity.toolTiles(): View {
@@ -152,8 +158,8 @@ fun MainActivity.tool(t: Tool) {
             add(shortcut(PadAction.PAD_VIEW, "Mostrarlo y esconderlo", again))
             if (!Motor.ready) add(k.panel(k.missing("Dentro de un juego que usa el mando, sin el modo avanzado solo se ven los botones: los joysticks y los gatillos no."), motorRow()), 12)
         }
-        Tool.TUNE, Tool.PANEL, Tool.FILM, Tool.AUTO, Tool.ALERTS, Tool.FIND, Tool.NUMBERS -> pin = newTool(t, body, again)
-        else -> { moreTool(t, body, again); if (t == Tool.RHYTHM || t == Tool.AIM) return }
+        Tool.TUNE, Tool.PANEL, Tool.FILM, Tool.AUTO, Tool.ALERTS, Tool.FIND, Tool.NUMBERS, Tool.GLOW, Tool.NIGHT, Tool.COPY, Tool.PROGRESS, Tool.SONGS -> pin = newTool(t, body, again)
+        else -> { moreTool(t, body, again); if (t == Tool.RHYTHM || t == Tool.AIM || t == Tool.DUEL) return }
     }
     openSheet(t.title, body, pin)
 }

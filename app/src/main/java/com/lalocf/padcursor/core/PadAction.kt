@@ -35,6 +35,7 @@ enum class PadAction(val title: String, val icon: Int, val group: ActionGroup) {
 
     KEYBOARD("Abrir teclado", R.drawable.ic_keyboard, ActionGroup.WRITE),
     COPY("Copiar", R.drawable.ic_copy, ActionGroup.WRITE),
+    COPY_ANY("Copiar el texto que señalo", R.drawable.ic_copy_any, ActionGroup.WRITE),
     PASTE("Pegar", R.drawable.ic_paste, ActionGroup.WRITE),
     CUT("Cortar", R.drawable.ic_cut, ActionGroup.WRITE),
     SELECT_ALL("Seleccionar todo", R.drawable.ic_select_all, ActionGroup.WRITE),

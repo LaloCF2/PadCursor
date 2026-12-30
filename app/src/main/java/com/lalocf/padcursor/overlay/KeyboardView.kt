@@ -78,6 +78,9 @@ class KeyboardView(ctx: Context) : View(ctx) {
     var glass = Prefs.kbOpacity; set(v) { field = v; invalidate() }
     /** Se está moviendo o cambiando de tamaño con el control. */
     var moving = false; set(v) { if (field != v) { field = v; invalidate() } }
+    /** Se está moviendo la rayita: arriba sigue el texto y abajo dice qué hace cada botón. */
+    var caret = false; set(v) { if (field != v) { field = v; caretAt = SystemClock.uptimeMillis(); invalidate() } }
+    private var caretAt = 0L
     private var skin = Skin.of(Prefs.kbTheme, Prefs.color)
 
     private var rows: List<List<Key>> = emptyList()
@@ -378,6 +381,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
         for (r in rows) for (k in r) drawLabel(c, k, target != null && sel.contains(k.rect.centerX(), k.rect.centerY()))
         for (k in sug) drawLabel(c, k, target != null && sel.contains(k.rect.centerX(), k.rect.centerY()))
         altKey?.let { drawAlts(c, it, kr) }
+        if (caret) { drawCaret(c, rad, ((now - caretAt) / 130f).coerceIn(0f, 1f)); if (now - caretAt < 130) more = true }
         if (moving) drawMove(c, rad)
         if (more) postInvalidateOnAnimation()
     }
@@ -456,6 +460,16 @@ class KeyboardView(ctx: Context) : View(ctx) {
             tp.color = if (on) pal.onAccent else pal.ink
             c.drawText(ch.toString().let { if (shift && it != "ß") it.uppercase() else it }, x + i * cw + cw / 2, y + h * 0.66f, tp)
         }
+    }
+
+    /** Qué hace cada botón mientras se mueve la rayita. */
+    private fun drawCaret(c: Canvas, rad: Float, f: Float) {
+        val pal = skin.pal; tp.clearShadowLayer(); val y0 = headH; val h = height - y0; val w = width.toFloat()
+        p.style = Paint.Style.FILL; p.color = withAlpha(pal.bg, 0.95f * f); c.drawRoundRect(0f, y0, w, height.toFloat(), rad, rad, p)
+        val l = listOf(listOf("LEFT", "RIGHT") to "Letra por letra", listOf("UP", "DOWN") to "Por renglón", listOf("LB", "RB") to "Por palabra", listOf("SELECT", "START") to "Al inicio o al final", listOf("A") to "Seleccionar (mantén y mueve)", listOf("L3") to "Seleccionar todo", listOf("X") to "Borrar", listOf("Y") to "Copiar", listOf("B") to "Pegar")
+        val cols = if (w > h * 1.5f) 2 else 1; val n = (l.size + cols - 1) / cols; val lh = h / (n + 0.6f); val r = minOf(lh * 0.29f, w * 0.022f); val cw = w / cols; val m = w * 0.045f
+        tp.typeface = Fonts.bold; tp.textAlign = Paint.Align.LEFT; tp.textSize = minOf(lh * 0.42f, w * (if (cols == 2) 0.03f else 0.042f)); tp.color = withAlpha(pal.ink, f); val gl = l.maxOf { KeysPainter.rowWidth(r, it.first) } + r * 1.3f
+        l.forEachIndexed { i, (k, t) -> val x = cw * (i / n) + m; val y = y0 + lh * (i % n + 0.8f); KeysPainter.row(c, x, y, r, k, pal); c.drawText(TextUtils.ellipsize(t, tp, cw - gl - m * 1.2f, TextUtils.TruncateAt.END).toString(), x + gl, y + tp.textSize * 0.35f, tp) }
     }
 
     /** Instrucciones mientras se acomoda con el control. */

@@ -66,7 +66,7 @@ class MainActivity : Activity() {
     private val xboxListener: () -> Unit = { root.post { if (tab == Tab.PAD && padSection == PadSection.LIGHT && sheet == null) show(tab) } }
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
-        super.onActivityResult(code, result, data); val u = data?.data ?: return; if (result != RESULT_OK) return
+        super.onActivityResult(code, result, data); if (result != RESULT_OK) return; if (code in 21..23) { data?.let { pickedSongs(code, it) }; return }; val u = data?.data ?: return
         val msg = runCatching {
             if (code == 11) { contentResolver.openOutputStream(u, "wt")!!.use { it.write(Profiles.export().toByteArray()) }; "Respaldo guardado" }
             else { val t = contentResolver.openInputStream(u)!!.use { String(it.readNBytes(2_000_000)) }; val n = Profiles.import(t); if (n < 0) "Ese archivo no es un respaldo de PadCursor" else { build(); if (n == 0) "Ajustes restaurados" else "Ajustes restaurados, con $n perfiles" } }
@@ -97,7 +97,7 @@ class MainActivity : Activity() {
         window.setDecorFitsSystemWindows(false)
         build()
         // Abrir directo una hoja, por ejemplo desde un aviso.
-        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "perfiles" -> profileSheet(); "combinacion" -> newCombo { show(Tab.PAD) }; "calibrar" -> StickCheck(this).start(); "focos" -> ledTest(); "joysticks" -> tuneSheet(intent.getStringExtra("app").orEmpty()); "listos" -> readyCombos { show(Tab.PAD) }; "aviso" -> alertSheet(intent.getStringExtra("app").orEmpty()); "secciones" -> sectionMenu(); "herramienta" -> tool(Tool.values()[intent.getIntExtra("at", 0).coerceIn(0, Tool.values().size - 1)]); "botones" -> appKeys(intent.getStringExtra("app").orEmpty()); "cambios" -> swapSheet(intent.getStringExtra("app").orEmpty()); "teclas" -> pickKeys("Teclas de computadora", null) {}; "colores" -> matchColors(intent.getIntExtra("at", 0)); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
+        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "perfiles" -> profileSheet(); "combinacion" -> newCombo { show(Tab.PAD) }; "calibrar" -> StickCheck(this).start(); "focos" -> ledTest(); "joysticks" -> tuneSheet(intent.getStringExtra("app").orEmpty()); "listos" -> readyCombos { show(Tab.PAD) }; "aviso" -> alertSheet(intent.getStringExtra("app").orEmpty()); "secciones" -> sectionMenu(); "canciones" -> java.io.File(getExternalFilesDir(null), java.io.File(intent.getStringExtra("archivo").orEmpty()).name).let { f -> if (f.isFile) findSongs(com.lalocf.padcursor.core.Songs.Zip { f.inputStream() }) else tool(Tool.SONGS) }; "cancion" -> com.lalocf.padcursor.core.Songs.all.getOrNull(intent.getIntExtra("at", 0))?.let { train(Drill.SONG, song = it.id) }; "herramienta" -> tool(Tool.values()[intent.getIntExtra("at", 0).coerceIn(0, Tool.values().size - 1)]); "botones" -> appKeys(intent.getStringExtra("app").orEmpty()); "cambios" -> swapSheet(intent.getStringExtra("app").orEmpty()); "teclas" -> pickKeys("Teclas de computadora", null) {}; "colores" -> matchColors(intent.getIntExtra("at", 0)); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab.ordinal) }
 
@@ -225,7 +225,7 @@ class MainActivity : Activity() {
 
     private var full: TrainView? = null
     /** Prueba de ritmo a pantalla completa. */
-    fun train(aim: Boolean) { quitRhythm(); PadService.instance?.clearTop(); val t = topInset + if (wide) kit.dp(20) else 0; val out = { quitRhythm(); show(tab) }; val v = if (aim) AimView(this, pal, t, kit.dp(12), out) else RhythmView(this, pal, t, kit.dp(12), out); full = v; v.onScene = { bars(it) }; root.addView(v, FrameLayout.LayoutParams(-1, -1)); v.alpha = 0f; v.animate().alpha(1f).setDuration(160).start(); v.keepScreenOn = true; v.requestFocus() }
+    fun train(what: Drill, goal: com.lalocf.padcursor.core.Daily.Goal? = null, song: String? = null) { quitRhythm(); PadService.instance?.clearTop(); val t = topInset + if (wide) kit.dp(20) else 0; val out = { quitRhythm(); show(tab); if (goal != null) tool(Tool.PROGRESS) else if (what == Drill.SONG) tool(Tool.SONGS) }; val low = kit.dp(12); val v = when (what) { Drill.AIM -> AimView(this, pal, t, low, goal, out); Drill.DUEL -> DuelView(this, pal, t, low, out); Drill.SONG -> SongView(this, pal, t, low, song, out); else -> RhythmView(this, pal, t, low, goal, out) }; full = v; v.onScene = { bars(it) }; root.addView(v, FrameLayout.LayoutParams(-1, -1)); v.alpha = 0f; v.animate().alpha(1f).setDuration(160).start(); v.keepScreenOn = true; v.requestFocus() }
     private fun quitRhythm() { full?.let { it.onScene = null; it.close(); root.removeView(it); bars(null) }; full = null }
     /** Pinta las orillas de la pantalla con el fondo del juego; con null regresan a lo de siempre. */
     private fun bars(scene: Int?) {

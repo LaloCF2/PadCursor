@@ -86,6 +86,18 @@ class TextBridge(private val service: AccessibilityService) {
         c.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0, meta))
     }
 
+    /** Mueve la rayita con una tecla; si la app no recibe teclas, se cambia su posición a mano. */
+    fun move(code: Int, meta: Int) {
+        if (ic != null && inputType != InputType.TYPE_NULL) { key(code, meta); return }
+        val n = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable } ?: return; val t = if (n.isShowingHintText) "" else n.text?.toString().orEmpty(); val a = n.textSelectionStart.coerceIn(0, t.length); var b = n.textSelectionEnd.coerceIn(0, t.length); val far = meta and KeyEvent.META_CTRL_ON != 0
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> { if (b > 0) b--; if (far) while (b > 0 && !(t[b].isLetterOrDigit() && !t[b - 1].isLetterOrDigit())) b-- }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { if (b < t.length) b++; if (far) while (b < t.length && !(!t[b].isLetterOrDigit() && t[b - 1].isLetterOrDigit())) b++ }
+            KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_DPAD_UP -> b = 0; KeyEvent.KEYCODE_MOVE_END, KeyEvent.KEYCODE_DPAD_DOWN -> b = t.length
+        }
+        n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply { putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, if (meta and KeyEvent.META_SHIFT_ON != 0) a else b); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, b) })
+    }
+
     fun menu(id: Int) { ic?.performContextMenuAction(id) }
     /** Copia o corta lo seleccionado y lo guarda en el historial, menos si es una contraseña. */
     fun copy(cut: Boolean, result: (Boolean) -> Unit) {

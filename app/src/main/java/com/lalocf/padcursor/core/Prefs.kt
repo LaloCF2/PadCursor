@@ -255,6 +255,34 @@ object Prefs {
     fun ledSeen(pad: String): String? = sp.getString("led_seen_$pad", null)
     fun setLedSeen(pad: String, v: String?) = put { if (v == null) remove("led_seen_$pad") else putString("led_seen_$pad", v) }
 
+    // ---- Luz viva
+    private var showCache: Show? = null; init { forget.add { showCache = null; showApps.clear() } }
+    var show: Show
+        get() = showCache ?: (Show.parse(sp.getString("glowShow", null)) ?: Show()).also { showCache = it }
+        set(v) { showCache = v; put { putString("glowShow", v.line) } }
+    /** Solo dentro de juegos. */
+    var glowGames by B(false)
+    var glowTrain by B(true)
+    private val showApps = HashMap<String, Show?>()
+    fun glowApp(p: String): Show? = showApps.getOrPut(p) { Show.parse(sp.getString("glow_$p", null)) }
+    fun setGlowApp(p: String, v: Show?) { showApps[p] = v; put { if (v == null) remove("glow_$p") else putString("glow_$p", v.line) } }
+    fun glowApps() = sp.all.keys.filter { it.startsWith("glow_") }.map { it.removePrefix("glow_") }.sorted()
+
+    // ---- Modo noche del control
+    var night by B(false)
+    /** Minutos desde la medianoche. */
+    var nightFrom by I(22 * 60)
+    var nightTo by I(7 * 60)
+    var nightLight by F(0.2f)
+    var nightFeel by F(0.4f)
+    var nightQuiet by B(true)
+
+    // ---- Volver a conectarse solo
+    var padBack by B(true)
+    var padLast: String
+        get() = sp.getString("padLast", "").orEmpty()
+        set(v) = sp.edit().putString("padLast", v).apply()
+
     // ---- Luz del logo de Xbox (solo por cable)
     var xboxOn by B(false)
     var xboxLevel by F(0.4f)
@@ -295,6 +323,8 @@ object Prefs {
     var kbFont by F(1f)
     var kbNumbers by B(true)
     var kbHints by B(true)
+    /** Mantener el gatillo izquierdo mueve la rayita del texto. */
+    var kbCaret by B(true)
     var kbPreview by B(true)
     var kbMode by E(KbMode.values(), KbMode.KEYS)
     /** Ondas de color al presionar, en el teclado y en el control en pantalla. */
@@ -433,6 +463,9 @@ object Prefs {
     /** Opciones de los entrenamientos: tampoco cambian nada del control, así que no avisan. */
     fun option(k: String, def: Int) = sp.getInt("opt_$k", def)
     fun setOption(k: String, v: Int) = sp.edit().putInt("opt_$k", v).apply()
+    /** Textos sueltos que solo usa una parte: historial de entrenamientos y retos. */
+    fun words(k: String) = sp.getString("txt_$k", "").orEmpty()
+    fun setWords(k: String, v: String) = sp.edit().putString("txt_$k", v).apply()
     fun best(k: String) = sp.getFloat("best_$k", 0f)
     fun setBest(k: String, v: Float) = sp.edit().putFloat("best_$k", v).apply()
 
@@ -494,7 +527,7 @@ object Prefs {
 
     // ---- Perfiles y respaldo
     /** Lo que es de cada equipo y no de un perfil. */
-    private val fixed = listOf("cal_", "led_", "use_", "map_", "axes_", "gear", "learned", "list_recent", "list_clip", "best_", "paused", "auto", "perPad")
+    private val fixed = listOf("cal_", "led_", "use_", "map_", "axes_", "gear", "learned", "list_recent", "list_clip", "best_", "opt_s_", "txt_", "paused", "auto", "perPad", "padLast", "padBack")
     private fun own(k: String) = k == "pausedApps" || fixed.none { k.startsWith(it) }
     fun dump(take: (String) -> Boolean = ::own) = org.json.JSONObject().also { j ->
         sp.all.filterKeys(take).forEach { (k, v) ->

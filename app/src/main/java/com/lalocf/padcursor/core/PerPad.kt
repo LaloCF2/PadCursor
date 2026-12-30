@@ -24,7 +24,7 @@ object PerPad {
 
     private val EXACT = setOf("deadzone", "curve", "smooth", "smoothing", "accel", "magnet", "ratioY", "outer", "slowPower", "fastPower", "trigger", "holdMs", "twiceMs", "menuSpeed", "swapSticks", "dpad", "scrollSpeed", "scrollSide", "invertScroll", "glideScroll",
         "dragOther", "dragMs", "dragSpeed", "look", "vibrate", "vibPower", "vibLength", "vibStyle", "vibMotor", "player", "offMinutes", "offWithScreen", "saver", "batteryAlert", "padUse", "padSpeed", "list_comboLines", "combosV", "wheelRange", "wheelFlip", "aimSpeed", "gameGyro")
-    private val START = listOf("btn_", "hold_", "twice_", "dir_", "feel_", "light", "led", "xbox", "gyro")
+    private val START = listOf("btn_", "hold_", "twice_", "dir_", "feel_", "light", "led", "xbox", "gyro", "glow")
     fun mine(k: String) = k in EXACT || (START.any { k.startsWith(it) } && !k.startsWith("led_"))
 
     /** Se está usando este control: entra lo suyo. Regresa true si cambió algo. */
@@ -42,10 +42,13 @@ object PerPad {
     }
     /** Copia al control de ahora lo que tiene otro. */
     fun copyFrom(id: String): Boolean { val j = sp.getString("c_$id", null) ?: return false; return runCatching { Prefs.load(JSONObject(j), ::mine) }.isSuccess }
-    fun forget(id: String) { val e = sp.edit().remove("c_$id"); if (id != now) e.remove("nombre_$id").remove("fw_$id").putString("orden", all.map { it.id }.filter { it != id }.joinToString("\n")); e.apply() }
+    fun forget(id: String) { val e = sp.edit().remove("c_$id"); if (id != now) e.remove("nombre_$id").remove("fw_$id").remove("mac_$id").putString("orden", all.map { it.id }.filter { it != id }.joinToString("\n")); e.apply() }
 
+    /** Dirección Bluetooth, para volver a llamarlo. Nunca sale del equipo. */
+    fun address(id: String) = sp.getString("mac_$id", null)
+    fun setAddress(id: String, v: String) = sp.edit().putString("mac_$id", v).apply()
     fun clear() = sp.edit().clear().apply()
-    fun export() = JSONObject().also { j -> sp.all.forEach { (k, v) -> if (v is String && k != "ahora") j.put(k, v) } }
+    fun export() = JSONObject().also { j -> sp.all.forEach { (k, v) -> if (v is String && k != "ahora" && !k.startsWith("mac_")) j.put(k, v) } }
     fun import(j: JSONObject) { val e = sp.edit(); for (k in j.keys()) if (k == "orden" || k.startsWith("c_") || k.startsWith("nombre_") || k.startsWith("fw_")) e.putString(k, j.optString(k).take(40_000)); e.apply() }
 
     // ---- Versión interna, para no preguntarla cada vez

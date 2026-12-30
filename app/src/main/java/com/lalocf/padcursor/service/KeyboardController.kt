@@ -3,6 +3,7 @@ package com.lalocf.padcursor.service
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
+import android.os.SystemClock
 import com.lalocf.padcursor.R
 import com.lalocf.padcursor.core.Feel
 import com.lalocf.padcursor.core.Pad
@@ -35,7 +36,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
     fun close() {
         if (view == null) return
         if (moving) moveMode(false)
-        view = null; plucked = null; h.removeCallbacks(longPetal); h.removeCallbacks(longFlip); stopRepeat(); h.removeCallbacks(longA); aDown = false
+        view = null; caret = false; h.removeCallbacks(showCaret); plucked = null; h.removeCallbacks(longPetal); h.removeCallbacks(longFlip); stopRepeat(); h.removeCallbacks(longA); aDown = false
         suggest.save(); s.stage?.hideKeyboard()
     }
 
@@ -86,8 +87,43 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
     private val longA = Runnable { if (aDown && view?.openAlts() == true) { aLong = true; s.buzz(Feel.KEY) } }
     private var repeating: Runnable? = null
 
+    // --- Mover la rayita: gatillo izquierdo mantenido ---
+    /** Con el gatillo mantenido, la cruceta y el joystick mueven la rayita en vez de las teclas. */
+    var caret = false; private set
+    private var caretAt = 0L; private var caretUsed = false; private var marking = false; private var marked = false
+    private val showCaret = Runnable { if (caret) { caretUsed = true; view?.caret = true; s.buzz(Feel.MOVE) } }
+    private fun caretDown() { caret = true; caretUsed = false; marking = false; marked = false; caretAt = SystemClock.uptimeMillis(); h.removeCallbacks(showCaret); h.postDelayed(showCaret, 230) }
+    private fun caretUp() {
+        if (!caret) return; caret = false; marking = false; h.removeCallbacks(showCaret); view?.caret = false; stopRepeat()
+        if (!caretUsed) view?.let { it.flash(KeyFn.PAGE); it.cyclePage() }
+    }
+    private fun caretKey(b: PadButton) {
+        if (!caretUsed) { h.removeCallbacks(showCaret); caretUsed = true; view?.caret = true }
+        when (b) {
+            PadButton.LB -> repeat { go(KeyEvent.KEYCODE_DPAD_LEFT, CTRL) }
+            PadButton.RB -> repeat { go(KeyEvent.KEYCODE_DPAD_RIGHT, CTRL) }
+            PadButton.A -> { marking = true; marked = false }
+            PadButton.X -> repeat { delete() }
+            PadButton.Y -> onKey(Key("Copiar", KeyFn.COPY), "")
+            PadButton.B -> onKey(Key("Pegar", KeyFn.PASTE), "")
+            PadButton.SELECT -> go(KeyEvent.KEYCODE_MOVE_HOME, CTRL)
+            PadButton.START -> go(KeyEvent.KEYCODE_MOVE_END, CTRL)
+            PadButton.L3, PadButton.R3 -> menu(android.R.id.selectAll, "Todo seleccionado")
+            else -> {}
+        }
+    }
+    private fun caretStep(dx: Int, dy: Int) {
+        if (!caretUsed) { h.removeCallbacks(showCaret); caretUsed = true; view?.caret = true }
+        // En el primer renglón, subir sacaría del campo: por eso se revisa si hay algo antes o después.
+        if (dx != 0) go(if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT, 0)
+        else { val p = view?.preview; if (p != null && (if (dy < 0) p.first else p.second).isNotEmpty()) go(if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN, 0) }
+    }
+    private fun go(code: Int, meta: Int) { val m = meta or if (marking) SHIFT else 0; if (marking) marked = true; text.move(code, m); word.clear(); refresh() }
+
     fun press(b: PadButton) {
         val v = view ?: return
+        if (caret && b != PadButton.LT && b != PadButton.RT && b != PadButton.PAD) { caretKey(b); s.buzz(Feel.KEY); return }
+        if (b == PadButton.LT && Prefs.kbCaret && !moving && !v.altsOpen) { caretDown(); return }
         if (moving) { arrange(b); s.buzz(Feel.KEY); return }
         if (v.flower && petalPress(v, b)) { s.buzz(Feel.KEY); return }
         when (b) {
@@ -138,6 +174,8 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
 
     fun release(b: PadButton) {
         val v = view
+        if (b == PadButton.LT && caret) { caretUp(); return }
+        if (caret && b == PadButton.A && marking) { marking = false; if (!marked) { go(KeyEvent.KEYCODE_DPAD_LEFT, CTRL); go(KeyEvent.KEYCODE_DPAD_RIGHT, CTRL or SHIFT) }; return }
         if (b == plucked) { plucked = null; h.removeCallbacks(longPetal); return }
         when (b) {
             PadButton.A -> {
@@ -152,7 +190,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
         }
     }
 
-    fun step(dx: Int, dy: Int) { val v = view ?: return; s.buzz(Feel.MOVE); if (!aLong) h.removeCallbacks(longA); v.step(dx, dy) }
+    fun step(dx: Int, dy: Int) { val v = view ?: return; if (caret) { s.buzz(Feel.MOVE); caretStep(dx, dy); return }; s.buzz(Feel.MOVE); if (!aLong) h.removeCallbacks(longA); v.step(dx, dy) }
 
     private fun repeat(f: () -> Unit) {
         stopRepeat(); f()
@@ -237,5 +275,5 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
         reading = r; h.postDelayed(r, 60)
         h.removeCallbacks(relook); h.postDelayed(relook, 350)
     }
-    private companion object { val ACCENTS = listOf("aáàä", "eéèë", "iíìï", "oóòö", "uúü", "nñ", "cç") }
+    private companion object { const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON; const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON; val ACCENTS = listOf("aáàä", "eéèë", "iíìï", "oóòö", "uúü", "nñ", "cç") }
 }

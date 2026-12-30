@@ -237,6 +237,7 @@ class KeyboardPage(private val a: MainActivity) {
         right.addView(k.group("Al escribir", R.drawable.ic_text, "Sugerencias y cuándo se abre", true,
             k.toggle("Abrir al tocar un campo de texto", "Solo cuando el clic viene del control.", Prefs.autoKeyboard) { Prefs.autoKeyboard = it },
             k.toggle("Esconder el teclado normal", "Mientras usas el control. Al pausar o desconectarlo, vuelve.", Prefs.hideSystemKeyboard) { Prefs.hideSystemKeyboard = it },
+            k.toggle("Mover la rayita con ${Pad.kind.label(PadButton.LT)}", "Mantenlo y usa la cruceta: letra, renglón, palabra o seleccionar. Un toque rápido sigue cambiando a símbolos.", Prefs.kbCaret) { Prefs.kbCaret = it },
             k.toggle("Sugerencias de palabras", null, Prefs.suggestions) { Prefs.suggestions = it; re() },
             k.toggle("Siguiente palabra", "Al terminar una, propone la que sigue según cómo escribes tú.", Prefs.nextWord) { Prefs.nextWord = it },
             k.toggle("Aprender mis palabras", "Se guardan solo en este dispositivo. Nunca en contraseñas.", Prefs.learnWords) { Prefs.learnWords = it },
@@ -245,7 +246,7 @@ class KeyboardPage(private val a: MainActivity) {
         val now = Prefs.phrases.toMutableList(); while (now.size < 4) now.add("")
         right.addView(k.group("Frases rápidas", R.drawable.ic_paste, "Salen en la página Editar del teclado", false, *(0..3).map { i -> a.field("Frase ${i + 1}", now[i]) { now[i] = it.take(80); Prefs.phrases = now } }.toTypedArray()), k.lp(top = 12))
         val tips = Grid(a, k.dp(210), k.dp(4), 2)
-        listOf(PadButton.A to "Escribir. Mantén en una vocal para el acento", PadButton.X to "Borrar", PadButton.Y to "Espacio", PadButton.B to "Cerrar", PadButton.L3 to "Mayúsculas", PadButton.LT to "Símbolos",
+        listOf(PadButton.A to "Escribir. Mantén en una vocal para el acento", PadButton.X to "Borrar", PadButton.Y to "Espacio", PadButton.B to "Cerrar", PadButton.L3 to "Mayúsculas", PadButton.LT to if (Prefs.kbCaret) "Símbolos. Mantén para mover la rayita" else "Símbolos",
             PadButton.LB to "Mover en el texto, con ${Pad.kind.label(PadButton.RB)}", PadButton.SELECT to "Copiar, pegar y más", PadButton.START to "Intro, buscar o enviar", PadButton.RT to "Clic con el cursor", PadButton.R3 to "Arriba o abajo. Mantén para acomodarlo").forEach { (b, t) ->
             tips.addView(k.row(FrameLayout(a).apply { layoutParams = LinearLayout.LayoutParams(k.dp(54), k.dp(32)); addView(k.glyph(b, 30), FrameLayout.LayoutParams(k.dp(if (b.face) 30 else 50), k.dp(30), Gravity.CENTER)) }, k.text(t, 15).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(10) } }).apply { setPadding(k.dp(4), k.dp(8), k.dp(8), k.dp(8)) })
         }
