@@ -1502,10 +1502,12 @@ class Scroller(private val sv: PadService, private val finger: VirtualFinger, pr
     }
 
     /** Con el motor avanzado: la rueda de un mouse de verdad, en pasos tan finos que se ve continuo. */
+    private var told = 0L
     private fun wheel(s: Stage, vx: Float, vy: Float, dt: Float) {
         val k = 1f - Math.exp((-dt * 18f).toDouble()).toFloat(); sx += (vx - sx) * k; sy += (vy - sy) * k
         if (abs(sx) + abs(sy) < 12f) { sx = 0f; sy = 0f }
         accX += sx * dt; accY += sy * dt
+        SystemClock.uptimeMillis().let { if (it - told > 900) { told = it; android.util.Log.i("PadCursor", "Rueda: ${s.screenX.toInt()},${s.screenY.toInt()} a ${sy.toInt()} por segundo, paso ${s.notch}") } }
         val h = if (abs(accX) >= 2f) accX else 0f; val v = if (abs(accY) >= 2f) accY else 0f
         if (h == 0f && v == 0f) return
         if (sv.systemPointer) { val a = (v / s.notch * 120).roundToInt(); val b = (-h / s.notch * 120).roundToInt(); if (a == 0 && b == 0) return; Motor.mouse(0, 0, 0, a, b) }

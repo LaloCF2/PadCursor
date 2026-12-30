@@ -56,6 +56,9 @@ abstract class TrainView(ctx: Context, protected val pal: Pal, protected val roo
             for ((n, on) in arrayOf("LEFT" to (hx < 0 || mx < -0.6f), "RIGHT" to (hx > 0 || mx > 0.6f), "UP" to (hy < 0 || my < -0.6f), "DOWN" to (hy > 0 || my > 0.6f), "LT" to (lt > 0.35f), "RT" to (rt > 0.35f))) if (on != (n in axis)) { if (on) axis.add(n) else axis.remove(n); key(n, on, e.eventTime) }
         }
     }
+    /** Color del fondo mientras se juega, para pintar también las orillas de la pantalla. */
+    protected open val scene: Int get() = pal.bg
+    var onScene: ((Int?) -> Unit)? = null; private var shown: Int? = null
     fun close() { Pad.onRawKey = null; Pad.onRawMotion = null }
     private fun arrow(k: Int) = when (k) { KeyEvent.KEYCODE_DPAD_UP -> "UP"; KeyEvent.KEYCODE_DPAD_DOWN -> "DOWN"; KeyEvent.KEYCODE_DPAD_LEFT -> "LEFT"; KeyEvent.KEYCODE_DPAD_RIGHT -> "RIGHT"; else -> null }
     /** Tecla de un teclado de verdad. Regresa true si aquí se usa. */
@@ -87,6 +90,7 @@ abstract class TrainView(ctx: Context, protected val pal: Pal, protected val roo
     // ---- Dibujo
     override fun onDraw(c: Canvas) {
         c.drawColor(pal.bg); val now = SystemClock.uptimeMillis()
+        val sc = if (stage == Stage.PLAY && scene != pal.bg) scene else null; if (sc != shown) { shown = sc; post { onScene?.invoke(sc) } }; if (keepScreenOn != (stage == Stage.PLAY)) post { keepScreenOn = stage == Stage.PLAY }
         when (stage) {
             Stage.PLAY -> { val dt = if (lastFrame == 0L) 0.008f else ((now - lastFrame) / 1000f).coerceIn(0.001f, 0.05f); lastFrame = now; frame(c, now, dt); postInvalidateOnAnimation() }
             Stage.MENU -> menu(c); Stage.PAUSE -> pause(c); Stage.DONE -> finish(c)
@@ -98,7 +102,7 @@ abstract class TrainView(ctx: Context, protected val pal: Pal, protected val roo
     protected fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, col: Int, face: android.graphics.Typeface = Fonts.medium, a: Paint.Align = Paint.Align.CENTER) { tp.typeface = face; tp.textSize = size; tp.color = col; tp.textAlign = a; c.drawText(s, x, y, tp) }
     private fun pill(c: Canvas, x: Float, y: Float, w: Float, h: Float, s: String, on: Boolean, key: PadButton, f: () -> Unit) {
         val r = RectF(x, y, x + w, y + h); zones.add(r to f); fill(if (on) pal.accent else pal.raised); c.drawRoundRect(r, h / 2, h / 2, p)
-        tp.typeface = Fonts.bold; tp.textSize = minOf(h * 0.35f, 16 * d); tp.color = if (on) pal.onAccent else pal.ink; tp.textAlign = Paint.Align.LEFT; val g = h * 0.24f; val tw = tp.measureText(s) + g * 2 + 9 * d; var at = r.centerX() - tw / 2
+        tp.typeface = Fonts.bold; tp.textSize = minOf(h * 0.35f, 16 * d); tp.color = if (on) pal.onAccent else pal.ink; tp.textAlign = Paint.Align.LEFT; val room = w - h * 0.48f - 29 * d; tp.measureText(s).let { if (it > room) tp.textSize *= room / it }; val g = h * 0.24f; val tw = tp.measureText(s) + g * 2 + 9 * d; var at = r.centerX() - tw / 2
         GlyphPainter.draw(c, at + g, r.centerY(), g, key, pal); at += g * 2 + 9 * d; c.drawText(s, at, r.centerY() + tp.textSize * 0.36f, tp)
     }
     private fun menu(c: Canvas) {

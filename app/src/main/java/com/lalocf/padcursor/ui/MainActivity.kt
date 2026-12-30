@@ -224,8 +224,13 @@ class MainActivity : Activity() {
 
     private var full: TrainView? = null
     /** Prueba de ritmo a pantalla completa. */
-    fun train(aim: Boolean) { quitRhythm(); val t = topInset + if (wide) kit.dp(20) else 0; val out = { quitRhythm(); show(tab) }; val v = if (aim) AimView(this, pal, t, kit.dp(12), out) else RhythmView(this, pal, t, kit.dp(12), out); full = v; root.addView(v, FrameLayout.LayoutParams(-1, -1)); v.alpha = 0f; v.animate().alpha(1f).setDuration(160).start(); v.keepScreenOn = true; v.requestFocus() }
-    private fun quitRhythm() { full?.let { it.close(); root.removeView(it) }; full = null }
+    fun train(aim: Boolean) { quitRhythm(); val t = topInset + if (wide) kit.dp(20) else 0; val out = { quitRhythm(); show(tab) }; val v = if (aim) AimView(this, pal, t, kit.dp(12), out) else RhythmView(this, pal, t, kit.dp(12), out); full = v; v.onScene = { bars(it) }; root.addView(v, FrameLayout.LayoutParams(-1, -1)); v.alpha = 0f; v.animate().alpha(1f).setDuration(160).start(); v.keepScreenOn = true; v.requestFocus() }
+    private fun quitRhythm() { full?.let { it.onScene = null; it.close(); root.removeView(it); bars(null) }; full = null }
+    /** Pinta las orillas de la pantalla con el fondo del juego; con null regresan a lo de siempre. */
+    private fun bars(scene: Int?) {
+        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        root.setBackgroundColor(scene ?: pal.bg); window.insetsController?.setSystemBarsAppearance(if (pal.dark || scene != null) 0 else light, light)
+    }
 
     // --- Vida ---
     override fun onResume() {

@@ -123,6 +123,7 @@ class AimView(ctx: Context, pal: Pal, roof: Int, low: Int, onExit: () -> Unit) :
     }
 
     // ---- Dibujo
+    override val scene get() = dark.deep
     override fun frame(c: Canvas, now: Long, dt: Float) {
         move(dt, now); if (now >= t0) step(now, dt); kick = (kick - dt * 7).coerceAtLeast(0f); val w = width.toFloat(); val shake = if (now - hurtAt < 260) sin(now / 14f) * 7 * d * (1f - (now - hurtAt) / 260f) else 0f
         c.drawColor(dark.deep); c.save(); c.translate(shake, 0f); room(c, w)
