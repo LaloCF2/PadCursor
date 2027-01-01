@@ -16,10 +16,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_pintura_consola2' }
-          - { api: 34, rama: capturas34b, corta: 'xbox_vista_rinde_memoria_sentir_ensenar_cambiados' }
-          - { api: 36, rama: capturas36, corta: 'xbox_pintura_consola2' }
-    timeout-minutes: 90
+          - { api: 34, rama: capturas, corta: 'xbox_solido_pintura_consola_consola2_copiado_lejos_rayita_copiar_medida_cursor_rueda_apps_escribir_temblor_atajos_toques_trucos_porapp_flor_ritmo_cambiados_herramientas_videopad_playstation_juego_luces_suave_equipos_estilos_avanzado_puente_pantallas' }
+          - { api: 34, rama: capturas34b, corta: 'xbox_canciones_duelo_progreso_largos_tiros_deslizar_siguiente_pelicula_enjuego_alconectar_nuevas_ventanas_padunico_padaparte_vivo_focos_avisos_luzviva_capas_memoria_vista_rinde_sentir_ensenar_vibras_llegada_porcontrol_bajar' }
+          - { api: 36, rama: capturas36, corta: 'xbox_pintura_consola_consola2_copiado_rayita_copiar_medida_canciones_duelo_progreso_cursor_largos_atajos_toques_trucos_porapp_flor_ritmo_tiros_deslizar_siguiente_pelicula_enjuego_nuevas_cambiados_herramientas_videopad_suave_externa_equipos_avanzado_ventanas_bajar_padaparte' }
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

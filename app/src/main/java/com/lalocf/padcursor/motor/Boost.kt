@@ -14,7 +14,11 @@ class Boost {
             // Android cierra lo que está guardado en memoria sin usarse. No toca la música ni lo que tenga un aviso fijo.
             CLEAN -> { val a = free(); MotorServer.shell("am", "kill-all"); Thread.sleep(900); val b = free(); "${(b - a).coerceAtLeast(0)}|$b" }
             // n = resolución en centésimas * 1000 + tope de cuadros.
-            GAME -> { val scale = n / 1000; val fps = n % 1000; val c = ArrayList(listOf("cmd", "game", "set", "--mode", "performance")); if (scale in 30..99) { c.add("--downscale"); c.add("0.%02d".format(scale)) } else { c.add("--downscale"); c.add("disable") }; if (fps in 20..240) { c.add("--fps"); c.add("$fps") }; c.add(pkg); val a = MotorServer.shell(*c.toTypedArray()); val b = MotorServer.shell("cmd", "game", "mode", "performance", pkg); "$a|$b" }
+            GAME -> {
+                val scale = n / 1000; val fps = n % 1000; MotorServer.shell("cmd", "game", "reset", pkg); if (scale !in 30..99 && fps !in 20..240) return MotorServer.shell("cmd", "game", "mode", "performance", pkg)
+                // Con una resolución o un tope, el modo tiene que ser el que Android llama a la medida.
+                val c = arrayListOf("cmd", "game", "set"); if (scale in 30..99) { c.add("--downscale"); c.add("0.%02d".format(scale).trimEnd('0')) }; if (fps in 20..240) { c.add("--fps"); c.add("$fps") }; c.add(pkg); val a = MotorServer.shell(*c.toTypedArray()); val b = MotorServer.shell("cmd", "game", "mode", "custom", pkg); "$a|$b"
+            }
             GAME_OFF -> MotorServer.shell("cmd", "game", "mode", "standard", pkg) + "|" + MotorServer.shell("cmd", "game", "reset", pkg)
             // Traduce el juego completo de antemano: abre más rápido y se traba menos al principio.
             COMPILE -> MotorServer.shell("cmd", "package", "compile", "-m", "speed", "-f", pkg).lines().last()
