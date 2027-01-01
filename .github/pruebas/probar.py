@@ -877,16 +877,16 @@ def llegada():
     """El control llega con su dibujo, su luz y su batería."""
     global pad
     for d in (True, False):
-        if pad: pad.off(); pad = None
+        if pad: quita(); pad = None
         prefs(B('pad3d', d)); time.sleep(3); ajustes0(); pad = Ds4(); time.sleep(1.2)
         for i in range(4): shot(f'llegada_{"3d" if d else "plano"}_{i}'); time.sleep(.1)
         n = notes(); check('el control se presenta' + (' en 3D' if d else ''), 'Llegada de' in n); time.sleep(4); check('y se quita solo', 'PadCursor llegada' not in sh('dumpsys', 'window', 'windows'))
 def ajustes0(): sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(2)
 def consola():
     """Modo consola: se abre, se recorre, menú, buscar, descanso y abrir una app."""
-    prefs(B('pad3d', True) + B('consoleRest', False)); start(0, 0, 'herramienta --ei at 32'); time.sleep(1.5); shot('consola_hoja'); toca('Abrir'); time.sleep(1.2); shot('consola_llegada'); time.sleep(2.5); check('se abre el modo consola', '.ui.Console' in act()); time.sleep(4); shot('consola')
+    sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); prefs(B('pad3d', True) + B('consoleRest', False)); start(0, 0, 'herramienta --ei at 32'); time.sleep(1.5); shot('consola_hoja'); toca('Abrir'); time.sleep(1.2); shot('consola_llegada'); time.sleep(2.5); check('se abre el modo consola', '.ui.Console' in act()); time.sleep(4); shot('consola')
     pad.dpad(1, 0); pad.dpad(1, 0); pad.dpad(1, 0); time.sleep(1.5); shot('consola_2'); pad.axis(rx=.9, ry=-.5); time.sleep(1); shot('consola_inclinada'); pad.axis(rx=0, ry=0); pad.tap('X'); time.sleep(1); shot('consola_opciones'); pad.dpad(0, 1); pad.tap('A'); time.sleep(1.5); shot('consola_favorito'); k = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); check('guarda el favorito', 'consoleStar' in k)
-    pad.tap('START'); time.sleep(1); shot('consola_menu'); pad.tap('B'); time.sleep(.5); pad.tap('Y'); time.sleep(2.5); shot('consola_buscar'); pad.tap('B'); time.sleep(1); pad.tap('B'); time.sleep(1); pad.tap('R3'); time.sleep(3.5); shot('consola_descanso'); pad.tap('B'); time.sleep(1)
+    pad.tap('START'); time.sleep(1); shot('consola_menu'); pad.tap('B'); time.sleep(.5); pad.tap('Y'); time.sleep(2.5); shot('consola_buscar'); pad.tap('B'); time.sleep(1); pad.tap('R3'); time.sleep(3.5); shot('consola_descanso'); pad.tap('B'); time.sleep(1)
     a = act(); pad.tap('A'); time.sleep(.25); shot('consola_abre'); time.sleep(3.5); say(a, '|', act()); check('abre lo elegido', act() != a and 'Console' not in act()); shot('consola_abierta')
 def vibras():
     """Vibraciones dibujadas: lista, editor, calibrar, y que el control las reciba completas."""
@@ -913,7 +913,9 @@ def copiado():
     for _ in range(3): pad.dpad(0, 1)
     combo2('START', 'X'); time.sleep(1); shot('copiado'); check('salen las opciones', 'PadCursor copiado' in sh('dumpsys', 'window', 'windows')); a = act(); pad.dpad(1, 0); shot('copiado_elige'); pad.tap('A'); time.sleep(4); say(a, '|', act()); shot('copiado_abre'); n = [x for x in notes().splitlines() if 'Lo copiado' in x]; say(n); check('le pasa el texto a otra app', n)
     combo2('START', 'X'); time.sleep(7); check('si no se toca se va sola', 'PadCursor copiado' not in sh('dumpsys', 'window', 'windows'))
-    texto(); pad.tap('Y'); time.sleep(1.5); shot('teclado_microfono'); check('no pide el micrófono hasta que se usa', 'permission' not in act().lower()); combo2('START', 'Y'); time.sleep(2.5); shot('dictar_permiso'); say(act()); check('al dictar pregunta por el micrófono', 'permission' in act().lower() or 'AskMic' in act() or 'speech' in act().lower()); sh('input', 'keyevent', 'BACK'); time.sleep(1)
+    sh('am', 'start', '-a', 'android.settings.SETTINGS', '-f', '0x10008000'); time.sleep(2.5); pad.tap('R3')
+    for _ in range(3): pad.dpad(0, -1)
+    pad.tap('A'); time.sleep(3.5); shot('teclado_microfono'); check('no pide el micrófono hasta que se usa', 'permission' not in act().lower()); combo2('START', 'Y'); time.sleep(2.5); shot('dictar_permiso'); say(act()); check('al dictar pregunta por el micrófono', 'permission' in act().lower() or 'AskMic' in act() or 'speech' in act().lower()); sh('input', 'keyevent', 'BACK'); time.sleep(1)
 def lejos():
     """Pantalla para manejar otro equipo. El emulador no tiene con quién conectarse."""
     for p in ('BLUETOOTH_CONNECT', 'BLUETOOTH_ADVERTISE'): sh('pm', 'grant', PKG, 'android.permission.' + p)
@@ -922,7 +924,7 @@ def toca(t, texto=False):
     """Toca lo que tenga ese nombre, buscándolo en la pantalla."""
     for _ in range(3):
         sh('uiautomator', 'dump', '/sdcard/v.xml'); x = sh('cat', '/sdcard/v.xml'); m = re.search(r'(?:text|content-desc)="' + re.escape(t) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
-        if m: a = list(map(int, m.groups())); sh('input', 'tap', str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); return True
+        if m: a = list(map(int, m.groups())); time.sleep(2.5); sh('input', 'tap', str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); return True
         time.sleep(1)
     say('no encontré', t); return False
 def tiro(t): pad.r[9] = 255; pad.down('RT'); time.sleep(t); pad.r[9] = 0; pad.up('RT')

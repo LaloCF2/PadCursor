@@ -51,7 +51,7 @@ class Console : Activity() {
     private var turning: Pad3D? = null; private var restAt = 0L; private var resting = false; private var awayAt = 0L
 
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); Fonts.load(this); setTheme(android.R.style.Theme_DeviceDefault_NoActionBar); window.setDecorFitsSystemWindows(false); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF070A1C.toInt())); if (Build34.phone(this)) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        super.onCreate(b); Fonts.load(this); PadService.instance?.clearTop(); window.setDecorFitsSystemWindows(false); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF070A1C.toInt())); if (Build34.phone(this)) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         fx = Fx(this).apply { on = Prefs.consoleSound }; covers = Covers(this) { scene.invalidate() }; scene = ConsoleView(this); root = FrameLayout(this).apply { addView(scene, FrameLayout.LayoutParams(-1, -1)) }; setContentView(root)
         root.setOnApplyWindowInsetsListener { _, i -> val s = i.getInsets(WindowInsets.Type.displayCutout()); scene.safe(s.left, s.top, s.right, s.bottom); i }
         Thread { val l = Apps.all(this).map { Game(it.packageName, Apps.name(this, it.packageName), it.category == ApplicationInfo.CATEGORY_GAME || (@Suppress("DEPRECATION") (it.flags and ApplicationInfo.FLAG_IS_GAME)) != 0) }.distinctBy { it.pkg }.filter { it.pkg != packageName }; runOnUiThread { if (!isDestroyed) { all = l; loaded = true; if (games().isEmpty()) shelf = Shelf.ALL; sort(); scene.arrive() } } }.start()
@@ -61,7 +61,7 @@ class Console : Activity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); if (i.getBooleanExtra("llegada", false)) welcome() }
     private var hello: View? = null
     private fun welcome() {
-        hello?.let { root.removeView(it) }; scene.curtain = 1f; fx.play(Fx.S.ARRIVE, 0.8f); root.postDelayed({ if (shown) fx.play(Fx.S.ARRIVE, if (hello == null) 0f else 0.01f) }, 10)
+        hello?.let { root.removeView(it) }; scene.curtain = 1f; root.postDelayed({ if (shown && hello != null) fx.play(Fx.S.ARRIVE, 0.8f) }, 300)
         root.post { if (isDestroyed) return@post; val u = minOf(root.width, root.height) / 1080f * 1.75f; val a = Arrival(this, u, if (Pad.connected) PerPad.nameOf(Pad.device) ?: Pad.kind.title else "PadCursor", true); hello = a; root.addView(a, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); a.postDelayed({ dawn() }, if (loaded) 1750 else 2200) }
         if (Prefs.consoleFeel && Pad.connected) root.postDelayed({ buzz("_latido", 0.6f) }, 420)
     }
@@ -69,7 +69,7 @@ class Console : Activity() {
     private fun dawn() { val a = hello as? Arrival ?: return; hello = null; a.leave(); a.postDelayed({ root.removeView(a) }, 360); scene.open() }
 
     // ---- Lo que hay
-    private fun isGame(g: Game) = (g.game || g.pkg in Prefs.consoleGames || g.pkg in Prefs.pausedApps) && g.pkg !in Prefs.consoleHide
+    fun isGame(g: Game) = (g.game || g.pkg in Prefs.consoleGames || g.pkg in Prefs.pausedApps) && g.pkg !in Prefs.consoleHide
     private fun games() = all.filter(::isGame)
     fun shelves() = Shelf.values().filter { it == Shelf.ALL || (if (it == Shelf.STARS) Prefs.consoleStar.isNotEmpty() else games().isNotEmpty()) }
     fun sort(keep: String? = list.getOrNull(scene.at)?.pkg) {
@@ -97,7 +97,7 @@ class Console : Activity() {
     fun deviceBattery() = (getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1).takeIf { it in 0..100 } ?: -1
     fun gameMenu(g: Game): List<Item> {
         val star = g.pkg in Prefs.consoleStar; val known = isGame(g); val l = ArrayList<Item>()
-        l.add(Item(R.drawable.ic_play, "Jugar") { scene.closeMenu(); launch(g) })
+        l.add(Item(R.drawable.ic_play, if (known) "Jugar" else "Abrir") { scene.closeMenu(); launch(g) })
         l.add(Item(if (star) R.drawable.ic_star else R.drawable.ic_star_off, if (star) "Quitar de favoritos" else "Poner en favoritos") { Prefs.consoleStar = if (star) Prefs.consoleStar - g.pkg else Prefs.consoleStar + g.pkg; scene.closeMenu(); sort(g.pkg) })
         l.add(Item(R.drawable.ic_image, "Cambiar portada") { scene.closeMenu(); picking = g.pkg; @Suppress("DEPRECATION") runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), 5) } })
         if (Covers.file(this, g.pkg).isFile) l.add(Item(R.drawable.ic_undo, "Volver a la portada de siempre") { Covers.file(this, g.pkg).delete(); covers.drop(g.pkg); scene.closeMenu() })

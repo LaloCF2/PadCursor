@@ -177,10 +177,10 @@ class Stage(private val service: PadService, val display: Display) {
     }
     fun endArrival() { drop(arrival); arrival = null }
     var copyBar: com.lalocf.padcursor.overlay.CopyBar? = null; private set
-    /** Opciones para lo que se acaba de copiar, abajo y al centro. */
+    /** Opciones para lo que se acaba de copiar, debajo del aviso: abajo Android pone el suyo. */
     fun offer(text: String, pick: (com.lalocf.padcursor.overlay.Use?) -> Unit) {
         closeCopy(); val u = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f; val a = area(); val v = com.lalocf.padcursor.overlay.CopyBar(ctx, text, u, a.width() - 48f * unit) { closeCopy(); pick(it) }
-        val lp = layerParams("PadCursor copiado", true).apply { width = v.wide; height = v.high; x = a.left - origin[0] + (a.width() - v.wide) / 2; y = a.bottom - origin[1] - v.high - (34f * unit).toInt() }; copyBar = v; runCatching { wm.addView(v, lp) }.onFailure { copyBar = null; Report.note("Opciones de copiado: $it") }
+        val lp = layerParams("PadCursor copiado", true).apply { width = v.wide; height = v.high; x = a.left - origin[0] + (a.width() - v.wide) / 2; y = (h * 0.07f + 108f * unit).toInt() }; copyBar = v; runCatching { wm.addView(v, lp) }.onFailure { copyBar = null; Report.note("Opciones de copiado: $it") }
     }
     fun closeCopy() { drop(copyBar); copyBar = null }
 

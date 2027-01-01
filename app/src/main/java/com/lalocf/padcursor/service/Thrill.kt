@@ -62,8 +62,10 @@ class Thrill(private val sv: PadService, private val ears: Hearing) {
     private fun shot(n: String, v: Float, ms: Int) { val w = Buzz.of(punch.shotWith); if (w != null) play(w, v * Night.feel, punch.out, if (n == "LT") -1 else 1) else trigger(n, v, ms) }
 
     // ---- Sonido
-    private var top = 0.02f; private var slow = 0f; private var last = -999L; private val near = FloatArray(6); private var ni = 0; private var bassAt = 0L; private var lastE = 0f; private var peak = 0f; private var tailAt = 0L; private var soft = false; private var beat = 0; private var lastGap = 0L; private var lastLoud = 0f
-    private fun heard(x: Heard) {
+    private var top = 0.02f; private var slow = 0f; private var last = -999L; private val near = FloatArray(6); private var ni = 0; private var bassAt = 0L; private var lastE = 0f; private var peak = 0f; private var tailAt = 0L; private var soft = false; private var beat = 0; private var lastGap = 0L; private var lastLoud = 0f; private var wait: Heard? = null
+    /** Al primer indicio de un golpe se esperan 10 ms más: así se sabe de una vez si es suave o fuerte y no se corrige después. */
+    private fun heard(x: Heard) { val w = wait; if (w != null) { wait = null; judge(Heard(maxOf(w.jump, x.jump), maxOf(w.loud, x.loud), if (x.loud > w.loud) x.side else w.side, if (x.loud > w.loud) x.bands else w.bands)) } else if (on && punch.ear && x.jump > 2.7f - 1.75f * punch.sense && SystemClock.uptimeMillis() - last > 85) wait = x else judge(x) }
+    private fun judge(x: Heard) {
         if (!on) return; val now = SystemClock.uptimeMillis(); val loud = x.loud; top = max(loud, top * 0.99985f).coerceAtLeast(0.02f)
         // Contra lo más fuerte del último minuto: así un paso no se siente igual que una explosión.
         val e = (loud / top).coerceIn(0f, 1f); val low = near.min(); near[ni] = e; ni = (ni + 1) % near.size; val was = slow; slow += (e - slow) * 0.035f; val s = punch.sense; val since = now - last
@@ -83,9 +85,9 @@ class Thrill(private val sv: PadService, private val ears: Hearing) {
             if (mine) { for (n in held) if (punch.softWith.isNotEmpty() && w != null) play(w, punch.soft * (0.5f + 0.5f * p) * Night.feel, punch.out, if (n == "LT") -1 else 1) else trigger(n, punch.soft * (0.5f + 0.5f * p), 50) }
             else if (w != null) { if (fresh) play(w, v * Night.feel, punch.out) }
             else { if (k < 0.15f) body(0f, v, 45) else body(v * (0.45f + 0.55f * deep) * (0.4f + 0.6f * k), v * (1f - 0.45f * deep), 60 + (60 * k).toInt()); if (punch.side && k > 0.15f) lean(x.side, v) }
-        } else if (peak > 0.42f && !soft && Buzz.of(punch.hardWith) == null && now - tailAt >= 50 && now - last < 1400) {
+        } else if (peak > 0.42f && !soft && Buzz.of(punch.hardWith) == null && now - tailAt >= 90 && now - last < 1400) {
             // Sigue al sonido mientras no se apaga: una explosión dura, un golpe seco no.
-            val r = e / peak; if (r < 0.3f) peak = 0f else { tailAt = now; val v = punch.hard * peak.pow(0.7f) * r * 0.85f; body(v * (0.5f + 0.5f * x.low), v * 0.5f * (1f - x.low), 75) }
+            val r = e / peak; if (r < 0.3f) peak = 0f else { tailAt = now; val v = punch.hard * peak.pow(0.7f) * r * 0.85f; body(v * (0.5f + 0.5f * x.low), v * 0.5f * (1f - x.low), 125) }
         } else if (punch.bass && now - bassAt > 90 && now - last > 160) { bassAt = now; val v = x.low * e.pow(0.5f); if (v > 0.25f) body(punch.soft * (v - 0.15f) * 1.1f, 0f, 120) }
     }
     /** El gatillo del lado por donde sonó. */
@@ -119,7 +121,7 @@ class Thrill(private val sv: PadService, private val ears: Hearing) {
     var problem: String? = null; private set
     @Volatile private var busy = false; private var sentAt = 0L
     private fun send(l: Int, r: Int, ms: Int, tell: ((String?) -> Unit)? = null) {
-        val d = Pad.device ?: return; if (l == 0 && r == 0 && tell == null) return; val now = SystemClock.uptimeMillis(); if (tell == null && (busy || now - sentAt < 50)) return; busy = true; sentAt = now
+        val d = Pad.device ?: return; if (l == 0 && r == 0 && tell == null) return; val now = SystemClock.uptimeMillis(); if (tell == null && (busy || now - sentAt < 50)) return; busy = true; sentAt = now; if (ops.isShutdown) return
         ops.execute { val x = Motor.padTriggers(d.id, l, r, ms); busy = false; h.post { val p = if (x == "ok") null else x; if (p != problem) { problem = p; if (p != null) { Report.note("Gatillos: $p"); h.postDelayed({ problem = null }, 60_000) } }; tell?.invoke(p) } }
     }
     /** Mueve un solo motor a una fuerza exacta, sin ajustes: para medir desde dónde se siente. */

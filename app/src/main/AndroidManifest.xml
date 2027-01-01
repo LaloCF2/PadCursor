@@ -76,6 +76,7 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="false"
             android:label="Manejar otro equipo"
+            android:theme="@style/DarkTheme"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:taskAffinity=".lejos"
@@ -86,6 +87,7 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="false"
             android:label="Modo consola"
+            android:theme="@style/DarkTheme"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:taskAffinity=".consola" />

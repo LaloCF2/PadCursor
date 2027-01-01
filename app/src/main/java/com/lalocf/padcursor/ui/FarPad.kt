@@ -37,7 +37,7 @@ class FarPad : Activity(), Choreographer.FrameCallback {
     private var kind: FarKind get() = Prefs.farKind; set(v) { Prefs.farKind = v }
 
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); Fonts.load(this); k = Kit(this, Pal(true, Prefs.color, Prefs.backdrop)); window.setDecorFitsSystemWindows(false); window.statusBarColor = 0; window.navigationBarColor = 0; window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onCreate(b); Fonts.load(this); PadService.instance?.clearTop(); k = Kit(this, Pal(true, Prefs.color, Prefs.backdrop)); window.setDecorFitsSystemWindows(false); window.statusBarColor = 0; window.navigationBarColor = 0; window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         root = FrameLayout(this).apply { setBackgroundColor(k.pal.deep) }; root.setOnApplyWindowInsetsListener { v, i -> val s = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()); v.setPadding(s.left, s.top, s.right, s.bottom); WindowInsets.CONSUMED }; setContentView(root); window.insetsController?.setSystemBarsAppearance(0, 24); draw()
     }
     override fun onStart() { super.onStart(); visible = true; val need = arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE).filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }; if (need.isEmpty()) go() else if (!asked) { asked = true; requestPermissions(need.toTypedArray(), 1) } else draw() }

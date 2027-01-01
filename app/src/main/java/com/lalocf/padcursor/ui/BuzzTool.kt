@@ -104,7 +104,7 @@ fun MainActivity.buzzEdit(src: Buzz, done: () -> Unit) {
         undo = b.copy(); val h = frame; h.postOnAnimation(object : Runnable { var fed = 0L; override fun run() {
             val now = SystemClock.uptimeMillis(); val l = Pad.lt; val r = Pad.rt; if (!h.isAttachedToWindow) return
             if (t0 == 0L) { if (now - wait > 12_000) { rec = false; say.text = "No sentí los gatillos."; return }; if (l > 0.06f || r > 0.06f) t0 = now else { h.postOnAnimation(this); return } }
-            a.add(floatArrayOf((now - t0).toFloat(), l, r)); if (l > 0.06f || r > 0.06f) quiet = now; if (now - fed > 45) { fed = now; Rumble.feel(l, r, 70) }
+            a.add(floatArrayOf((now - t0).toFloat(), l, r)); if (l > 0.06f || r > 0.06f) quiet = now; if (now - fed > 70) { fed = now; Rumble.feel(l, r, 120) }
             if (now - quiet < 450 && now - t0 < Buzz.LONG) { paper.live = (now - t0) / Buzz.LONG.toFloat(); h.postOnAnimation(this); return }
             rec = false; paper.live = -1f; val ms = (quiet - t0 + 40).toInt().coerceIn(Buzz.SHORT, Buzz.LONG); b = b.copy(ms = ms)
             for (i in 0 until Buzz.POINTS) { val t = ms * i / (Buzz.POINTS - 1f); val x = a.lastOrNull { it[0] <= t } ?: a[0]; b.heavy[i] = x[1]; b.light[i] = x[2] }; Buzz.smooth(b.heavy); Buzz.smooth(b.light); sheet(); fill(); say.text = "Grabada. Así se siente."; paper.postDelayed({ hear() }, 300) } })

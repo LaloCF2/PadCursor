@@ -22,7 +22,9 @@ class Hearing(private val changed: () -> Unit) {
     fun wantFine(name: String, to: Fine?, stereo: Boolean = false, pcm: Boolean = false) { if (to == null) near.remove(name) else near[name] = to to (Ear.FINE or (if (stereo) Ear.STEREO else 0) or if (pcm) Ear.PCM else 0); run() }
     /** Por si el modo avanzado regresó o ya toca volver a intentar. */
     fun again() = run()
+    private var closed = false
     private fun run() {
+        if (closed) return
         val how = near.values.fold(0) { a, b -> a or b.second }; val any = who.isNotEmpty() || near.isNotEmpty()
         val go = if (any && Motor.ready && (listening >= 0 || SystemClock.uptimeMillis() - deafAt > 30_000)) how else -1; if (go == listening) return; listening = go
         // Android tarda un momento en abrir y cerrar esto: se hace aparte para no trabar el cursor.
@@ -35,5 +37,5 @@ class Hearing(private val changed: () -> Unit) {
     }
     /** Se perdió el modo avanzado. */
     fun lost() { listening = -1; deafAt = -99_999L }
-    fun close() { who.clear(); near.clear(); if (listening >= 0) { listening = -1; ops.execute { Motor.hear(f = null) } }; ops.shutdown(); h.removeCallbacksAndMessages(null) }
+    fun close() { if (closed) return; closed = true; who.clear(); near.clear(); if (listening >= 0) { listening = -1; ops.execute { Motor.hear(f = null) } }; ops.shutdown(); h.removeCallbacksAndMessages(null) }
 }

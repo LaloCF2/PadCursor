@@ -46,7 +46,7 @@ fun MainActivity.teachStart(pkg: String, into: Taught? = null) {
     if (s == null || !Pad.connected || !Motor.ready) { add(k.panel(k.missing(if (s == null) "Activa PadCursor primero." else if (!Motor.ready) "Hace falta el modo avanzado." else "Conecta tu control primero."))); openSheet("Enseñar un sonido", body); return }
     fun way(n: String, t: String) = k.row(k.text(n, 22, pal.accentText, Fonts.head).apply { layoutParams = LinearLayout.LayoutParams(k.dp(34), -2) }, k.text(t, 16).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }).apply { setPadding(k.dp(18), k.dp(13), k.dp(18), k.dp(13)) }
     add(k.panel(way("1", "Se abre ${Apps.name(this, pkg)}. Juega normal hasta que suene lo que quieres."), way("2", "En cuanto suene, presiona los dos joysticks a la vez."), way("3", "Regresas aquí, oyes los sonidos y escoges cuál fue.")))
-    add(FrameLayout(this).apply { addView(k.button("Abrir el juego y oír", R.drawable.ic_ear, Kit.Btn.MAIN) { adding = into; closeSheet(false); s.extras.teacher.start(pkg); packageManager.getLaunchIntentForPackage(pkg)?.let { go(it) }; s.toast("Cuando suene, presiona los dos joysticks a la vez", R.drawable.ic_ear) }, FrameLayout.LayoutParams(-2, -2)) })
+    add(FrameLayout(this).apply { addView(k.button("Abrir el juego y oír", R.drawable.ic_ear, Kit.Btn.MAIN) { adding = into; closeSheet(false); val s = PadService.instance ?: return@button; s.extras.teacher.start(pkg); packageManager.getLaunchIntentForPackage(pkg)?.let { go(it) }; s.toast("Cuando suene, presiona los dos joysticks a la vez", R.drawable.ic_ear) }, FrameLayout.LayoutParams(-2, -2)) })
     openSheet(if (into == null) "Enseñar un sonido" else "Otro ejemplo de ${into.name}", body)
 }
 private var adding: Taught? = null

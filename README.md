@@ -38,6 +38,11 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 - **Reconectar solo:** después de apagar el control desde aquí, vuelve con solo presionar su botón central.
 - **Escribir y copiar:** la rayita se mueve con el gatillo izquierdo sin quitar el teclado, y se copia cualquier texto con solo señalarlo.
 - **Avisos en el control** con las apps que elijas, y **encontrar el control** haciéndolo vibrar y brillar.
+- **Tu control en 3D:** modelos propios de seis familias que se giran, se abren y se pintan por partes, también transparentes.
+- **Modo consola:** tus juegos en grande, con portadas, tiempo jugado, favoritos y búsqueda, todo con el control.
+- **Tus vibraciones y sonidos:** se dibujan o se graban con los gatillos, y el control vibra cuando oye un sonido que le enseñaste.
+- **Dictar y usar lo copiado:** escribir hablando, y traducir, buscar, abrir o compartir lo que copias.
+- **Manejar otro equipo** por Bluetooth, como ratón y teclado, sin instalarle nada.
 - **Extras:** macros, lupa, gestos dibujados, historial de copiado y el control en pantalla para grabar videos.
 - **Perfiles y respaldo:** varios juegos de ajustes, uno por control si quieres, y todo en un archivo.
 
@@ -104,7 +109,7 @@ Android no deja que una app común mueva el mouse de verdad. Con Shizuku encendi
 - Desplazar con la rueda de un mouse, sin cortes en ninguna pantalla.
 - Pasar el giroscopio a los juegos como volante o para apuntar.
 - Reconectar el control solo y usar los motores de los gatillos de Xbox.
-- Oír lo que suena en el equipo, sin micrófono y sin guardar nada, para la luz y la vibración.
+- Oír lo que suena en el equipo, sin micrófono, para la luz, la vibración y los sonidos que le enseñes.
 - Apagar el control, cerrar la app abierta y cambiar el brillo de la pantalla.
 - Toques sin retraso en los botones puestos sobre juegos.
 - Cambiar el tamaño de las ventanas, acomodarlas y abrirlas como las guardaste.
@@ -119,7 +124,7 @@ Se activa en **Inicio → Modo avanzado**. Shizuku se apaga al reiniciar el tel�
 2. Toca **Activar PadCursor** y enciéndela en Accesibilidad.
 3. Si Android dice que el ajuste está restringido: información de la app, tres puntos, **Permitir ajustes restringidos**, y vuelve al paso 2.
 
-Usa el permiso de Accesibilidad para leer el control, tocar la pantalla y escribir. El de dispositivos cercanos es opcional y solo sirve para leer la batería. Las palabras que aprende se quedan en tu dispositivo y nunca salen de campos de contraseña.
+Usa el permiso de Accesibilidad para leer el control, tocar la pantalla y escribir. El de dispositivos cercanos es opcional y sirve para leer la batería y para manejar otro equipo por Bluetooth. El micrófono se pide la primera vez que presionas dictar y no se usa para nada más; quien entiende la voz es el servicio de dictado de Android. De los sonidos que enseñas se guarda solo el pedacito que escoges, en tu dispositivo. Las palabras que aprende se quedan en tu dispositivo y nunca salen de campos de contraseña.
 
 ## Compilar
 

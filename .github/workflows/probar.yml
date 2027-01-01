@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_solido_consola_copiado_lejos_llegada_vibras_avanzado_ensenar_sentir' }
-          - { api: 36, rama: capturas36, corta: 'xbox_consola_copiado_lejos_llegada_vibras_avanzado_ensenar_sentir' }
+          - { api: 34, rama: capturas, corta: 'xbox_consola_copiado_llegada_vibras_avanzado_ensenar_sentir' }
+          - { api: 36, rama: capturas36, corta: 'xbox_solido_consola_copiado_rayita_copiar' }
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

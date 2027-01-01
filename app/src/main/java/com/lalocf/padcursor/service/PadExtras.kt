@@ -95,10 +95,13 @@ object Rumble {
             // Menos de 20 ms por escalón no los alcanza a mover ningún motor.
             val n = (w.ms / 22).coerceIn(2, 60); val t = LongArray(n) { (w.ms.toLong() * (it + 1) / n) - (w.ms.toLong() * it / n) }
             fun steps(k: Int) = IntArray(n) { i -> (c.real(k, com.lalocf.padcursor.core.Buzz.at(w.lane(k), (i + 0.5f) / n) * power) * 255).toInt().coerceIn(0, 255) }
-            val a = steps(0); val b = steps(1)
-            fun e(v: IntArray) = VibrationEffect.createWaveform(t, v, -1)
+            val a0 = steps(0); val b0 = steps(1); val tl = ArrayList<Long>(); val al = ArrayList<Int>(); val bl = ArrayList<Int>()
+            // Entre un escalón y otro el motor se corta un instante: los que casi no cambian se juntan en uno.
+            for (i in 0 until n) { if (i > 0 && kotlin.math.abs(a0[i] - al.last()) < 15 && kotlin.math.abs(b0[i] - bl.last()) < 15 && (a0[i] == 0) == (al.last() == 0) && (b0[i] == 0) == (bl.last() == 0)) tl[tl.size - 1] += t[i] else { tl.add(t[i]); al.add(a0[i]); bl.add(b0[i]) } }
+            val t2 = tl.toLongArray(); val a = al.toIntArray(); val b = bl.toIntArray()
+            fun e(v: IntArray) = VibrationEffect.createWaveform(t2, v, -1)
             val p = CombinedVibration.startParallel()
-            if (ids.size > 1) { if (a.any { it > 0 }) p.addVibrator(ids[0], e(a)); if (b.any { it > 0 }) p.addVibrator(ids[1], e(b)); if (a.all { it == 0 } && b.all { it == 0 }) return } else { val x = IntArray(n) { maxOf(a[it], b[it]) }; if (x.all { it == 0 }) return; p.addVibrator(ids[0], e(x)) }
+            if (ids.size > 1) { if (a.any { it > 0 }) p.addVibrator(ids[0], e(a)); if (b.any { it > 0 }) p.addVibrator(ids[1], e(b)); if (a.all { it == 0 } && b.all { it == 0 }) return } else { val x = IntArray(a.size) { maxOf(a[it], b[it]) }; if (x.all { it == 0 }) return; p.addVibrator(ids[0], e(x)) }
             m.vibrate(p.combine()); mark(w.ms.toLong())
         }.onFailure { Report.note("Vibración dibujada: $it") }
     }
