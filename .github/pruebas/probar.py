@@ -970,8 +970,7 @@ def capas():
     o = lee(lambda: jala(140)); say('medio', o); check('a medio jalar no da el segundo', not hay(o, *RB)); o = lee(lambda: jala(255)); say('fondo', o); check('a fondo da el segundo', hay(o, *RB))
     start(0, 0, 'cambios --es app com.android.settings'); time.sleep(1); shot('capas_hoja'); sh('input', 'swipe', '540', '2000', '540', '700', '300'); time.sleep(1); shot('capas_hoja2'); sh('input', 'swipe', '540', '2000', '540', '700', '300'); time.sleep(1); shot('capas_hoja3')
     prefs(B('touchMap', True) + S(f'touch_{CH}_v', 'A,0.2,0.5,0.08,TAP;A^LB,0.5,0.7,0.08,TAP;RT,0.8,0.5,0.08,TAP;RT!,0.8,0.8,0.08,TAP')); time.sleep(4); page(); shot('capas_toques'); w, hh = [int(x) for x in re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1]]
-    vivo = lambda: [l.strip()[:120] for l in sh('dumpsys', 'input').splitlines() if 'FocusedWindows' in l or 'mCurrentFocus' in l][:2]
-    def donde(f): HITS[:] = [dict(n='-')]; f(); time.sleep(1.3); say('todo', [x for x in HITS if x['n'] != 'touchmove'][:8], vivo()); return [(round(e['p'][0][1] / w, 2), e['p'][0][2]) for e in got('touchstart')]
+    def donde(f): HITS[:] = [dict(n='-')]; f(); time.sleep(1.3); return [(round(e['p'][0][1] / w, 2), e['p'][0][2]) for e in got('touchstart')]
     a = donde(lambda: pad.tap('A')); b = donde(lambda: (pad.down('LB'), time.sleep(.15), pad.tap('A'), pad.up('LB'))); say(a, b); check('A toca lo suyo', len(a) == 1 and abs(a[0][0] - .2) < .03); check('con LB toca en otro lado', len(b) == 1 and abs(b[0][0] - .5) < .03)
     a = donde(lambda: jala(150)); b = donde(lambda: jala(255)); say(a, b); check('a medio jalar toca uno', len(a) == 1); check('a fondo toca el otro', len(b) == 2 and b[1][1] > b[0][1] + 200); prefs('')
 def memoria():
@@ -1019,4 +1018,4 @@ finally:
     open(f'{OUT}/logcat.txt', 'w').write('\n'.join(keep[-2500:]))
     check('ningún cierre inesperado', f'Process: {PKG}' not in lc)
     say(sh('dumpsys', 'accessibility')[:3000])
-    say([x.split('PadCursor')[-1] for x in notes().splitlines() if 'Calcoman' in x]); say('RESUMEN'); [say(' ', 'BIEN ' if b else 'FALLA', a) for a, b in ok]
+    say('RESUMEN'); [say(' ', 'BIEN ' if b else 'FALLA', a) for a, b in ok]

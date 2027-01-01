@@ -119,7 +119,8 @@ fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
     fun model() = pad.kind ?: Pad.kind
 
     // ---- Calcomanías: se arrastran sobre el control, y con dos dedos se agrandan y se giran.
-    fun setArt(l: List<Sticker>, pick: Int = held) { com.lalocf.padcursor.core.Report.note("Calcomanías: ${l.size}"); held = pick.coerceAtMost(l.size - 1); wear(PadSkin.now.copy(art = l)) }
+    var gone: List<Sticker>? = null
+    fun setArt(l: List<Sticker>, pick: Int = held) { held = pick.coerceAtMost(l.size - 1); wear(PadSkin.now.copy(art = l)) }
     fun change(f: (Sticker) -> Sticker, live: Boolean = false) { val s = draft ?: PadSkin.now; val o = s.art.getOrNull(held) ?: return; val n = s.copy(art = s.art.toMutableList().also { it[held] = f(o) }); if (live) { draft = n; pad.skin = n; box.invalidate() } else wear(n) }
     fun paste(s: Sticker) { val l = PadSkin.now.art; if (l.size >= Sticker.MOST) { Toast.makeText(this, "Ya van ${Sticker.MOST} calcomanías, quita una para poner otra", Toast.LENGTH_SHORT).show(); return }; setArt(l + s.copy(back = behind, y = if (behind) 130f else s.y), l.size); fill() }
     var px = 0f; var py = 0f; var sx = 0f; var sy = 0f; var span = 0f; var ang = 0f; var still = true; var grabbed = false
@@ -157,8 +158,9 @@ fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
             k.link("Poner otra igual", null, R.drawable.ic_copy) { paste(s.copy(x = (s.x + 30f).coerceAtMost(380f), y = (s.y + 20f).coerceAtMost(270f))) },
             k.link("Otra igual del lado contrario", "A la misma altura, como reflejo.", R.drawable.ic_swap) { paste(s.copy(x = 400f - s.x, turn = -s.turn, flip = !s.flip && s.kind != Sticker.TEXT)) },
             if (held < l.size - 1) k.link("Traer al frente", null, R.drawable.ic_layers) { setArt(l - s + s, l.size - 1); fill() } else null,
-            k.link("Quitarla", null, R.drawable.ic_trash) { setArt(l.filterIndexed { i, _ -> i != held }, -1); fill() }).toTypedArray()), 14)
-        if (l.isNotEmpty() && s == null) add(k.panel(k.link("Quitar todas", "Son ${l.size}, contando las de atrás.", R.drawable.ic_trash) { setArt(emptyList(), -1); fill() }), 14)
+            k.link("Quitarla", null, R.drawable.ic_trash) { gone = l; setArt(l.filterIndexed { i, _ -> i != held }, -1); fill() }).toTypedArray()), 14)
+        if (l.isNotEmpty() && s == null) add(k.panel(k.link("Quitar todas", "Son ${l.size}, contando las de atrás.", R.drawable.ic_trash) { gone = l; setArt(emptyList(), -1); fill() }), 14)
+        gone?.let { g -> if (s == null && l.size < g.size) add(k.panel(k.link(if (g.size - l.size == 1) "Regresar la que quité" else "Regresar las que quité", null, R.drawable.ic_undo) { gone = null; setArt(g, -1); fill() }), 14) }
     }
 
     fill = {
