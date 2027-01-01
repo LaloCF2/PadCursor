@@ -16,9 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_pintura_consola2' }
-          - { api: 34, rama: capturas34b, corta: 'xbox_capas_vibras_sentir_vista_rinde' }
-          - { api: 36, rama: capturas36, corta: 'xbox_largos_tiros_consola_cursor' }
+          - { api: 34, rama: capturas, corta: 'xbox_largos_tiros_consola_cursor' }
+          - { api: 34, rama: capturas34b, corta: 'xbox_capas' }
+          - { api: 36, rama: capturas36, corta: 'xbox_pintura_largos_tiros_medida' }
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
