@@ -1,0 +1,151 @@
+arranque 1
+shizuku Performing Streamed Install
+Success
+
+Performing Streamed Install
+Success
+
+
+shizuku arranca 0 info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~1tw2Iafan1AUezjAb9T99g==/moe.shizuku.privileged.api-TVILLKrYTPI60gqNIxhE2Q==/base.apk
+info: starting server...
+info: shizuku_server pid is 6763
+info: shizuku_starter exit with 0
+ 
+shell         6763 shizuku_server
+u0_a192       6848 moe.shizuku.privileged.api
+--- xbox
+captura capturas/01_sin_activar.png
+BIEN  el servicio queda conectado
+BIEN  reconoce el mando de Xbox
+captura capturas/02_inicio_xbox.png
+captura capturas/03_control_0.png
+captura capturas/04_control_1.png
+captura capturas/05_control_2.png
+captura capturas/06_control_3.png
+captura capturas/07_control_4.png
+captura capturas/08_control_5.png
+captura capturas/09_control_6.png
+captura capturas/10_control_7.png
+captura capturas/11_control_8.png
+captura capturas/12_control_9.png
+captura capturas/13_control_10.png
+captura capturas/14_pagina_2.png
+captura capturas/15_pagina_3.png
+captura capturas/16_pagina_4.png
+captura capturas/17_pagina_5.png
+captura capturas/18_inicio_abajo.png
+--- largos
+gatillo 5 6 5
+BIEN  gatillo y cruceta suben el volumen
+BIEN  gatillo y botón lo bajan
+BIEN  casi a la vez no importa el orden
+captura capturas/19_cuenta_atras.png
+BIEN  soltar antes cancela
+BIEN  mantener el central hace su atajo
+captura capturas/20_central_mantenido.png
+BIEN  un toque corto hace lo de siempre
+captura capturas/21_dos_mantenidos.png
+captura capturas/22_atajos_pagina.png
+captura capturas/23_atajos_listos.png
+captura capturas/24_atajo_uno_solo.png
+--- tiros
+captura capturas/25_tiros_menu.png
+captura capturas/26_tiros_menu2.png
+captura capturas/27_tiros_blancos.png
+captura capturas/28_tiros_resultado.png
+captura capturas/29_tiros_vuelo.png
+captura capturas/30_tiros_reflejos.png
+captura capturas/31_tiros_seguir.png
+captura capturas/32_tiros_invasion.png
+captura capturas/33_tiros_teclado.png
+captura capturas/34_tiros_pausa_teclado.png
+captura capturas/35_tiros_sale.png
+BIEN  el teclado juega y sale
+BIEN  recuerda las opciones de los tiros
+--- consola
+captura capturas/36_consola_hoja.png
+video consola_entra
+BIEN  se abre el modo consola
+captura capturas/37_consola.png
+captura capturas/38_consola_2.png
+captura capturas/39_consola_inclinada.png
+captura capturas/40_consola_opciones.png
+captura capturas/41_consola_favorito.png
+BIEN  guarda el favorito
+captura capturas/42_consola_menu.png
+captura capturas/43_consola_buscar.png
+captura capturas/44_consola_descanso.png
+captura capturas/45_consola_abre.png
+topResumedActivity=ActivityRecord{3265718 u0 com.lalocf.padcursor/.ui.Console t14} | topResumedActivity=ActivityRecord{17d0482 u0 com.google.android.deskclock/com.android.deskclock.DeskClock t15}
+BIEN  abre lo elegido
+captura capturas/46_consola_abierta.png
+--- cursor
+video cursor_centro
+captura capturas/47_cursor_escondido.png
+captura capturas/48_cursor.png
+puntos naranjas 0 761
+BIEN  el cursor se ve
+captura capturas/49_cursor_estela.png
+captura capturas/50_cursor_sobre_teclado.png
+captura capturas/51_sin_fantasma.png
+BIEN  si la app se cierra de golpe no queda un cursor pegado
+captura capturas/52_cursor_vuelve.png
+BIEN  el cursor vuelve al reiniciarse
+BIEN  sigue vivo al final
+BIEN  ningún cierre inesperado
+ACCESSIBILITY MANAGER (dumpsys accessibility)
+
+currentUserId=0
+hasWindowMagnificationConnection=false
+Magnifier on display#0
+    MagnificationConfig[mode: 1, activated: false, scale: 1.0, centerX: 540.0, centerY: 1200.0] 
+    Magnification region=SkRegion((5,5,1075,2395))
+    IdOfLastServiceToMagnify=-1
+    SupportWindowMagnification=true
+    WindowMagnificationConnectionState=DISCONNECTED
+User state[
+     attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     shortcut key:{}
+     button:{}
+     button target:{null}
+     Bound services:{Service[label=PadCursor, feedbackType[FEEDBACK_GENERIC], capabilities=169, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_NOTIFICATION_STATE_CHANGED, TYPE_WINDOWS_CHANGED], notificationTimeout=80, requestA11yBtn=false]}
+     Enabled services:{{com.lalocf.padcursor/com.lalocf.padcursor.service.PadService}}
+     Binding services:{}
+     Crashed services:{}
+     Client list info:{
+          Client list callbacks: 15
+          Client list killed: false
+          Client list broadcasts count: -1
+          Registered clients:{
+[com.google.android.apps.nexuslauncher][com.google.android.as][com.google.android.apps.nexuslauncher][com.google.android.googlequicksearchbox][com.android.systemui][com.google.android.calendar][com.google.android.youtube][com.google.android.deskclock][com.google.android.inputmethod.latin][com.google.android.apps.wellbeing][com.lalocf.padcursor][com.google.android.apps.youtube.music][com.google.android.apps.nexuslauncher][com.google.android.apps.nexuslauncher][com.google.android.googlequicksearchbox]}]
+Global Info [ Top focused display Id = 0
+     Active Window Id = 143
+     Top Focused Window Id = 143
+     Accessibility Focused Window Id = -1 ]
+
+Display[0] : 
+A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=154, taskId=-1, type=TYPE_SYSTEM, layer=1, region=SkRegion((0,0,1080,136)), bounds=Rect(0, 0 - 1080, 136), focused=false, active=false, pictureInPicture=false, transitionTime=411867, hasParent=false, isAnchored=false, hasChildren=false]]
+WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2000, layer=0, token=android.os.BinderProxy@434af0c, region=SkRegion((0,0,1080,136)), bounds=Rect(0, 0 - 1080, 136), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]
+,
+A11yWindow[AccessibilityWindowInfo[title=Settings, displayId=0, id=14
+RESUMEN
+  BIEN  el servicio queda conectado
+  BIEN  reconoce el mando de Xbox
+  BIEN  gatillo y cruceta suben el volumen
+  BIEN  gatillo y botón lo bajan
+  BIEN  casi a la vez no importa el orden
+  BIEN  soltar antes cancela
+  BIEN  mantener el central hace su atajo
+  BIEN  un toque corto hace lo de siempre
+  BIEN  el teclado juega y sale
+  BIEN  recuerda las opciones de los tiros
+  BIEN  se abre el modo consola
+  BIEN  guarda el favorito
+  BIEN  abre lo elegido
+  BIEN  el cursor se ve
+  BIEN  si la app se cierra de golpe no queda un cursor pegado
+  BIEN  el cursor vuelve al reiniciarse
+  BIEN  sigue vivo al final
+  BIEN  ningún cierre inesperado
