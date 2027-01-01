@@ -115,7 +115,7 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
         }
         val fast = more; if (f.skin.motion != com.lalocf.padcursor.core.Motion.STILL || scene != null) more = true; f.yaw = yaw; f.pitch = pitch; if (sway) { f.yaw += sin(ms / 1700f) * 9f; f.pitch += sin(ms / 2300f) * 4f; more = true } else if (!turns && !idle) { f.yaw += f.rx * 5f + f.lx * 3f; f.pitch += f.ry * 4f + f.ly * 2f }
         explodeNow = ease(explodeNow, explode, 8f); f.explode = explodeNow; f.zoom = if (first) zoom else ease(f.zoom, zoom * (1f - 0.2f * explodeNow), 9f); first = false; look?.let { it.place(f, width, height); f.yaw += it.turn; f.pitch += 9f }
-        if (!s.busy) s.draw(copy(f), width, height) else more = true
+        onFrame?.invoke(); if (!s.busy) s.draw(copy(f), width, height) else more = true
         // Si solo se mece, con 30 cuadros por segundo basta y gasta la mitad.
         if (more) { on = true; if (fast || explodeNow != explode) Choreographer.getInstance().postFrameCallback(this) else Choreographer.getInstance().postFrameCallbackDelayed(this, 26) }
     }
@@ -141,6 +141,8 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
         }
         return true
     }
+    /** Avisa en cada cuadro, para dibujar algo encima que lo siga. */
+    var onFrame: (() -> Unit)? = null
     /** Si alguien más quiere los toques, como el editor de calcomanías. */
     var grab: ((MotionEvent) -> Boolean)? = null
     /** Dónde cae en la pantalla un punto del dibujo de 400 por 290. */

@@ -104,6 +104,7 @@ fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
     val pad = Pad3D(this, pal.accent) { stage.post { stage.removeAllViews(); stage.addView(k.text("Este equipo no puede mostrar el dibujo en 3D. Se queda el plano.", 16, -1).apply { gravity = Gravity.CENTER; setPadding(k.dp(24), k.dp(60), k.dp(24), k.dp(60)) }, FrameLayout.LayoutParams(-1, -1)) } }.apply { turns = true; idle = true; zoom = 1.15f; kind = model; pitch = 12f; contentDescription = "Control en 3D, arrástralo para girarlo" }
     val high = k.dp(if (resources.configuration.screenHeightDp < 560) 170 else 270); var held = -1; var draft: PadSkin? = null
     stage.addView(pad, FrameLayout.LayoutParams(-1, high)); val box = StickerBox(this, pad) { (draft ?: PadSkin.now).art.getOrNull(held) }.apply { visibility = View.GONE }; stage.addView(box, FrameLayout.LayoutParams(-1, high))
+    pad.onFrame = { if (held >= 0) box.invalidate() }
     val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, 0, 0, k.dp(12)) }
     var open = false; var behind = false
     fun knob(icon: Int, label: String, f: () -> Unit) = bar.addView(FrameLayout(this).apply { background = k.pressable(k.shape(withAlpha(-1, 0.14f), 22), 22); isClickable = true; isFocusable = true; contentDescription = label; tooltipText = label; addView(k.icon(icon, -1, 22), FrameLayout.LayoutParams(k.dp(22), k.dp(22), Gravity.CENTER)); setOnClickListener { f() } }, LinearLayout.LayoutParams(k.dp(44), k.dp(44)).apply { leftMargin = k.dp(5); rightMargin = k.dp(5) })
@@ -140,7 +141,7 @@ fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
         }; true
     }
     fun stickers(add: (View, Int) -> Unit) {
-        pad.idle = false; pad.explode = 0f; open = false; pad.turns = false; pad.grab = touch; pad.zoom = 1.3f; pad.aim(if (behind) 180f else 0f, 0f); box.visibility = View.VISIBLE; box.postDelayed({ box.invalidate() }, 500); box.postDelayed({ box.invalidate() }, 1100)
+        pad.idle = false; pad.explode = 0f; open = false; pad.turns = false; pad.grab = touch; pad.zoom = 1.3f; pad.aim(if (behind) 180f else 0f, 0f); box.visibility = View.VISIBLE;
         add(k.choices(listOf(false, true), behind, { if (it) "Atrás" else "Frente" }) { behind = it; held = -1; fill() }, 16)
         add(Flow(this, k.dp(8)).apply {
             addView(k.button("Figura", R.drawable.ic_star) { val b = behind; shapeSheet { v -> studioAdd = Sticker(Sticker.ICON, v, b, color = 0xFFFFD02E.toInt()); studio(2, model) } })

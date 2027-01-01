@@ -936,7 +936,7 @@ def pintura():
     prefs(B('pad3d', True) + S('skin', PIELES['pegado'])); start(0, 0, 'taller --ei at 2'); time.sleep(14); a1 = None; f = shot('pegar')
     arte = lambda: [x for x in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml').splitlines() if 'name="skin"' in x]; a0 = arte()
     from PIL import Image
-    im = Image.open(f).convert('RGB'); w, h = im.size; ys = [(x, y) for y in range(0, h, 4) for x in range(0, w, 4) if (lambda c: c[0] > 225 and 170 < c[1] < 225 and c[2] < 90)(im.getpixel((x, y)))]; say('rayo', len(ys)); check('se ve la calcomanía', len(ys) > 20)
+    im = Image.open(f).convert('RGB'); w, h = im.size; ys = [(x, y) for y in range(0, h, 4) for x in range(0, w * 2 // 5, 4) if (lambda c: c[0] > 225 and 170 < c[1] < 225 and c[2] < 90)(im.getpixel((x, y)))]; say('rayo', len(ys)); check('se ve la calcomanía', len(ys) > 20)
     if ys:
         cx = sum(a for a, _ in ys) // len(ys); cy = sum(b for _, b in ys) // len(ys); sh('input', 'swipe', str(cx), str(cy), str(cx + 120), str(cy - 60), '700'); time.sleep(3); shot('pegar_movida'); a1 = arte(); say(a0, a1); check('se mueve con el dedo', a0 != a1)
     sh('input', 'swipe', '540', '2100', '540', '900', '400'); time.sleep(2); shot('pegar_ajustes'); start(0, 0, 'taller --ei at 2'); time.sleep(4); toca('Atrás', True); time.sleep(4); shot('pegar_atras'); toca('Figura'); time.sleep(2.5); shot('pegar_figuras'); toca('Corona'); time.sleep(5); shot('pegar_corona'); check('se pega una figura', arte() != a1)
