@@ -109,9 +109,9 @@ object Motor {
     /** Motores de los gatillos de un Xbox, de 0 a 100. "ok" o el motivo. */
     fun padTriggers(device: Int, left: Int, right: Int, ms: Int) = call(MotorServer.PAD_TRIGGERS, { writeInt(device); writeInt(left); writeInt(right); writeInt(ms) }) { readString() } ?: "sin respuesta"
     /** Mide lo que suena en el equipo: graves, medios, agudos (0 a 255) y si cayó un golpe. Con null deja de oír. Regresa el motivo si no se pudo. */
-    fun hear(f: ((Int, Int, Int, Boolean, Int) -> Unit)?): String? {
-        val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code != 4) return super.onTransact(code, d, r, fl); g(d.readInt(), d.readInt(), d.readInt(), d.readInt() == 1, d.readInt()); return true } } }
-        return (call(MotorServer.HEAR, { writeStrongBinder(b) }) { readString() } ?: "sin respuesta").ifEmpty { null }
+    fun hear(how: Int = 0, fine: ((com.lalocf.padcursor.core.Heard, ByteArray?) -> Unit)? = null, f: ((Int, Int, Int, Boolean, Int) -> Unit)?): String? {
+        val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code == 5) { val j = d.readFloat(); val l = d.readFloat(); val s = d.readFloat(); val b = d.createByteArray(); val p = d.createByteArray(); if (b != null && b.size == com.lalocf.padcursor.core.Spectrum.BANDS) fine?.invoke(com.lalocf.padcursor.core.Heard(j, l, s, b), p); return true }; if (code != 4) return super.onTransact(code, d, r, fl); g(d.readInt(), d.readInt(), d.readInt(), d.readInt() == 1, d.readInt()); return true } } }
+        return (call(MotorServer.HEAR, { writeStrongBinder(b); writeInt(how) }) { readString() } ?: "sin respuesta").ifEmpty { null }
     }
     fun closeApp(pkg: String) = call(MotorServer.CLOSE_APP, { writeString(pkg) }) { readString() }
     /** Sube o baja el brillo de la pantalla; regresa cómo quedó, de 0 a 100. */

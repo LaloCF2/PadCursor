@@ -50,7 +50,7 @@ class MotorServer : Binder() {
                 PAD_BONDS -> reply?.writeString(link.list())
                 PAD_TRIGGERS -> { val d = data.readInt(); val l = data.readInt(); val r = data.readInt(); val ms = data.readInt(); val me = Binder.clearCallingIdentity(); val s = try { link.triggers(d, l, r, ms) } finally { Binder.restoreCallingIdentity(me) }; reply?.writeString(s) }
                 PAD_STAGE -> reply?.writeInt(link.stage)
-                HEAR -> { val cb = data.readStrongBinder(); ear?.close(); ear = null; if (cb == null) reply?.writeString("") else { val e = Ear(cb); val me = Binder.clearCallingIdentity(); val r = try { e.start() } finally { Binder.restoreCallingIdentity(me) }; if (r.isEmpty()) { ear = e; cb.linkToDeath({ e.close() }, 0) }; reply?.writeString(r) } }
+                HEAR -> { val cb = data.readStrongBinder(); val how = data.readInt(); ear?.close(); ear = null; if (cb == null) reply?.writeString("") else { val e = Ear(cb, how); val me = Binder.clearCallingIdentity(); val r = try { e.start() } finally { Binder.restoreCallingIdentity(me) }; if (r.isEmpty()) { ear = e; cb.linkToDeath({ e.close() }, 0) }; reply?.writeString(r) } }
                 CLOSE_APP -> { val p = data.readString().orEmpty(); reply?.writeString(if (Regex("[A-Za-z0-9_.]+").matches(p)) shell("am", "force-stop", p) else "nombre raro") }
                 BRIGHT -> { val d = data.readInt(); reply?.writeString(bright(d)) }
                 USB_GRANT -> { val n = data.readString().orEmpty(); val uid = data.readInt(); reply?.writeString(usbGrant(n, uid)) }
@@ -235,7 +235,7 @@ class MotorServer : Binder() {
     private var game: GameBridge? = null; private var gameMap: IntArray? = null
 
     companion object {
-        const val VERSION = 8
+        const val VERSION = 9
         private val MODS = arrayOf(intArrayOf(1, KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON), intArrayOf(4, KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON), intArrayOf(2, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON), intArrayOf(8, KeyEvent.KEYCODE_META_LEFT, KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON))
         const val POINTER = 1; const val KEY = 2; const val MOUSE_ON = 3; const val MOUSE = 4; const val GAME_ON = 5; const val GAME_OFF = 6; const val TILT = 7; const val VIBRATE_PADS = 8; const val VERSION_ASK = 9
         const val PAD_OFF = 10; const val CLOSE_APP = 11; const val BRIGHT = 12; const val USB_GRANT = 13

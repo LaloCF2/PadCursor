@@ -31,7 +31,7 @@ interface PadArt { var onPick: ((PadButton) -> Unit)?; var onDpad: (() -> Unit)?
 /** El control en vivo. En 3D si el equipo puede y así se quiere; si no, el dibujo plano de siempre. */
 @SuppressLint("ViewConstructor")
 class PadPicture(ctx: Context, pal: Pal, look: PadViewStyle = PadViewStyle.FULL) : FrameLayout(ctx), PadArt {
-    private var art: View = if (Prefs.pad3d && look == PadViewStyle.FULL && !PadGl.failed) Pad3D(ctx, pal.accent) { swap(pal, look) } else ControllerView(ctx, pal, look); val solid get() = art as? Pad3D
+    private var art: View = if (Prefs.pad3d && look == PadViewStyle.FULL && !PadGl.failed) Pad3D(ctx, pal.accent) { swap(pal, look) }.apply { zoom = 1.3f } else ControllerView(ctx, pal, look); val solid get() = art as? Pad3D
     init { addView(art) }
     private fun swap(pal: Pal, look: PadViewStyle) = post { if (art !is ControllerView) { val old = art as PadArt; removeAllViews(); val n = ControllerView(context, pal, look); n.onPick = old.onPick; n.onDpad = old.onDpad; n.selected = old.selected; art = n; addView(n) } }
     private val a get() = art as PadArt
@@ -68,7 +68,7 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
     /** Sin control conectado se ve igual de bonito: no se apaga. */
     var live = true
 
-    private var screen: PadGl.Screen? = null; private var on = false; private val now = PadFrame(); private var last = 0L; private var heldUp = false; private var touched = 0L; private val heat = FloatArray(Part.all.size); private var explodeNow = 0f; private var lampK = 0f
+    private var screen: PadGl.Screen? = null; private var on = false; private val now = PadFrame(); private var last = 0L; private var heldUp = false; private var touched = 0L; private val heat = FloatArray(Part.all.size); private var explodeNow = 0f; private var first = true
     private val listener: () -> Unit = { wake() }
     init { isOpaque = false; surfaceTextureListener = this }
     override fun onMeasure(ws: Int, hs: Int) { val w = MeasureSpec.getSize(ws); val want = (w * 0.68f).toInt(); setMeasuredDimension(w, when (MeasureSpec.getMode(hs)) { MeasureSpec.UNSPECIFIED -> want; MeasureSpec.EXACTLY -> MeasureSpec.getSize(hs); else -> minOf(want, MeasureSpec.getSize(hs)) }) }
@@ -99,7 +99,7 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
             if (idle && ms - touched > 1500) { yaw += 26f * dt; pitch = ease(pitch, 12f, 1.2f); more = true }
         }
         f.yaw = yaw; f.pitch = pitch; if (sway) { f.yaw += sin(ms / 1700f) * 9f; f.pitch += sin(ms / 2300f) * 4f; more = true } else if (!turns && !idle) { f.yaw += f.rx * 5f + f.lx * 3f; f.pitch += f.ry * 4f + f.ly * 2f }
-        explodeNow = ease(explodeNow, explode, 8f); f.explode = explodeNow; f.zoom = ease(f.zoom, zoom * (1f - 0.24f * explodeNow), 9f)
+        explodeNow = ease(explodeNow, explode, 8f); f.explode = explodeNow; f.zoom = if (first) zoom else ease(f.zoom, zoom * (1f - 0.2f * explodeNow), 9f); first = false
         if (!s.busy) s.draw(copy(f), width, height) else more = true
         if (more) { on = true; Choreographer.getInstance().postFrameCallback(this) }
     }

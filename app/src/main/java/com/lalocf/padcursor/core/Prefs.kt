@@ -178,6 +178,10 @@ object Prefs {
     var farSpeed by F(1f)
     var farScroll by F(1f)
 
+    // ---- Vibraciones dibujadas por el usuario
+    private var buzzLines by L(emptyList()); private var buzzCache: List<Buzz>? = null; init { forget.add { buzzCache = null } }
+    var buzzes: List<Buzz> get() = buzzCache ?: buzzLines.mapNotNull { Buzz.parse(it) }.also { buzzCache = it }; set(v) { buzzCache = v; buzzLines = v.map { it.line } }
+
     // ---- Fuerza real de cada motor, medida con el usuario
     var motorCal by T("")
 

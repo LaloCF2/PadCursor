@@ -642,6 +642,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (!ours && e.deviceId != Pad.device?.id) { Pad.use(e.device); sync(); extras.refresh(true); changed() }
         val b = Pad.buttonOf(e)
         if (b == null) { if (!Pad.dpadKey(e.keyCode, down)) return false; dirKeys(e.eventTime); if (taps.on || editing) return true; if (!active) return false; hat(); extras.used(); wake(); Pad.notifyChange(); return true }
+        if (extras.teacher.on && !ours && e.repeatCount == 0 && extras.teacher.key(b, down)) return true
         if ((b == PadButton.LT || b == PadButton.RT) && Pad.hasTriggerAxes(e.device)) return active || taps.on || editing
         if (down && e.repeatCount > 0) return active || editing || taps.has(b.name) || b in swallowed
         // Cualquier botón detiene la macro que se está repitiendo.

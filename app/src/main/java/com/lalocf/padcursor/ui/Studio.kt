@@ -60,7 +60,7 @@ private val STUDIO_COLORS = listOf(0xF4F6FC, 0xC9CFDE, 0x7B8296, 0x23262F, 0x0D0
 fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
     val k = kit; if (!Prefs.pad3d || PadGl.failed) { Prefs.pad3d = true }
     val rad = k.dp(26).toFloat(); val stage = Waves(this, pal.deep, pal.accent, FloatArray(8) { rad }, 0.5f, 0.55f)
-    val pad = Pad3D(this, pal.accent) { stage.post { stage.removeAllViews(); stage.addView(k.text("Este equipo no puede mostrar el dibujo en 3D. Se queda el plano.", 16, -1).apply { gravity = Gravity.CENTER; setPadding(k.dp(24), k.dp(60), k.dp(24), k.dp(60)) }, FrameLayout.LayoutParams(-1, -1)) } }.apply { turns = true; idle = true; sway = false; kind = model; pitch = 12f; contentDescription = "Control en 3D, arrástralo para girarlo" }
+    val pad = Pad3D(this, pal.accent) { stage.post { stage.removeAllViews(); stage.addView(k.text("Este equipo no puede mostrar el dibujo en 3D. Se queda el plano.", 16, -1).apply { gravity = Gravity.CENTER; setPadding(k.dp(24), k.dp(60), k.dp(24), k.dp(60)) }, FrameLayout.LayoutParams(-1, -1)) } }.apply { turns = true; idle = true; zoom = 1.15f; kind = model; pitch = 12f; contentDescription = "Control en 3D, arrástralo para girarlo" }
     val high = k.dp(if (resources.configuration.screenHeightDp < 560) 170 else 270)
     stage.addView(pad, FrameLayout.LayoutParams(-1, high))
     val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, 0, 0, k.dp(12)) }
@@ -68,8 +68,8 @@ fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
     fun knob(icon: Int, label: String, f: () -> Unit) = bar.addView(FrameLayout(this).apply { background = k.pressable(k.shape(withAlpha(-1, 0.14f), 22), 22); isClickable = true; isFocusable = true; contentDescription = label; tooltipText = label; addView(k.icon(icon, -1, 22), FrameLayout.LayoutParams(k.dp(22), k.dp(22), Gravity.CENTER)); setOnClickListener { f() } }, LinearLayout.LayoutParams(k.dp(44), k.dp(44)).apply { leftMargin = k.dp(5); rightMargin = k.dp(5) })
     knob(R.drawable.ic_swap, "Ver el otro lado") { pad.idle = false; behind = !behind; pad.aim(if (behind) 180f else 0f, if (behind) 8f else 10f) }
     knob(R.drawable.ic_up3, "Ver los gatillos") { pad.idle = false; behind = false; pad.aim(0f, 62f) }
-    knob(R.drawable.ic_spin, "Que dé vueltas solo") { pad.idle = !pad.idle; if (!pad.idle) { behind = false; pad.aim(0f, 10f); pad.zoom = 1f } }
-    knob(R.drawable.ic_parts, "Desarmarlo") { open = !open; pad.explode = if (open) 1f else 0f }
+    knob(R.drawable.ic_spin, "Que dé vueltas solo") { pad.idle = !pad.idle; if (!pad.idle) { behind = false; pad.aim(0f, 10f); pad.zoom = 1.15f } }
+    knob(R.drawable.ic_parts, "Desarmarlo") { open = !open; pad.explode = if (open) 1f else 0f; if (open) { pad.idle = false; behind = false; pad.aim(-38f, 20f) } }
     knob(R.drawable.ic_camera, "Guardar una foto") { val f = pad.snap(); f.fade = 1f; PadGl.photo(f, 2000, 1450) { b -> if (b == null) Toast.makeText(this, "No se pudo tomar la foto", Toast.LENGTH_SHORT).show() else savePicture(b, "Mi control ${java.text.SimpleDateFormat("yyyy-MM-dd HH-mm-ss", java.util.Locale.US).format(java.util.Date())}") } }
     stage.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)); (pad.layoutParams as FrameLayout.LayoutParams).bottomMargin = k.dp(44)
 

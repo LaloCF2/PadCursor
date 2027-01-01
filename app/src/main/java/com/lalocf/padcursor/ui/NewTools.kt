@@ -161,6 +161,8 @@ fun MainActivity.newTool(t: Tool, body: LinearLayout, again: () -> Unit): View? 
         Tool.NUMBERS -> numbers(body, again)
         Tool.GLOW -> return glowTool(body)
         Tool.THRILL -> thrillTool(body, again)
+        Tool.BUZZ -> buzzTool(body, again)
+        Tool.TEACH -> teachTool(body, again)
         Tool.NIGHT -> nightTool(body, again)
         Tool.PROGRESS -> progressTool(body, again)
         Tool.SONGS -> songsTool(body, again)

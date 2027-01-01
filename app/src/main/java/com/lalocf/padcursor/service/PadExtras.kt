@@ -86,6 +86,22 @@ object Rumble {
             m.vibrate(c.combine()); mark(ms.toLong())
         }
     }
+    /** Igual que [raw], pero de 0 a 1 y ajustado a lo que de verdad se siente en este control. */
+    fun feel(strong: Float, weak: Float, ms: Int) { val c = com.lalocf.padcursor.core.MotorCal.now; raw((c.real(0, strong) * 100).toInt(), (c.real(1, weak) * 100).toInt(), ms) }
+    /** Una vibración dibujada, en los dos motores a la vez. */
+    fun wave(w: com.lalocf.padcursor.core.Buzz, power: Float) {
+        val m = Pad.device?.vibratorManager ?: return; val ids = m.vibratorIds; if (ids.isEmpty()) return; val c = com.lalocf.padcursor.core.MotorCal.now
+        runCatching {
+            // Menos de 20 ms por escalón no los alcanza a mover ningún motor.
+            val n = (w.ms / 22).coerceIn(2, 60); val t = LongArray(n) { (w.ms.toLong() * (it + 1) / n) - (w.ms.toLong() * it / n) }
+            fun steps(k: Int) = IntArray(n) { i -> (c.real(k, com.lalocf.padcursor.core.Buzz.at(w.lane(k), (i + 0.5f) / n) * power) * 255).toInt().coerceIn(0, 255) }
+            val a = steps(0); val b = steps(1)
+            fun e(v: IntArray) = VibrationEffect.createWaveform(t, v, -1)
+            val p = CombinedVibration.startParallel()
+            if (ids.size > 1) { if (a.any { it > 0 }) p.addVibrator(ids[0], e(a)); if (b.any { it > 0 }) p.addVibrator(ids[1], e(b)); if (a.all { it == 0 } && b.all { it == 0 }) return } else { val x = IntArray(n) { maxOf(a[it], b[it]) }; if (x.all { it == 0 }) return; p.addVibrator(ids[0], e(x)) }
+            m.vibrate(p.combine()); mark(w.ms.toLong())
+        }.onFailure { Report.note("Vibración dibujada: $it") }
+    }
     private fun phone(ctx: Context): Vibrator? = ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
 }
 
@@ -107,6 +123,8 @@ class PadExtras(private val s: PadService) {
     val glow = Glow(s, ears) { light() }
     /** Vibración que se le agrega a los juegos. */
     val thrill = Thrill(s, ears)
+    /** Le enseña sonidos nuevos. */
+    val teacher = Teacher(s, ears)
     /** Se revisa al cambiar de app o de juego. */
     fun feelings() { glow.sync(); thrill.sync() }
     fun awake(v: Boolean) { glow.awake = v; thrill.awake = v }
@@ -347,7 +365,7 @@ val off = c == Color.BLACK; glow.mix(now, if (off) Prefs.lightColor else c, if (
         if (newPad) { warned = false; bias.fill(0f); stopSensors(); endLight(); h.removeCallbacks(watch); h.postDelayed(watch, 1500) }
         glow.sync(); thrill.sync(); light(); gyro()
     }
-    fun close() { glow.close(); thrill.close(); ears.close(); h.removeCallbacksAndMessages(null); stopSensors(); endLight(); reader.close() }
+    fun close() { glow.close(); thrill.close(); teacher.close(); ears.close(); h.removeCallbacksAndMessages(null); stopSensors(); endLight(); reader.close() }
 
     companion object {
         private const val IDLE = 20_000L

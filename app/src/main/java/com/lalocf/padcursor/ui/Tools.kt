@@ -68,6 +68,8 @@ enum class Tool(val title: String, val icon: Int, val group: ToolGroup, val stat
     DUEL("Reto de dos", R.drawable.ic_versus, ToolGroup.GAMES, { "Con dos controles" }),
     THRILL("Sentir el juego", R.drawable.ic_vibrate, ToolGroup.GAMES, { Prefs.punchList().size.let { n -> if (Prefs.punchGames) "En todos los juegos" else if (n == 0) "Apagado" else if (n == 1) "En 1 juego" else "En $n juegos" } }),
     STUDIO("Tu control en 3D", R.drawable.ic_cube, ToolGroup.DAILY, { PadSkin.ready.firstOrNull { it.second == PadSkin.now }?.first ?: "Con tus colores" }),
+    BUZZ("Tus vibraciones", R.drawable.ic_curve, ToolGroup.GAMES, { Prefs.buzzes.size.let { if (it == 0) "Dibuja la primera" else if (it == 1) "1 tuya" else "$it tuyas" } }),
+    TEACH("Enseñarle sonidos", R.drawable.ic_ear, ToolGroup.GAMES, { com.lalocf.padcursor.core.Sounds.all.size.let { if (it == 0) "Que vibre al oírlos" else if (it == 1) "1 sonido" else "$it sonidos" } }),
 }
 
 fun MainActivity.toolTiles(): View {
@@ -162,7 +164,7 @@ fun MainActivity.tool(t: Tool) {
             add(shortcut(PadAction.PAD_VIEW, "Mostrarlo y esconderlo", again))
             if (!Motor.ready) add(k.panel(k.missing("Dentro de un juego que usa el mando, sin el modo avanzado solo se ven los botones: los joysticks y los gatillos no."), motorRow()), 12)
         }
-        Tool.TUNE, Tool.PANEL, Tool.FILM, Tool.AUTO, Tool.ALERTS, Tool.FIND, Tool.NUMBERS, Tool.GLOW, Tool.NIGHT, Tool.COPY, Tool.PROGRESS, Tool.SONGS, Tool.THRILL, Tool.STUDIO -> pin = newTool(t, body, again)
+        Tool.TUNE, Tool.PANEL, Tool.FILM, Tool.AUTO, Tool.ALERTS, Tool.FIND, Tool.NUMBERS, Tool.GLOW, Tool.NIGHT, Tool.COPY, Tool.PROGRESS, Tool.SONGS, Tool.THRILL, Tool.STUDIO, Tool.BUZZ, Tool.TEACH -> pin = newTool(t, body, again)
         else -> { moreTool(t, body, again); if (t == Tool.RHYTHM || t == Tool.AIM || t == Tool.DUEL) return }
     }
     openSheet(t.title, body, pin)
