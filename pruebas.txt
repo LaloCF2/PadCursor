@@ -1,0 +1,170 @@
+arranque 1
+shizuku Performing Streamed Install
+Success
+
+Performing Streamed Install
+Success
+
+
+shizuku arranca 0 info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~j7nwCaJBIHZ_Z0ku-x71TA==/moe.shizuku.privileged.api-72QDKkYn9SOgArxrnYqkiQ==/base.apk
+info: starting server...
+info: shizuku_server pid is 4395
+info: shizuku_starter exit with 0
+ 
+shell         4395 shizuku_server
+u0_a216       4504 moe.shizuku.privileged.api
+--- xbox
+captura capturas/01_sin_activar.png
+BIEN  el servicio queda conectado
+BIEN  reconoce el mando de Xbox
+captura capturas/02_inicio_xbox.png
+captura capturas/03_control_0.png
+captura capturas/04_control_1.png
+captura capturas/05_control_2.png
+captura capturas/06_control_3.png
+captura capturas/07_control_4.png
+captura capturas/08_control_5.png
+captura capturas/09_control_6.png
+captura capturas/10_control_7.png
+captura capturas/11_control_8.png
+captura capturas/12_control_9.png
+captura capturas/13_control_10.png
+captura capturas/14_pagina_2.png
+captura capturas/15_pagina_3.png
+captura capturas/16_pagina_4.png
+captura capturas/17_pagina_5.png
+captura capturas/18_inicio_abajo.png
+--- pintura
+captura capturas/19_pinta_listos.png
+3D []
+BIEN  las pinturas nuevas se dibujan
+captura capturas/20_pinta_degradados.png
+captura capturas/21_pinta_dibujo.png
+captura capturas/22_pinta_especiales.png
+captura capturas/23_pinta_mueven.png
+captura capturas/24_pinta_partes.png
+captura capturas/25_pinta_partes2.png
+captura capturas/26_pinta_partes3.png
+captura capturas/27_pegar.png
+rayo 203
+BIEN  se ve la calcomanía
+captura capturas/28_pegar_movida.png
+['    <string name="skin">23262f,MATTE,23262f,SOLID;23262f,MATTE,23262f,SOLID;15171d,MATTE,15171d,SOLID;2e323d,MATTE,2e323d,SOLID;e8eaf0,GLOSS,e8eaf0,SOLID;3a3f4c,MATTE,3a3f4c,SOLID;1;STILL;if,cmF5bw,110.0,185.0,70.0,-15.0,ffffd02e,1|tf,TEFMTw,290.0,190.0,90.0,12.0,ff35c2ff,1|ib,Y2FsYXZlcmE,200.0,130.0,110.0,0.0,fff4f6fc,1</string>'] ['    <string name="skin">23262f,MATTE,23262f,SOLID;23262f,MATTE,23262f,SOLID;15171d,MATTE,15171d,SOLID;2e323d,MATTE,2e323d,SOLID;e8eaf0,GLOSS,e8eaf0,SOLID;3a3f4c,MATTE,3a3f4c,SOLID;1;STILL;if,cmF5bw,150.6,197.8,70.0,-15.0,ffffd02e,1|tf,TEFMTw,290.0,190.0,90.0,12.0,ff35c2ff,1|ib,Y2FsYXZlcmE,200.0,130.0,110.0,0.0,fff4f6fc,1</string>']
+BIEN  se mueve con el dedo
+captura capturas/29_pegar_ajustes.png
+captura capturas/30_pegar_atras.png
+captura capturas/31_pegar_figuras.png
+captura capturas/32_pegar_corona.png
+BIEN  se pega una figura
+captura capturas/33_fondo_hoja.png
+captura capturas/34_fondo_hoja2.png
+captura capturas/35_fondo_ver.png
+captura capturas/36_fondo_donde.png
+captura capturas/37_fondo_puesto.png
+BIEN  queda de fondo
+captura capturas/38_fondo_mueve.png
+fondo visible {'surfaceflinger': 131.49, 'system_server': 39.51, 'alocf.padcursor': 143.66} {'surfaceflinger': 134.43, 'system_server': 39.77, 'alocf.padcursor': 153.14}
+fondo tapado {'surfaceflinger': 135.66, 'system_server': 40.45, 'alocf.padcursor': 153.78} {'surfaceflinger': 135.71, 'system_server': 40.62, 'alocf.padcursor': 153.8}
+BIEN  el 3D sigue bien
+--- largos
+gatillo 5 6 5
+BIEN  gatillo y cruceta suben el volumen
+BIEN  gatillo y botón lo bajan
+BIEN  casi a la vez no importa el orden
+captura capturas/39_cuenta_atras.png
+BIEN  soltar antes cancela
+BIEN  mantener el central hace su atajo
+captura capturas/40_central_mantenido.png
+BIEN  un toque corto hace lo de siempre
+captura capturas/41_dos_mantenidos.png
+captura capturas/42_atajos_pagina.png
+captura capturas/43_atajos_listos.png
+captura capturas/44_atajo_uno_solo.png
+--- tiros
+captura capturas/45_tiros_menu.png
+captura capturas/46_tiros_menu2.png
+captura capturas/47_tiros_blancos.png
+captura capturas/48_tiros_resultado.png
+captura capturas/49_tiros_vuelo.png
+captura capturas/50_tiros_reflejos.png
+captura capturas/51_tiros_seguir.png
+captura capturas/52_tiros_invasion.png
+captura capturas/53_tiros_teclado.png
+captura capturas/54_tiros_pausa_teclado.png
+captura capturas/55_tiros_sale.png
+BIEN  el teclado juega y sale
+BIEN  recuerda las opciones de los tiros
+--- medida
+nodo /dev/input/event14
+BIEN  el juego recibe el control a la medida
+[['EV_ABS', 'ABS_X', '00008000'], ['EV_ABS', 'ABS_Y', '00007fff'], ['EV_ABS', 'ABS_Z', '00008000'], ['EV_ABS', 'ABS_RZ', '00008000'], ['EV_ABS', 'ABS_GAS', '000003fe'], ['EV_ABS', 'ABS_GAS', '00000000']]
+BIEN  medio gatillo llega entero y del otro lado
+[6553, 32767]
+BIEN  el eje llega invertido
+captura capturas/56_medida_1.png
+captura capturas/57_medida_gatillos.png
+BIEN  sigue vivo al final
+BIEN  ningún cierre inesperado
+ACCESSIBILITY MANAGER (dumpsys accessibility)
+
+currentUserId=0
+hasMagnificationConnection=false
+Magnifier on display#0
+    MagnificationConfig[mode: 1, activated: false, scale: 1.0, centerX: 540.0, centerY: 1200.0] 
+    Magnification region=SkRegion((0,0,1080,2400))
+    IdOfLastServiceToMagnify=-1
+    SupportWindowMagnification=true
+    WindowMagnificationConnectionState=DISCONNECTED
+User state[
+     attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=6, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     button mode: 1
+     shortcut key:{}
+     button:{}
+     button target:{null}
+     gesture:{}
+     qs shortcut targets:{}
+     a11y tiles in QS panel:{}
+     Bound services:{Service[label=PadCursor, feedbackType[FEEDBACK_GENERIC], capabilities=169, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_NOTIFICATION_STATE_CHANGED, TYPE_WINDOWS_CHANGED], notificationTimeout=80, requestA11yBtn=false]}
+     Enabled services:{{com.lalocf.padcursor/com.lalocf.padcursor.service.PadService}}
+     Binding services:{}
+     Crashed services:{}
+     Client list info:{
+          Client list callbacks: 10
+          Client list killed: false
+          Client list broadcasts count: -1
+          Registered clients:{
+[com.google.android.apps.photos][com.google.android.inputmethod.latin][com.google.android.apps.messaging][com.google.android.apps.wellbeing][com.google.android.apps.nexuslauncher][com.lalocf.padcursor][com.android.wallpaper.livepicker][com.google.android.as][com.google.android.tts][com.google.android.googlequicksearchbox]}]
+Global Info [ Top focused display Id = 0
+     Active Window Id = 209
+     Top Focused Window Id = 209
+     Accessibility Focused Window Id = -1 ]
+
+Display[0] : 
+A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=204, taskId=-1, type=TYPE_SYSTEM, layer=1, region=SkRegion((0,0,1080,63)), bounds=Rect(0, 0 - 1080, 63), focused=false, active=false, pictureInPicture=false, transitionTime=783828, hasParent=false, isAnchored=false, hasChildren=false]]
+WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2000, layer=0, token=android.os.BinderProxy@9d2ae4d, region=SkRegion((0,0,1080,63)), bounds=Rect(0, 0 - 1080, 63), parent=null, focused=false, children=[], accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]
+,
+A11yWindow[AccessibilityWindowInfo[title=Settings, displayId=0, id=209, taskId=11, type=TYPE_APPLICATION, layer=0, region=SkRegion((0,0,1080,2400)), bounds=Rect(0, 0 -
+RESUMEN
+  BIEN  el servicio queda conectado
+  BIEN  reconoce el mando de Xbox
+  BIEN  las pinturas nuevas se dibujan
+  BIEN  se ve la calcomanía
+  BIEN  se mueve con el dedo
+  BIEN  se pega una figura
+  BIEN  queda de fondo
+  BIEN  el 3D sigue bien
+  BIEN  gatillo y cruceta suben el volumen
+  BIEN  gatillo y botón lo bajan
+  BIEN  casi a la vez no importa el orden
+  BIEN  soltar antes cancela
+  BIEN  mantener el central hace su atajo
+  BIEN  un toque corto hace lo de siempre
+  BIEN  el teclado juega y sale
+  BIEN  recuerda las opciones de los tiros
+  BIEN  el juego recibe el control a la medida
+  BIEN  medio gatillo llega entero y del otro lado
+  BIEN  el eje llega invertido
+  BIEN  sigue vivo al final
+  BIEN  ningún cierre inesperado
