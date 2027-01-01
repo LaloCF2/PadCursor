@@ -171,6 +171,8 @@ fun MainActivity.newTool(t: Tool, body: LinearLayout, again: () -> Unit): View? 
             add(k.note("Con ${Pad.kind.name(PadButton.X)} sobre un juego puedes ponerle la portada que quieras, hacerlo favorito o esconderlo. El joystick derecho inclina la portada."), 12)
         }
         Tool.TEACH -> teachTool(body, again)
+        Tool.SIGHT -> sightTool(body, again)
+        Tool.BOOST -> boostTool(body, again)
         Tool.NIGHT -> nightTool(body, again)
         Tool.PROGRESS -> progressTool(body, again)
         Tool.SONGS -> songsTool(body, again)

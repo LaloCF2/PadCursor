@@ -113,6 +113,15 @@ object Motor {
         val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code == 5) { val j = d.readFloat(); val l = d.readFloat(); val s = d.readFloat(); val b = d.createByteArray(); val p = d.createByteArray(); if (b != null && b.size == com.lalocf.padcursor.core.Spectrum.BANDS) fine?.invoke(com.lalocf.padcursor.core.Heard(j, l, s, b), p); return true }; if (code != 4) return super.onTransact(code, d, r, fl); g(d.readInt(), d.readInt(), d.readInt(), d.readInt() == 1, d.readInt()); return true } } }
         return (call(MotorServer.HEAR, { writeStrongBinder(b); writeInt(how) }) { readString() } ?: "sin respuesta").ifEmpty { null }
     }
+    /** Mira la pantalla en chico. [f] recibe cuadros por segundo, qué tan roja está, qué tan clara, y cuánto se ve de cada color pedido. Con null deja de mirar. */
+    fun see(display: Int, w: Int, h: Int, zones: FloatArray, colors: IntArray, f: ((FloatArray) -> Unit)?): String? {
+        val b = f?.let { g -> object : Binder() { override fun onTransact(code: Int, d: Parcel, r: Parcel?, fl: Int): Boolean { if (code != 6) return super.onTransact(code, d, r, fl); d.createFloatArray()?.let(g); return true } } }
+        return (call(MotorServer.SEE, { writeStrongBinder(b); writeInt(display); writeInt(w); writeInt(h); writeFloatArray(zones); writeIntArray(colors) }) { readString() } ?: "sin respuesta").ifEmpty { null }
+    }
+    /** Ancho, alto y puntos de un pedazo de la pantalla, mientras se está mirando. */
+    fun peek(z: FloatArray): IntArray? = call(MotorServer.PEEK, { writeFloatArray(z) }) { createIntArray() }?.takeIf { it.size > 2 && it.size == 2 + it[0] * it[1] }
+    /** Ajustes de rendimiento del equipo; qué hace cada número está en Boost. */
+    fun boost(what: Int, pkg: String = "", n: Int = 0): String = call(MotorServer.BOOST, { writeInt(what); writeString(pkg); writeInt(n) }) { readString() } ?: "sin respuesta"
     fun closeApp(pkg: String) = call(MotorServer.CLOSE_APP, { writeString(pkg) }) { readString() }
     /** Sube o baja el brillo de la pantalla; regresa cómo quedó, de 0 a 100. */
     fun bright(step: Int) = call(MotorServer.BRIGHT, { writeInt(step) }) { readString() }?.toIntOrNull()

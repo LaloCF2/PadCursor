@@ -8,9 +8,11 @@ enum class SpotKind(val title: String, val note: String, val stick: Boolean = fa
 }
 
 /** Un punto de la pantalla con el botón que lo toca. La posición y el tamaño van en fracciones, para que sirva en cualquier pantalla. */
-class Spot(val key: String, var x: Float, var y: Float, var r: Float = 0.075f, var kind: SpotKind = SpotKind.TAP) {
-    /** Sin la marca del segundo control. */
-    val base get() = key.removePrefix(TWO)
+class Spot(var key: String, var x: Float, var y: Float, var r: Float = 0.075f, var kind: SpotKind = SpotKind.TAP) {
+    /** Sin la marca del segundo control ni cuándo cuenta. */
+    val base get() = bare(key)
+    /** Cuándo cuenta: vacío siempre, "!" solo con el gatillo a fondo, "^LB" solo mientras se deja ese otro botón. */
+    val mod get() = key.removePrefix(TWO).removePrefix(base)
     val second get() = key.startsWith(TWO)
     val stick get() = base == LS || base == RS
     val line get() = "$key,%.4f,%.4f,%.4f,${kind.name}".format(java.util.Locale.US, x, y, r)
@@ -18,12 +20,13 @@ class Spot(val key: String, var x: Float, var y: Float, var r: Float = 0.075f, v
         const val LS = "LS"; const val RS = "RS"
         /** Marca de lo que maneja el segundo control. */
         const val TWO = "2:"
-        fun known(key: String) = key.removePrefix(TWO).let { k -> k == LS || k == RS || Combo.button(k) != null || Combo.dir(k) != null }
+        fun bare(key: String) = key.removePrefix(TWO).substringBefore('^').removeSuffix("!")
+        fun known(key: String): Boolean { val k = bare(key); val m = key.removePrefix(TWO).removePrefix(k); return (k == LS || k == RS || Combo.button(k) != null || Combo.dir(k) != null) && (m.isEmpty() || m == "!" && (k == "LT" || k == "RT") || m.startsWith("^") && k != LS && k != RS && Combo.button(m.drop(1)) != null) }
         fun parse(s: String): Spot? {
             val p = s.split(','); if (p.size != 5 || !known(p[0])) return null
             val f = p.subList(1, 4).map { it.toFloatOrNull()?.takeIf { v -> v.isFinite() } ?: return null }
             val kind = SpotKind.values().firstOrNull { it.name == p[4] } ?: return null
-            if (kind.stick != (p[0].removePrefix(TWO).let { it == LS || it == RS })) return null
+            if (kind.stick != (bare(p[0]).let { it == LS || it == RS })) return null
             return Spot(p[0], f[0].coerceIn(0f, 1f), f[1].coerceIn(0f, 1f), f[2].coerceIn(0.02f, 0.3f), kind)
         }
     }

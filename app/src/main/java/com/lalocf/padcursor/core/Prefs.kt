@@ -58,7 +58,7 @@ enum class PointerMode(val title: String) { APP("El de PadCursor"), SYSTEM("El d
 enum class ClickAs(val title: String) { AUTO("Automático"), MOUSE("Mouse"), TOUCH("Dedo") }
 enum class Perf(val title: String) { AUTO("Automático"), SMOOTH("Máxima fluidez"), COOL("Fresco") }
 /** Lo que puede enseñar el panel de juego. */
-enum class PanelItem(val title: String) { CLOCK("Hora"), PHONE("Batería del equipo"), PAD("Batería del control"), HEAT("Temperatura"), PLAY("Tiempo jugando") }
+enum class PanelItem(val title: String) { CLOCK("Hora"), PHONE("Batería del equipo"), PAD("Batería del control"), HEAT("Temperatura"), PLAY("Tiempo jugando"), FPS("Cuadros por segundo") }
 /** Cómo se siente en la mano un aviso: milisegundos de vibrar y de parar. */
 enum class Knock(val title: String, val beat: LongArray) { ONE("Un toque", longArrayOf(160)), TWO("Dos toques", longArrayOf(110, 120, 110)), THREE("Tres toques", longArrayOf(90, 100, 90, 100, 90)), LONG("Largo", longArrayOf(650)), HEART("Latido", longArrayOf(70, 90, 190)), CLIMB("Corto y largo", longArrayOf(80, 110, 420)) }
 /** Qué hace el giro del control dentro de un juego. */
@@ -318,6 +318,17 @@ object Prefs {
     var punchGames by B(false)
     fun punchApp(p: String): Punch? = punchApps.getOrPut(p) { Punch.parse(sp.getString("punch_$p", null)) }
     fun setPunchApp(p: String, v: Punch?) { punchApps[p] = v; put { if (v == null) remove("punch_$p") else putString("punch_$p", v.line) } }
+    private val sightApps = HashMap<String, Sight?>(); init { forget.add { sightApps.clear() } }
+    /** Lo que se siente con la imagen de cada juego. */
+    fun sightApp(p: String): Sight? = sightApps.getOrPut(p) { Sight.parse(sp.getString("vista_$p", null)) }
+    fun setSightApp(p: String, v: Sight?) { sightApps[p] = v; put { if (v == null) remove("vista_$p") else putString("vista_$p", v.line) } }
+    fun sightList() = sp.all.keys.filter { it.startsWith("vista_") }.map { it.removePrefix("vista_") }.sorted()
+    private val boostApps = HashMap<String, com.lalocf.padcursor.service.Tuned?>(); init { forget.add { boostApps.clear() } }
+    fun boostApp(p: String) = boostApps.getOrPut(p) { com.lalocf.padcursor.service.Tuned.parse(sp.getString("rinde_$p", null)) }
+    fun setBoostApp(p: String, v: com.lalocf.padcursor.service.Tuned?) { boostApps[p] = v; put { if (v == null) remove("rinde_$p") else putString("rinde_$p", v.line) } }
+    fun boostList() = sp.all.keys.filter { it.startsWith("rinde_") }.map { it.removePrefix("rinde_") }.sorted()
+    /** Cómo estaba el equipo antes de acelerar, por si la app se cierra a medias. */
+    var boostUndo by T("")
     fun punchList() = sp.all.keys.filter { it.startsWith("punch_") }.map { it.removePrefix("punch_") }.sorted()
 
     // ---- Modo noche del control
@@ -473,7 +484,7 @@ object Prefs {
     var panelSize by F(1f)
     var panelAlpha by F(0.8f)
     var panelColumn by B(false)
-    fun panelItem(i: PanelItem) = sp.getBoolean("panel_${i.name}", true)
+    fun panelItem(i: PanelItem) = sp.getBoolean("panel_${i.name}", i != PanelItem.FPS)
     fun setPanelItem(i: PanelItem, v: Boolean) = put { putBoolean("panel_${i.name}", v) }
 
     // ---- Modo película

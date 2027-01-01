@@ -111,7 +111,7 @@ class Stage(private val service: PadService, val display: Display) {
     }
 
     fun detach() {
-        hideKeyboard(false); closeEditor(); closeCopy(); endArrival(); hints(null); padView(false); gamePanel(false) { 0L }
+        hideKeyboard(false); closeEditor(); closeCopy(); endArrival(); closeLife(); hints(null); padView(false); gamePanel(false) { 0L }
         if (::cursor.isInitialized) cursor.close()
         ctx.unregisterComponentCallbacks(configs)
         if (attached) { runCatching { wm.removeViewImmediate(root) }; runCatching { wm.removeViewImmediate(awake) } }
@@ -191,6 +191,10 @@ class Stage(private val service: PadService, val display: Display) {
     var editor: TouchEditor? = null; private set
     fun openEditor(l: List<Spot>, done: (List<Spot>) -> Unit) { closeEditor(); val v = TouchEditor(ctx, l) { closeEditor(); done(it) }; editor = v; runCatching { wm.addView(v, layerParams("PadCursor editor", true)) }.onFailure { editor = null; Report.note("Editor: $it") } }
     fun closeEditor() { drop(editor); editor = null }
+
+    var lifeEditor: com.lalocf.padcursor.overlay.LifeEditor? = null; private set
+    fun openLife(old: com.lalocf.padcursor.core.LifeBar?, wide: Boolean, done: (com.lalocf.padcursor.core.LifeBar?) -> Unit) { closeLife(); val v = com.lalocf.padcursor.overlay.LifeEditor(ctx, old, wide) { closeLife(); done(it) }; lifeEditor = v; runCatching { wm.addView(v, layerParams("PadCursor vida", true)) }.onFailure { lifeEditor = null; Report.note("Marcar la vida: $it") } }
+    fun closeLife() { drop(lifeEditor); lifeEditor = null }
 
     private var panel: com.lalocf.padcursor.overlay.GamePanel? = null; private var panelLook = ""
     /** Hora, baterías y tiempo de juego en una orilla. */

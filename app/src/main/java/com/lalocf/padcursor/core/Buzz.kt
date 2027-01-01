@@ -12,6 +12,10 @@ class Buzz(val id: String, val name: String, val ms: Int, val heavy: FloatArray,
     val mine get() = !id.startsWith("_")
     val quiet get() = heavy.all { it < 0.02f } && light.all { it < 0.02f } && trig.all { it < 0.02f }
     fun lane(i: Int) = when (i) { 0 -> heavy; 1 -> light; else -> trig }
+    /** Lo que queda de ella a partir de cierto momento. */
+    fun from(t: Int): Buzz { if (t <= 0) return this; val k = t / ms.toFloat()
+        fun cut(f: FloatArray) = FloatArray(POINTS) { at(f, k + (1f - k) * it / (POINTS - 1f)) }
+        return Buzz(id, name, (ms - t).coerceAtLeast(30), cut(heavy), cut(light), cut(trig)) }
     fun copy(id: String = this.id, name: String = this.name, ms: Int = this.ms) = Buzz(id, name, ms, heavy.clone(), light.clone(), trig.clone())
     val line get() = "$id|${name.replace('|', ' ')}|$ms|${pack(heavy)}|${pack(light)}|${pack(trig)}"
     private fun pack(f: FloatArray) = f.joinToString("") { ((it * 35).toInt().coerceIn(0, 35)).toString(36) }
@@ -37,7 +41,7 @@ class Buzz(val id: String, val name: String, val ms: Int, val heavy: FloatArray,
             of("latido", "Latido", 900, { bump(it, 0.1f, 0.055f) + 0.75f * bump(it, 0.36f, 0.07f) }, { 0.3f * bump(it, 0.1f, 0.03f) }), of("motor", "Motor", 1200, { 0.42f + 0.12f * sin(it * 2 * PI.toFloat() * 9) }, { 0.2f + 0.18f * abs(sin(it * PI.toFloat() * 18)) }, { 0.15f }),
             of("paso", "Paso", 110, { bump(it, 0.3f, 0.3f) * 0.55f }, { 0.15f * fall(it, 5f) }), of("campana", "Campana", 950, { 0f }, { fall(it, 3f) * (0.65f + 0.35f * abs(sin(it * PI.toFloat() * 14))) }, { 0f }),
             of("mecha", "Mecha", 1500, { it.pow(3) * 0.9f }, { 0.15f + 0.7f * it * (0.5f + 0.5f * noise(it, 46)) }, { it * it * 0.6f }), of("cristal", "Cristal roto", 420, { fall(it, 12f) * 0.4f }, { noise(it, 24) * fall(it, 2.4f) }, { noise(it + 0.3f, 24) * fall(it, 3f) * 0.6f }),
-            of("galope", "Galope", 800, { bump(it, 0.08f, 0.04f) + 0.8f * bump(it, 0.28f, 0.04f) + 0.65f * bump(it, 0.45f, 0.04f) }, { 0f }), of("alarma", "Alarma", 1000, { 0f }, { if ((it * 6).toInt() % 2 == 0) 0.9f else 0f }, { if ((it * 6).toInt() % 2 == 1) 0.6f else 0f }),
+            of("alivio", "Alivio", 420, { 0f }, { bump(it, 0.15f, 0.07f) * 0.35f + bump(it, 0.45f, 0.07f) * 0.5f + bump(it, 0.78f, 0.08f) * 0.7f }), of("galope", "Galope", 800, { bump(it, 0.08f, 0.04f) + 0.8f * bump(it, 0.28f, 0.04f) + 0.65f * bump(it, 0.45f, 0.04f) }, { 0f }), of("alarma", "Alarma", 1000, { 0f }, { if ((it * 6).toInt() % 2 == 0) 0.9f else 0f }, { if ((it * 6).toInt() % 2 == 1) 0.6f else 0f }),
         )
         val all: List<Buzz> get() = Prefs.buzzes + ready
         fun of(id: String?): Buzz? = if (id.isNullOrEmpty()) null else all.firstOrNull { it.id == id }

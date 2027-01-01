@@ -129,8 +129,13 @@ class PadExtras(private val s: PadService) {
     /** Le enseña sonidos nuevos. */
     val teacher = Teacher(s, ears)
     /** Se revisa al cambiar de app o de juego. */
-    fun feelings() { glow.sync(); thrill.sync() }
-    fun awake(v: Boolean) { glow.awake = v; thrill.awake = v }
+    /** Siente lo que se ve. */
+    val seer = Seer(s)
+    /** Prepara el equipo para cada juego. */
+    val tuner = Tuner(s)
+    var lit = true; private set
+    fun feelings() { glow.sync(); thrill.sync(); seer.sync(); tuner.sync() }
+    fun awake(v: Boolean) { lit = v; glow.awake = v; thrill.awake = v; seer.sync(); tuner.sync() }
     private var lt = false; private var rt = false
     fun triggers(l: Float, r: Float) { glow.triggers(l, r); val a = if (lt) l > 0.2f else l > 0.35f; if (a != lt) { lt = a; thrill.key("LT", a) }; val b = if (rt) r > 0.2f else r > 0.35f; if (b != rt) { rt = b; thrill.key("RT", b) } }
     /** Color que más se nota en el ícono de la app abierta. */
@@ -368,7 +373,7 @@ val off = c == Color.BLACK; glow.mix(now, if (off) Prefs.lightColor else c, if (
         if (newPad) { warned = false; bias.fill(0f); stopSensors(); endLight(); h.removeCallbacks(watch); h.postDelayed(watch, 1500) }
         glow.sync(); thrill.sync(); light(); gyro()
     }
-    fun close() { glow.close(); thrill.close(); teacher.close(); ears.close(); h.removeCallbacksAndMessages(null); stopSensors(); endLight(); reader.close() }
+    fun close() { glow.close(); thrill.close(); teacher.close(); seer.close(); tuner.close(); ears.close(); h.removeCallbacksAndMessages(null); stopSensors(); endLight(); reader.close() }
 
     companion object {
         private const val IDLE = 20_000L

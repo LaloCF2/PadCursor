@@ -87,10 +87,10 @@ class TouchPlayer(private val sv: PadService) : Choreographer.FrameCallback {
         val s = sv.stage; stop(); if (l.isEmpty() || s == null) return
         direct = sv.pro; cuts = 0; lag = -1f
         fingers = if (direct) DirectFingers(s.display.displayId) else GestureFingers(sv, s.display.displayId) { if (++cuts == 6 && !warned) { warned = true; Report.note("Android corta los toques del juego"); sv.toast("Para que no se corten los toques, usa el modo avanzado", com.lalocf.padcursor.R.drawable.ic_info) } }
-        spots = l.associateBy { it.key }
+        spots = l.associateBy { it.key }; down.clear(); via.clear(); deep.clear()
     }
     fun stop() { if (lag >= 0) Report.note("Retraso de los botones: ${Math.round(lag)} ms, ${if (direct) "directo" else "por gestos"}"); loops.values.forEach { h.removeCallbacks(it) }; loops.clear(); if (ids.isNotEmpty()) fingers?.clear(); ids.clear(); spots = emptyMap(); fingers = null; looking = false }
-    fun has(k: String) = k in spots
+    fun has(k: String) = k in spots || spots.keys.any { it.startsWith("$k^") }
 
     private fun px(p: Spot) = sv.stage!!.let { (p.x * it.w).coerceIn(3f, it.w - 4f) + it.offX }
     private fun py(p: Spot) = sv.stage!!.let { (p.y * it.h).coerceIn(3f, it.h - 4f) + it.offY }
@@ -103,6 +103,14 @@ class TouchPlayer(private val sv: PadService) : Choreographer.FrameCallback {
 
     /** Regresa true si ese botón tiene un lugar en la pantalla. at = cuándo lo presionó el usuario. */
     fun key(k: String, down: Boolean, at: Long): Boolean {
+        // Si hay una segunda capa y se está dejando su botón, este hace lo de la capa hasta que se suelte.
+        val two = if (k.startsWith(Spot.TWO)) Spot.TWO else ""; val to = if (down) this.down.firstNotNullOfOrNull { m -> "$k^${m.removePrefix(two)}".takeIf { m.startsWith(two) && (two.isNotEmpty() || !m.startsWith(Spot.TWO)) && it in spots } } ?: k else via[k] ?: k
+        if (down) { this.down.add(k); via[k] = to } else { this.down.remove(k); via.remove(k) }; return press(to, down, at) || has(k)
+    }
+    private val down = LinkedHashSet<String>(); private val via = HashMap<String, String>(); private val deep = HashSet<String>()
+    /** El fondo de los gatillos cuenta como otro botón. */
+    private fun bottom(k: String, v: Float) { if (k !in spots) return; if (v > 0.86f && deep.add(k)) press(k, true, SystemClock.uptimeMillis()) else if (v < 0.74f && deep.remove(k)) press(k, false, 0) }
+    private fun press(k: String, down: Boolean, at: Long): Boolean {
         val p = spots[k] ?: return false; if (sv.stage == null) return true
         loops.remove(k)?.let { h.removeCallbacks(it) }
         when (p.kind) {
@@ -123,7 +131,7 @@ class TouchPlayer(private val sv: PadService) : Choreographer.FrameCallback {
     private fun sy(k: String) = when (k) { Spot.LS -> Pad.ly; Spot.RS -> Pad.ry; Spot.TWO + Spot.LS -> Pad.two.ly; else -> Pad.two.ry }
     /** Los joysticks se movieron. */
     fun motion() {
-        if (sv.stage == null) return
+        if (sv.stage == null) return; bottom("LT!", Pad.lt); bottom("RT!", Pad.rt); bottom(Spot.TWO + "LT!", Pad.two.lt); bottom(Spot.TWO + "RT!", Pad.two.rt)
         for (k in STICKS) {
             val p = spots[k] ?: continue; val x = sx(k); val y = sy(k); val m = hypot(x, y)
             if (p.kind == SpotKind.JOY) {

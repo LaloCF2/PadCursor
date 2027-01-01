@@ -73,14 +73,19 @@ object Layouts {
     fun delete(id: Int) { Prefs.layoutIds = Prefs.layoutIds - "$id"; Prefs.setLayoutLine(id, null) }
 }
 
-/** Botones cambiados dentro de un juego que acepta mando: cuál hace de cuál, y cuáles se repiten solos. */
-class Swap(val to: Map<String, String> = emptyMap(), val turbo: Set<String> = emptySet(), val sticks: Boolean = false, val flipY: Boolean = false, val rate: Int = 14) {
-    val empty get() = to.isEmpty() && turbo.isEmpty() && !sticks && !flipY
-    val line get() = if (empty) "" else (to.map { "${it.key}>${it.value}" } + turbo.map { "$it*" } + (if (sticks) listOf("sticks") else emptyList()) + (if (flipY) listOf("flip") else emptyList()) + "rate=$rate").joinToString(";")
-    fun with(to: Map<String, String> = this.to, turbo: Set<String> = this.turbo, sticks: Boolean = this.sticks, flipY: Boolean = this.flipY, rate: Int = this.rate) = Swap(to.filter { it.key != it.value }, turbo, sticks, flipY, rate)
+/**
+ * Botones cambiados dentro de un juego que acepta mando: cuál hace de cuál y cuáles se repiten solos. Con [layer], mientras se
+ * deja ese botón los demás hacen lo de [up]. Con [deep], un gatillo hace una cosa apenas se toca y otra al llegar al fondo.
+ */
+class Swap(val to: Map<String, String> = emptyMap(), val turbo: Set<String> = emptySet(), val sticks: Boolean = false, val flipY: Boolean = false, val rate: Int = 14, val layer: String = "", val up: Map<String, String> = emptyMap(), val deep: Map<String, String> = emptyMap(), val deepOnly: Boolean = false, val deepAt: Float = 0.85f) {
+    private val hasLayer get() = layer.isNotEmpty() && up.isNotEmpty()
+    val empty get() = to.isEmpty() && turbo.isEmpty() && !sticks && !flipY && !hasLayer && deep.isEmpty()
+    val line get() = if (empty && layer.isEmpty()) "" else (to.map { "${it.key}>${it.value}" } + turbo.map { "$it*" } + (if (sticks) listOf("sticks") else emptyList()) + (if (flipY) listOf("flip") else emptyList()) + (if (layer.isNotEmpty()) listOf("layer=$layer") else emptyList()) + up.map { "^${it.key}>${it.value}" } + deep.map { "!${it.key}>${it.value}" } + (if (deepOnly) listOf("solo") else emptyList()) + "at=%.2f".format(java.util.Locale.US, deepAt) + "rate=$rate").joinToString(";")
+    fun with(to: Map<String, String> = this.to, turbo: Set<String> = this.turbo, sticks: Boolean = this.sticks, flipY: Boolean = this.flipY, rate: Int = this.rate, layer: String = this.layer, up: Map<String, String> = this.up, deep: Map<String, String> = this.deep, deepOnly: Boolean = this.deepOnly, deepAt: Float = this.deepAt) = Swap(to.filter { it.key != it.value }, turbo, sticks, flipY, rate, layer, up.filter { it.key != layer }, deep, deepOnly, deepAt)
+    private fun at(n: String?): Int = if (n == null) -1 else ORDER.indexOf(n)
     /** Para el puente: a qué número va cada botón, -1 si a ninguno. */
-    fun table() = IntArray(ORDER.size) { i -> val n = ORDER[i]; val t = to[n]; if (n.isEmpty() || t == null) i else ORDER.indexOf(t).let { if (it < 0) -1 else it } }
-    fun packed() = table() + turboMask() + ((if (sticks) 1 else 0) or (if (flipY) 2 else 0)) + (500 / rate)
+    fun table() = IntArray(ORDER.size) { i -> val n = ORDER[i]; val t = to[n]; if (n.isEmpty() || t == null) i else at(t) }
+    fun packed() = table() + turboMask() + ((if (sticks) 1 else 0) or (if (flipY) 2 else 0)) + (500 / rate) + (if (hasLayer) at(layer) else -1) + IntArray(ORDER.size) { i -> val t = up[ORDER[i]]; if (ORDER[i].isEmpty() || t == null) -2 else at(t) } + at(deep["LT"]) + at(deep["RT"]) + (if (deepOnly) 1 else 0) + (deepAt * 100).toInt()
     fun turboMask() = turbo.fold(0) { m, n -> val i = ORDER.indexOf(n); if (i < 0) m else m or (1 shl i) }
     companion object {
         const val NOTHING = "NADA"
@@ -89,16 +94,19 @@ class Swap(val to: Map<String, String> = emptyMap(), val turbo: Set<String> = em
         val KEYS = listOf("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3", "SELECT", "START", "UP", "DOWN", "LEFT", "RIGHT")
         fun parse(s: String?): Swap? {
             if (s.isNullOrEmpty()) return null
-            val to = LinkedHashMap<String, String>(); val turbo = LinkedHashSet<String>(); var sticks = false; var flip = false; var rate = 14
+            val to = LinkedHashMap<String, String>(); val up = LinkedHashMap<String, String>(); val deep = LinkedHashMap<String, String>(); val turbo = LinkedHashSet<String>(); var sticks = false; var flip = false; var rate = 14; var layer = ""; var only = false; var at = 0.85f
             for (p in s.split(';')) when {
                 p == "sticks" -> sticks = true
                 p == "flip" -> flip = true
+                p == "solo" -> only = true
                 p.startsWith("rate=") -> rate = (p.substring(5).toIntOrNull() ?: 14).coerceIn(4, 25)
+                p.startsWith("at=") -> at = (p.substring(3).toFloatOrNull()?.takeIf { it.isFinite() } ?: 0.85f).coerceIn(0.4f, 0.98f)
+                p.startsWith("layer=") -> p.substring(6).let { if (it in KEYS) layer = it }
                 p.endsWith("*") -> p.dropLast(1).let { if (it in KEYS) turbo.add(it) }
-                else -> { val q = p.split('>'); if (q.size == 2 && q[0] in KEYS && (q[1] in KEYS || q[1] == NOTHING)) to[q[0]] = q[1] }
+                else -> { val m = if (p.startsWith("^")) up else if (p.startsWith("!")) deep else to; val q = p.trimStart('^', '!').split('>'); if (q.size == 2 && q[0] in KEYS && (q[1] in KEYS || q[1] == NOTHING && m !== deep) && (m !== deep || q[0] == "LT" || q[0] == "RT")) m[q[0]] = q[1] }
             }
-            return Swap(to, turbo, sticks, flip, rate).takeIf { !it.empty }
+            return Swap(to, turbo, sticks, flip, rate, layer, up, deep, only, at).takeIf { it.line.isNotEmpty() }
         }
-        fun of(pkg: String): Swap? = if (Prefs.swaps) parse(Prefs.swapLine(pkg)) else null
+        fun of(pkg: String): Swap? = if (Prefs.swaps) parse(Prefs.swapLine(pkg))?.takeIf { !it.empty } else null
     }
 }

@@ -111,7 +111,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     val active get() = !Prefs.paused && !taps.on && !editing && (autoPausedBy == null || typingInGame)
     /** Los botones y joysticks tocan los lugares que el usuario puso sobre esta app. */
     val touching get() = taps.on
-    val editing get() = stage?.editor != null
+    val editing get() = stage?.editor != null || stage?.lifeEditor != null
     val touchLag get() = taps.lag
     private val taps = TouchPlayer(this)
     val macro = MacroPlayer(this)
@@ -143,7 +143,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     /** Se mueve la flecha de Android; PadCursor no dibuja la suya. */
     val systemPointer get() = pro && Prefs.pointer == PointerMode.SYSTEM
     private val asMouse get() = Prefs.clickAs == ClickAs.MOUSE || (Prefs.clickAs == ClickAs.AUTO && stage?.kind == ScreenKind.BIG)
-    private val motorListener: () -> Unit = { h.post { if (instance === this) { if (!Motor.ready) { Motor.lost(); padPointer.lost(); tuneSent = ""; extras.ears.lost() }; sync(); changed() } } }
+    private val motorListener: () -> Unit = { h.post { if (instance === this) { if (!Motor.ready) { Motor.lost(); padPointer.lost(); tuneSent = ""; extras.ears.lost(); extras.seer.lost() } else extras.tuner.fresh(); sync(); changed() } } }
 
     // ---- Temperatura
     private var heat = 0
@@ -384,6 +384,16 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (Prefs.entrance && (!inGame || Prefs.entranceGame) && !cool && stage?.arrive(name) == true) { Report.note("Llegada de $name"); return }
         toast("$name conectado" + (Pad.batteryText?.let { ", $it" } ?: ""), R.drawable.ic_gamepad)
     }
+    // ---- Marcar la vida de un juego
+    private var lifeFor = ""; private val lifeDown = HashSet<PadButton>()
+    /** Al entrar a ese juego, los dos joysticks a la vez sacan el cuadro para marcarla. */
+    fun markLife(pkg: String) { lifeFor = pkg; lifeDown.clear(); extras.seer.marking = true; h.removeCallbacks(lifeTired); h.postDelayed(lifeTired, 10 * 60_000L) }
+    private val lifeTired = Runnable { lifeFor = ""; if (stage?.lifeEditor == null) extras.seer.marking = false }
+    private fun lifeKey(b: PadButton, down: Boolean): Boolean { if (b != PadButton.L3 && b != PadButton.R3) return false; if (!down) { lifeDown.remove(b); return false }; lifeDown.add(b); if (lifeDown.size < 2 || foreground != lifeFor) return false; lifeDown.clear(); openLife(); return true }
+    fun openLife() {
+        val s = stage ?: return; val p = lifeFor.ifEmpty { foreground }; lifeFor = ""; h.removeCallbacks(lifeTired); val g = Prefs.sightApp(p) ?: com.lalocf.padcursor.core.Sight(); val wide = s.w > s.h; buzz(Feel.CLICK); extras.seer.marking = true; Pad.reset()
+        s.openLife(g.bars.firstOrNull { it.wide == wide }, wide) { b -> Pad.reset(); if (b != null) { Prefs.setSightApp(p, g.with(bars = g.bars.filter { it.wide != wide } + b)); toast("Listo, ya sé dónde está tu vida", R.drawable.ic_check); Report.note("Vida marcada: ${b.line}") }; extras.seer.marking = false; sync() }; sync()
+    }
     /** Se está escribiendo con el teclado de PadCursor. */
     val typing get() = kb.open
     fun readBattery() = extras.readBluetooth()
@@ -436,7 +446,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         val d = Pad.device ?: return@Runnable
         if (!wantBridge() || bridged != null) return@Runnable
         if (Pad.pressed.isNotEmpty()) { bridge(); return@Runnable }   // Si se toma el control con un botón presionado, Android lo daría por atorado.
-        bridgeError = Motor.gameOn(d.vendorId, d.productId) { a, b, ms -> val t = tuneNow; val n = com.lalocf.padcursor.core.Night.feel; Rumble.raw((a * (t?.heavy ?: 1f) * n).toInt().coerceIn(0, 100), (b * (t?.light ?: 1f) * n).toInt().coerceIn(0, 100), ms) }
+        bridgeError = Motor.gameOn(d.vendorId, d.productId) { a, b, ms -> h.post { extras.thrill.native(a, b) }; val t = tuneNow; val n = com.lalocf.padcursor.core.Night.feel; Rumble.raw((a * (t?.heavy ?: 1f) * n).toInt().coerceIn(0, 100), (b * (t?.light ?: 1f) * n).toInt().coerceIn(0, 100), ms) }
         if (bridgeError == null) { bridged = Pad.idOf(d); Report.note("Puente en el juego: giro ${gameGyro()}, botones ${swapNow?.line ?: "sin cambios"}, medida ${tuneNow?.line ?: "sin cambios"}"); extras.gameGyro(gameGyro()); if (swapNow != null) toast("Botones cambiados para este juego", R.drawable.ic_swap) } else Report.note("Puente en el juego: $bridgeError")
         changed()
     }
@@ -652,6 +662,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         if (!ours && e.deviceId != Pad.device?.id) { Pad.use(e.device); sync(); extras.refresh(true); changed() }
         val b = Pad.buttonOf(e)
         if (b == null) { if (!Pad.dpadKey(e.keyCode, down)) return false; dirKeys(e.eventTime); if (taps.on || editing) return true; if (!active) return false; hat(); extras.used(); wake(); Pad.notifyChange(); return true }
+        stage?.lifeEditor?.let { if (e.repeatCount == 0) it.key(b, down); return true }
+        if (lifeFor.isNotEmpty() && !ours && e.repeatCount == 0 && lifeKey(b, down)) return true
         if (extras.teacher.on && !ours && e.repeatCount == 0 && extras.teacher.key(b, down)) return true
         if ((b == PadButton.LT || b == PadButton.RT) && Pad.hasTriggerAxes(e.device)) return active || taps.on || editing
         if (down && e.repeatCount > 0) return active || editing || taps.has(b.name) || b in swallowed
@@ -704,7 +716,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         Pad.readMotion(e); dirKeys(e.eventTime); extras.triggers(Pad.lt, Pad.rt); extras.glow.hat(Pad.hatX, Pad.hatY)
         if (!active) {
             trigger(PadButton.LT, Pad.lt, e.eventTime); trigger(PadButton.RT, Pad.rt, e.eventTime)
-            stage?.editor?.motion() ?: taps.motion(); Pad.notifyChange(); return
+            stage?.lifeEditor?.motion() ?: stage?.editor?.motion() ?: taps.motion(); Pad.notifyChange(); return
         }
         hat()
         trigger(PadButton.LT, Pad.lt, e.eventTime); trigger(PadButton.RT, Pad.rt, e.eventTime)

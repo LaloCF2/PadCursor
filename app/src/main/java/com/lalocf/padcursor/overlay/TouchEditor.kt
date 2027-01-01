@@ -65,6 +65,8 @@ class TouchEditor(ctx: Context, start: List<Spot>, private val onDone: (List<Spo
                 k.text((if (Prefs.twoPads) "Control ${if (s.second) 2 else 1}. " else "") + s.kind.note, 15, pal.soft).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(10); rightMargin = k.dp(10) } })
             head.addView(k.button("Quitar", R.drawable.ic_trash) { spots.remove(s); choose(null); toolbar(false) }); body.addView(head)
             body.addView(k.choices(SpotKind.values().filter { it.stick == s.stick }, s.kind, { it.title }) { s.kind = it; choose(s) }, k.lp(top = 10))
+            if (!s.stick) body.addView(k.choices(listOf("") + (if (s.base == "LT" || s.base == "RT") listOf("!") else emptyList()) + LAYERS.filter { it != s.base }.map { "^$it" }, s.mod, { if (it.isEmpty()) "Siempre" else if (it == "!") "Solo a fondo" else "Con " + Pad.kind.label(PadButton.valueOf(it.drop(1))) }) { m ->
+                val to = (if (s.second) Spot.TWO else "") + s.base + m; if (spots.none { it !== s && it.key == to }) s.key = to; choose(s) }, k.lp(top = 8))
             body.addView(k.slider(if (s.stick || s.kind.name in listOf("UP", "DOWN", "LEFT", "RIGHT")) "Qué tanto se mueve el dedo" else "Tamaño del círculo", 0.04f, 0.28f, s.r, { "${Math.round(it / 0.075f * 100)}%" }) { s.r = it; board.invalidate() }.apply { setPadding(0, k.dp(10), 0, 0) })
         }
         val wide = resources.displayMetrics.widthPixels > k.dp(700)
@@ -88,6 +90,7 @@ class TouchEditor(ctx: Context, start: List<Spot>, private val onDone: (List<Spo
         val name = if (raw.startsWith(Spot.TWO)) raw else mark + raw; val s = spots.firstOrNull { it.key == name } ?: Spot(name, 0.5f, 0.5f).also { n -> while (spots.any { hypot(it.x - n.x, it.y - n.y) < 0.03f }) { n.x += 0.05f; if (n.x > 0.9f) { n.x = 0.12f; n.y += 0.1f } }; spots.add(n) }
         choose(s); toolbar(false)
     }
+    private companion object { val LAYERS = listOf("LB", "RB", "LT", "RT", "L3", "R3") }
     private var moving = false
     private val mover = object : Runnable { override fun run() {
         val s = pick; val x = Pad.rx; val y = Pad.ry; val m = hypot(x, y)

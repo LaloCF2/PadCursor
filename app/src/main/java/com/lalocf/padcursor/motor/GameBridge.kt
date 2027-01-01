@@ -143,18 +143,31 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
         if (hy < 0) b = b or (1 shl 15) else if (hy > 0) b = b or (1 shl 16); if (hx < 0) b = b or (1 shl 17) else if (hx > 0) b = b or (1 shl 18)
         return b
     }
+    // A dónde fue cada botón al presionarse: si la capa se suelta antes que él, no brinca a otra cosa a medio camino.
+    private val goes = IntArray(19); private var layerAt = 0L; private var layerUsed = false; private var tapUntil = 0L
     /** El reporte con los botones cambiados. tick = solo por si le toca a uno de los que se repiten. */
     private fun sendMapped(m: IntArray, tick: Boolean) {
-        val r = 3 in axes && 4 in axes; val two = triggers(r); val l2 = two[0]; val r2 = two[1]; val now = android.os.SystemClock.uptimeMillis()
-        val src = pressed(l2, r2, value[0x10]?.coerceIn(-1, 1) ?: 0, value[0x11]?.coerceIn(-1, 1) ?: 0); val fresh = src and before.inv(); before = src
+        val r = 3 in axes && 4 in axes; val two = triggers(r); val l2 = two[0]; val r2 = two[1]; val now = android.os.SystemClock.uptimeMillis(); val deepL = m[42]; val deepR = m[43]; val edge = m[45] / 100f
+        var src = pressed(l2, r2, value[0x10]?.coerceIn(-1, 1) ?: 0, value[0x11]?.coerceIn(-1, 1) ?: 0); if (deepL >= 0 && l2 > 0.12f) src = src or 0x100; if (deepR >= 0 && r2 > 0.12f) src = src or 0x200
+        val fresh = src and before.inv(); val gone = before and src.inv(); before = src; val lay = m[22]; val up = lay >= 0 && src and (1 shl lay) != 0
+        if (lay >= 0) {
+            if (fresh and (1 shl lay) != 0) { layerAt = now; layerUsed = false }; if (up && fresh and (1 shl lay).inv() != 0) layerUsed = true
+            // Un toque corto sin nada más sigue siendo el botón de siempre.
+            if (gone and (1 shl lay) != 0 && !layerUsed && now - layerAt < 300) tapUntil = now + 70
+        }
         val turbo = m[19]; val half = m[21].coerceAtLeast(15); var out = 0; var beat = 0
-        for (i in 0..18) { if (src and (1 shl i) == 0) continue; if (fresh and (1 shl i) != 0) since[i] = now; if (turbo and (1 shl i) != 0) { if (((now - since[i]) / half) % 2 != 0L) continue; beat = beat or (1 shl i) }; if (m[i] in 0..18) out = out or (1 shl m[i]) }
-        ticking = src and turbo != 0
+        for (i in 0..18) {
+            val bit = 1 shl i; if (src and bit == 0) continue; if (fresh and bit != 0) { since[i] = now; goes[i] = if (up && m[23 + i] != -2) m[23 + i] else m[i] }; if (i == lay) continue
+            if (turbo and bit != 0) { if (((now - since[i]) / half) % 2 != 0L) continue; beat = beat or bit }; if (goes[i] in 0..18) out = out or (1 shl goes[i])
+        }
+        fun bottom(i: Int, v: Float, deep: Int) { if (deep >= 0 && v >= edge) { if (m[44] == 1 && goes[i] in 0..18) out = out and (1 shl goes[i]).inv(); out = out or (1 shl deep) } }
+        bottom(8, l2, deepL); bottom(9, r2, deepR); val tap = now < tapUntil; if (tap && m[lay] in 0..18) out = out or (1 shl m[lay])
+        ticking = src and turbo != 0 || tap; if (tap) beat = beat or (1 shl 30)
         if (tick && beat == phase) return; phase = beat
-        fun trig(i: Int, v: Float) = if (m[i] == i && turbo and (1 shl i) == 0 && v > 0f) maxOf(v, if (out and (1 shl i) != 0 && src and (1 shl i) == 0) 1f else 0f) else if (out and (1 shl i) != 0) 1f else 0f
-        val lt = trig(8, l2); val rt = trig(9, r2)
+        fun trig(i: Int, v: Float, deep: Int): Float { val own = src and (1 shl i) != 0 && goes[i] == i && i != lay && turbo and (1 shl i) == 0; val on = out and (1 shl i) != 0; return if (own && deep < 0) maxOf(v, if (on && src and (1 shl i) == 0) 1f else 0f) else if (on) 1f else if (src and (1 shl i) == 0 && m[i] == i && deep < 0 && i != lay) v else 0f }
+        val lt = trig(8, l2, deepL); val rt = trig(9, r2, deepR)
         // Los que no tienen botón digital en el gatillo tampoco lo mandan aquí.
-        if (m[8] == 8 && keysNow() and 0x100 == 0) out = out and 0x100.inv(); if (m[9] == 9 && keysNow() and 0x200 == 0) out = out and 0x200.inv()
+        if (goes[8] == 8 && src and 0x100 != 0 && keysNow() and 0x100 == 0) out = out and 0x100.inv(); if (goes[9] == 9 && src and 0x200 != 0 && keysNow() and 0x200 == 0) out = out and 0x200.inv()
         val s = m[20]; val q = sticks(r); val a = if (s and 1 != 0) floatArrayOf(q[2], q[3], q[0], q[1]) else floatArrayOf(q[0], q[1], q[2], q[3]); if (s and 2 != 0) a[3] = -a[3]
         report(a[0] + steer, a[1], a[2] + aimX, a[3] + aimY, lt, rt, (if (out and (1 shl 18) != 0) 1 else 0) - (if (out and (1 shl 17) != 0) 1 else 0), (if (out and (1 shl 16) != 0) 1 else 0) - (if (out and (1 shl 15) != 0) 1 else 0), out and 0x7FFF)
     }
@@ -187,8 +200,8 @@ class GameBridge(private val vendor: Int, private val product: Int, private val 
     }
 
     companion object {
-        /** 19 destinos, los que se repiten, ajustes de joysticks (1 intercambiar, 2 invertir cámara) y milisegundos de cada repetición. */
-        const val MAP_SIZE = 22; const val TUNE_SIZE = 13
+        /** 19 destinos, los que se repiten, ajustes de joysticks (1 intercambiar, 2 invertir cámara), milisegundos de cada repetición, botón de la capa, 19 destinos con la capa, lo del fondo de cada gatillo, si eso quita lo primero y en qué punto empieza. */
+        const val MAP_SIZE = 46; const val TUNE_SIZE = 13
         private val HAT = intArrayOf(8, 1, 2, 7, 0, 3, 6, 5, 4)
         /** Dos joysticks de 16 bits, dos gatillos, cruceta, 15 botones y salida de vibración. */
         private val MAP = MotorServer.hex("""

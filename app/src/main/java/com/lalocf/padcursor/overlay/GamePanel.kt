@@ -38,6 +38,7 @@ class GamePanel(ctx: Context, private val unit: Float, private val played: () ->
         if (want(PanelItem.PHONE)) out.add(Cell(R.drawable.ic_phone, "$level%", level <= 15))
         if (want(PanelItem.PAD)) (Pad.batteryText ?: if (demo) "80%" else null)?.let { out.add(Cell(R.drawable.ic_gamepad, it, Pad.battery in 0f..0.15f)) }
         if (want(PanelItem.HEAT)) out.add(Cell(R.drawable.ic_heat, "${heat.roundToInt()}°", heat >= 43f))
+        if (want(PanelItem.FPS)) { val f = com.lalocf.padcursor.service.PadService.instance?.extras?.seer?.fps ?: -1f; if (f >= 0f || demo) out.add(Cell(R.drawable.ic_pulse, "${if (demo && f < 0f) 60 else f.roundToInt()}", f in 0f..28f)) }
         if (want(PanelItem.PLAY)) { val m = (played() / 60_000).toInt(); out.add(Cell(R.drawable.ic_timer, if (m < 60) "$m min" else "${m / 60} h ${m % 60}")) }
         if (out.map { it.text } != cells.map { it.text }) { cells = out; requestLayout() }; invalidate()
     }
