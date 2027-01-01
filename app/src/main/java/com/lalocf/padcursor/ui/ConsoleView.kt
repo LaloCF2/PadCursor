@@ -100,7 +100,7 @@ class ConsoleView(private val a: Console) : View(a) {
     }
 
     // ---- Medidas
-    private fun cardH() = if (tall) width * 0.78f else height * 0.5f; private fun cardW() = cardH() * 0.75f; private fun gap() = cardW() * if (tall) 0.72f else 0.86f; private fun midX() = sl + (width - sl - sr) / 2f; private fun midY() = if (tall) height * 0.43f else height * 0.43f
+    private fun cardH() = if (tall) width * 0.78f else height * 0.53f; private fun cardW() = cardH() * 0.75f; private fun gap() = cardW() * if (tall) 0.72f else 0.86f; private fun midX() = sl + (width - sl - sr) / 2f; private fun midY() = if (tall) height * 0.43f else height * 0.43f
     private fun ease(t: Float): Float { val x = 1f - t.coerceIn(0f, 1f); return 1f - x * x * x }
     private fun near(v: Float, to: Float, k: Float, dt: Float): Float { val n = v + (to - v) * (1f - exp(-k * dt)); return if (abs(n - to) < 0.0008f) to else n }
 
@@ -117,7 +117,9 @@ class ConsoleView(private val a: Console) : View(a) {
         if (menuK > 0.01f) panel(c, w, h)
         if (curtain > 0f) { p.shader = null; p.style = Paint.Style.FILL; p.color = withAlpha(0xFF070A1C.toInt(), (curtain * 1.05f).coerceAtMost(1f) * if (wantOpen || openedAt != 0L) curtain else 1f); c.drawRect(0f, 0f, w, h, p) }
         if (burstAt != 0L) blast(c, now, w, h, g)
-        postInvalidateOnAnimation()
+        // Quieto se dibuja a 30 por segundo, para no calentar; al moverse, a lo que dé la pantalla.
+        val moving = drag || pos != at.toFloat() || bounce != 0f || slide != 0f || curtain > 0f || burstAt != 0L || menuK != (if (menuOpen) 1f else 0f) || menuOpen && mscroll != mi.toFloat() || tx != wantX || ty != wantY || quiet != (if (wantQuiet) 1f else 0f) || now - nameAt < 400 || come < 2f
+        if (moving) postInvalidateOnAnimation() else postInvalidateDelayed(30)
     }
     private fun tone(o: FloatArray, c: Int, dt: Float) { val k = 1f - exp(-3.2f * dt); o[0] += (Color.red(c) / 255f - o[0]) * k; o[1] += (Color.green(c) / 255f - o[1]) * k; o[2] += (Color.blue(c) / 255f - o[2]) * k }
     private fun rgb(o: FloatArray, al: Float) = Color.argb((al * 255).toInt().coerceIn(0, 255), (o[0] * 255).toInt().coerceIn(0, 255), (o[1] * 255).toInt().coerceIn(0, 255), (o[2] * 255).toInt().coerceIn(0, 255))

@@ -1307,6 +1307,8 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
 
     private val hideCursor = Runnable { if (!kb.open && stage?.wheel?.open != true && !clicking) { lens.rest(); stage?.let { it.cursor.shown = false; it.focus.hide(); if (pro && !systemPointer) { Motor.pointer(MotorServer.LEAVE, it.display.displayId, it.screenX, it.screenY); hoverX = -1f } } } }
     private val letSleep = Runnable { stage?.keepOn(false) }
+    /** Una pantalla de PadCursor toma el control directo: el cursor no hace falta. */
+    fun tuck() { if (!kb.open) hideNow() }
     private fun hideNow() { timersAt = 0L; h.removeCallbacks(hideCursor); stage?.cursor?.shown = false; stage?.focus?.hide(); lens.rest(); stage?.keepOn(false) }
 
     /** Hubo actividad en el control: muestra el cursor, evita que se apague la pantalla y arranca la animación. */

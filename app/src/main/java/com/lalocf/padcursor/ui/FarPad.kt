@@ -99,7 +99,7 @@ class FarPad : Activity(), Choreographer.FrameCallback {
     private val down = HashSet<PadButton>()
     /** Regresa verdadero si el botón era para el otro equipo. Sin conexión, el control sigue moviendo esta pantalla. */
     private val far get() = link?.state == HidLink.State.ON && !typing
-    private fun hook() { val on = far && visible; if (on == (Pad.onRawKey != null)) return; if (on) { Pad.onRawKey = ::key; Pad.onRawMotion = ::motion; tick() } else { Pad.onRawKey = null; Pad.onRawMotion = null; down.clear(); Pad.pressed.clear() } }
+    private fun hook() { val on = far && visible; if (on == (Pad.onRawKey != null)) return; if (on) { Pad.onRawKey = ::key; Pad.onRawMotion = ::motion; PadService.instance?.tuck(); tick() } else { Pad.onRawKey = null; Pad.onRawMotion = null; down.clear(); Pad.pressed.clear() } }
     private fun key(e: KeyEvent) {
         val b = Pad.buttonOf(e) ?: run { if (Pad.dpadKey(e.keyCode, e.action == KeyEvent.ACTION_DOWN)) hat(); return }; val on = e.action == KeyEvent.ACTION_DOWN; if (e.repeatCount > 0) return; if (on) { down.add(b); Pad.pressed.add(b) } else { down.remove(b); Pad.pressed.remove(b) }; Pad.notifyChange(); val l = link ?: return
         if (!far) return

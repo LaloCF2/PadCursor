@@ -98,10 +98,11 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
             if (soft && (yaw != 0f || pitch != 0f) && vy == 0f && ms - touched > 2500) aim(0f, 0f)
             if (idle && ms - touched > 1500) { yaw += 26f * dt; pitch = ease(pitch, 12f, 1.2f); more = true }
         }
-        f.yaw = yaw; f.pitch = pitch; if (sway) { f.yaw += sin(ms / 1700f) * 9f; f.pitch += sin(ms / 2300f) * 4f; more = true } else if (!turns && !idle) { f.yaw += f.rx * 5f + f.lx * 3f; f.pitch += f.ry * 4f + f.ly * 2f }
+        val fast = more; f.yaw = yaw; f.pitch = pitch; if (sway) { f.yaw += sin(ms / 1700f) * 9f; f.pitch += sin(ms / 2300f) * 4f; more = true } else if (!turns && !idle) { f.yaw += f.rx * 5f + f.lx * 3f; f.pitch += f.ry * 4f + f.ly * 2f }
         explodeNow = ease(explodeNow, explode, 8f); f.explode = explodeNow; f.zoom = if (first) zoom else ease(f.zoom, zoom * (1f - 0.2f * explodeNow), 9f); first = false
         if (!s.busy) s.draw(copy(f), width, height) else more = true
-        if (more) { on = true; Choreographer.getInstance().postFrameCallback(this) }
+        // Si solo se mece, con 30 cuadros por segundo basta y gasta la mitad.
+        if (more) { on = true; if (fast || explodeNow != explode) Choreographer.getInstance().postFrameCallback(this) else Choreographer.getInstance().postFrameCallbackDelayed(this, 26) }
     }
     /** Como se ve en este momento, para guardarlo como foto. */
     fun snap() = copy(now)

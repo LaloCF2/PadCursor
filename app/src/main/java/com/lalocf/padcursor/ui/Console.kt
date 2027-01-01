@@ -131,14 +131,14 @@ class Console : Activity() {
     // ---- Descanso: el control girando y la hora
     fun rest(on: Boolean) {
         if (on == resting) return; resting = on; scene.calm(on)
-        if (on) { val p = Pad3D(this, Prefs.color).apply { turns = true; idle = true; zoom = 1.25f; pitch = 12f; alpha = 0f; isClickable = false }; turning = p; root.addView(p, FrameLayout.LayoutParams(-1, -1).apply { topMargin = root.height / 12; bottomMargin = root.height / 9 }); p.animate().alpha(1f).setDuration(700).start() }
+        if (on) { val p = Pad3D(this, Prefs.color).apply { turns = true; idle = true; zoom = 1.18f; pitch = 12f; alpha = 0f; isClickable = false }; turning = p; root.addView(p, FrameLayout.LayoutParams(-1, -1).apply { topMargin = root.height / 5; bottomMargin = root.height / 11 }); p.animate().alpha(1f).setDuration(700).start() }
         else turning?.let { p -> turning = null; p.animate().alpha(0f).setDuration(220).withEndAction { root.removeView(p) }.start() }
     }
     private val beat = object : Runnable { override fun run() { root.postDelayed(this, 5000); scene.invalidate(); if (Prefs.consoleRest && !resting && field == null && hello == null && !scene.menuOpen && SystemClock.uptimeMillis() - restAt > 75_000) rest(true) } }
 
     // ---- Control
     private val hooks: Pair<(KeyEvent) -> Unit, (MotionEvent) -> Unit> = ::key to ::motion
-    private fun hook() { if (shown && field == null) { Pad.onRawKey = hooks.first; Pad.onRawMotion = hooks.second } else { if (Pad.onRawKey === hooks.first) { Pad.onRawKey = null; Pad.onRawMotion = null }; Pad.pressed.clear() } }
+    private fun hook() { if (shown && field == null) { Pad.onRawKey = hooks.first; Pad.onRawMotion = hooks.second; PadService.instance?.tuck() } else { if (Pad.onRawKey === hooks.first) { Pad.onRawKey = null; Pad.onRawMotion = null }; Pad.pressed.clear() } }
     override fun onResume() { super.onResume(); shown = true; leaving = false; window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); window.insetsController?.apply { systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsets.Type.systemBars()) }; if (loaded) { sort(); scene.restore() }; Pad.refreshDevices(); hook(); restAt = SystemClock.uptimeMillis(); root.postDelayed(beat, 5000); scene.changed(); PadService.instance?.watched(true) }
     override fun onPause() { shown = false; hook(); held = 0; root.removeCallbacks(beat); root.removeCallbacks(again); rest(false); awayAt = SystemClock.uptimeMillis(); PadService.instance?.watched(false); Stats.save(); super.onPause() }
     override fun onDestroy() { fx.close(); covers.close(); super.onDestroy() }
