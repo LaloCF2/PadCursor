@@ -90,7 +90,7 @@ class TouchPlayer(private val sv: PadService) : Choreographer.FrameCallback {
         spots = l.associateBy { it.key }; down.clear(); via.clear(); deep.clear()
     }
     fun stop() { if (lag >= 0) Report.note("Retraso de los botones: ${Math.round(lag)} ms, ${if (direct) "directo" else "por gestos"}"); loops.values.forEach { h.removeCallbacks(it) }; loops.clear(); if (ids.isNotEmpty()) fingers?.clear(); ids.clear(); spots = emptyMap(); fingers = null; looking = false }
-    fun has(k: String) = k in spots || spots.keys.any { it.startsWith("$k^") }
+    fun has(k: String) = k in spots || spots.keys.any { it.startsWith("$k^") || it.endsWith("^$k") }
 
     private fun px(p: Spot) = sv.stage!!.let { (p.x * it.w).coerceIn(3f, it.w - 4f) + it.offX }
     private fun py(p: Spot) = sv.stage!!.let { (p.y * it.h).coerceIn(3f, it.h - 4f) + it.offY }

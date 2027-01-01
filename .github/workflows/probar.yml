@@ -16,9 +16,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, rama: capturas, corta: 'xbox_solido_pintura' }
-          - { api: 34, rama: capturas34b, corta: 'xbox_capas_pintura_capas' }
-          - { api: 36, rama: capturas36, corta: 'xbox_copiado_siguiente_trucos_pintura' }
+          - { api: 34, rama: capturas, corta: 'xbox_cambiados_capas_capas' }
+          - { api: 34, rama: capturas34b, corta: 'xbox_capas_capas_memoria_capas' }
+          - { api: 36, rama: capturas36, corta: 'xbox_copiado' }
     timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
