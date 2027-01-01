@@ -49,7 +49,7 @@ object PerPad {
     fun setAddress(id: String, v: String) = sp.edit().putString("mac_$id", v).apply()
     fun clear() = sp.edit().clear().apply()
     fun export() = JSONObject().also { j -> sp.all.forEach { (k, v) -> if (v is String && k != "ahora" && !k.startsWith("mac_")) j.put(k, v) } }
-    fun import(j: JSONObject) { val e = sp.edit(); for (k in j.keys()) if (k == "orden" || k.startsWith("c_") || k.startsWith("nombre_") || k.startsWith("fw_")) e.putString(k, j.optString(k).take(40_000)); e.apply() }
+    fun import(j: JSONObject) { val e = sp.edit(); for (k in j.keys()) if (k == "orden" || k.startsWith("c_") || k.startsWith("nombre_") || k.startsWith("fw_")) e.putString(k, j.optString(k).take(400_000)); e.apply() }
 
     // ---- Versión interna, para no preguntarla cada vez
     fun firmware(id: String) = sp.getString("fw_$id", null)

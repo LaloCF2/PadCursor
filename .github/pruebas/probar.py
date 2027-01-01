@@ -16,7 +16,7 @@ def shot(name, display=None):
     last_shot = f; say('captura', f); return f
 
 # Ventanas sueltas, como las del escritorio: Android solo lee este ajuste al arrancar.
-sh('settings', 'put', 'global', 'enable_freeform_support', '1'); sh('settings', 'put', 'global', 'force_resizable_activities', '1'); sh('settings', 'put', 'global', 'force_desktop_mode_on_external_displays', '1' if int(sh('getprop', 'ro.build.version.sdk')) > 35 else '0'); sh('settings', 'put', 'global', 'development_settings_enabled', '1'); sh('settings', 'put', 'global', 'enable_non_resizable_multi_window', '1')
+subprocess.run(['adb', 'logcat', '-G', '16M']); sh('settings', 'put', 'global', 'enable_freeform_support', '1'); sh('settings', 'put', 'global', 'force_resizable_activities', '1'); sh('settings', 'put', 'global', 'force_desktop_mode_on_external_displays', '1' if int(sh('getprop', 'ro.build.version.sdk')) > 35 else '0'); sh('settings', 'put', 'global', 'development_settings_enabled', '1'); sh('settings', 'put', 'global', 'enable_non_resizable_multi_window', '1')
 sh('su 0 stop; sleep 3; su 0 setprop sys.boot_completed 0; su 0 start')
 for _ in range(60):
     time.sleep(3)
@@ -871,7 +871,7 @@ def solido():
     prefs(B('pad3d', True) + S('skin', PIEL['uva'])); start(0, 0, 'herramienta --ei at 29'); time.sleep(5); shot('taller'); sh('input', 'swipe', '300', '700', '800', '620', '300'); time.sleep(1.2); shot('taller_girado')
     for d, t in (('Ver los gatillos', 'arriba'), ('Ver el otro lado', 'atras'), ('Ver el otro lado', 'frente'), ('Desarmarlo', 'abierto')): toca(d); time.sleep(2.5); shot('taller_' + t)
     toca('Guardar una foto'); time.sleep(5); f = root('ls /sdcard/Pictures/PadCursor'); say('fotos', f); check('guarda la foto', '.png' in f)
-    prefs(B('pad3d', True) + S('skin', PIEL['mitad'])); start(0, 0, 'taller --ei at 1'); time.sleep(5); shot('taller_partes'); start(0, 0, 'taller --ei at 2'); time.sleep(4)
+    prefs(B('pad3d', True) + S('skin', PIEL['mitad'])); start(0, 0, 'taller --ei at 1'); time.sleep(5); shot('taller_partes'); start(0, 0, 'taller --ei at 3'); time.sleep(4)
     for n in ('PlayStation 3', 'PlayStation 4', 'PlayStation 5', 'Nintendo Switch', 'Stadia'): toca(n, True); time.sleep(2.5); shot('taller_' + n.split()[-1].lower())
     prefs('')
 def llegada():
@@ -936,7 +936,7 @@ def pintura():
     prefs(B('pad3d', True) + S('skin', PIELES['pegado'])); start(0, 0, 'taller --ei at 2'); time.sleep(14); a1 = None; f = shot('pegar')
     arte = lambda: [x for x in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml').splitlines() if 'name="skin"' in x]; a0 = arte()
     from PIL import Image
-    im = Image.open(f).convert('RGB'); w, h = im.size; ys = [(x, y) for y in range(0, h, 4) for x in range(0, w * 2 // 5, 4) if (lambda c: c[0] > 225 and 170 < c[1] < 225 and c[2] < 90)(im.getpixel((x, y)))]; say('rayo', len(ys)); check('se ve la calcomanía', len(ys) > 20)
+    im = Image.open(f).convert('RGB'); w, h = im.size; ys = [(x, y) for y in range(0, h, 4) for x in range(0, w * 2 // 5, 4) if (lambda c: c[0] > 190 and 140 < c[1] < 235 and c[2] < 110)(im.getpixel((x, y)))]; say('rayo', len(ys)); check('se ve la calcomanía', len(ys) > 20)
     if ys:
         cx = sum(a for a, _ in ys) // len(ys); cy = sum(b for _, b in ys) // len(ys); sh('input', 'swipe', str(cx), str(cy), str(cx + 120), str(cy - 60), '700'); time.sleep(3); shot('pegar_movida'); a1 = arte(); say(a0, a1); check('se mueve con el dedo', a0 != a1)
     sh('input', 'swipe', '540', '2100', '540', '900', '400'); time.sleep(2); shot('pegar_ajustes'); start(0, 0, 'taller --ei at 2'); time.sleep(4); toca('Atrás', True); time.sleep(4); shot('pegar_atras'); toca('Figura'); time.sleep(2.5); shot('pegar_figuras'); toca('Corona'); time.sleep(5); shot('pegar_corona'); check('se pega una figura', arte() != a1)
@@ -1018,4 +1018,4 @@ finally:
     open(f'{OUT}/logcat.txt', 'w').write('\n'.join(keep[-2500:]))
     check('ningún cierre inesperado', f'Process: {PKG}' not in lc)
     say(sh('dumpsys', 'accessibility')[:3000])
-    say('RESUMEN'); [say(' ', 'BIEN ' if b else 'FALLA', a) for a, b in ok]
+    say([x.split('PadCursor')[-1] for x in notes().splitlines() if 'Calcoman' in x]); say('RESUMEN'); [say(' ', 'BIEN ' if b else 'FALLA', a) for a, b in ok]

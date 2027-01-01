@@ -607,7 +607,7 @@ object Prefs {
             for (k in j.keys()) {
                 if (!take(k) || k.length > 200) continue; val a = j.optJSONArray(k) ?: continue
                 when (a.optString(0)) {
-                    "b" -> putBoolean(k, a.optBoolean(1)); "i" -> putInt(k, a.optInt(1)); "f" -> putFloat(k, a.optDouble(1).toFloat()); "s" -> putString(k, a.optString(1).take(20_000))
+                    "b" -> putBoolean(k, a.optBoolean(1)); "i" -> putInt(k, a.optInt(1)); "f" -> putFloat(k, a.optDouble(1).toFloat()); "s" -> putString(k, a.optString(1).take(200_000))
                     "l" -> a.optJSONArray(1)?.let { l -> putStringSet(k, (0 until l.length()).map { l.optString(it) }.toSet()) }
                 }
             }

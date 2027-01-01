@@ -119,7 +119,7 @@ fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
     fun model() = pad.kind ?: Pad.kind
 
     // ---- Calcomanías: se arrastran sobre el control, y con dos dedos se agrandan y se giran.
-    fun setArt(l: List<Sticker>, pick: Int = held) { held = pick.coerceAtMost(l.size - 1); wear(PadSkin.now.copy(art = l)) }
+    fun setArt(l: List<Sticker>, pick: Int = held) { com.lalocf.padcursor.core.Report.note("Calcomanías: ${l.size}"); held = pick.coerceAtMost(l.size - 1); wear(PadSkin.now.copy(art = l)) }
     fun change(f: (Sticker) -> Sticker, live: Boolean = false) { val s = draft ?: PadSkin.now; val o = s.art.getOrNull(held) ?: return; val n = s.copy(art = s.art.toMutableList().also { it[held] = f(o) }); if (live) { draft = n; pad.skin = n; box.invalidate() } else wear(n) }
     fun paste(s: Sticker) { val l = PadSkin.now.art; if (l.size >= Sticker.MOST) { Toast.makeText(this, "Ya van ${Sticker.MOST} calcomanías, quita una para poner otra", Toast.LENGTH_SHORT).show(); return }; setArt(l + s.copy(back = behind, y = if (behind) 130f else s.y), l.size); fill() }
     var px = 0f; var py = 0f; var sx = 0f; var sy = 0f; var span = 0f; var ang = 0f; var still = true; var grabbed = false
