@@ -11,8 +11,8 @@ android {
         applicationId = "com.lalocf.padcursor"
         minSdk = 34          // Android 14: primera versión que entrega los joysticks a un servicio en segundo plano
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.9.0"
+        versionCode = 10
+        versionName = "1.0.0"
     }
 
     val store = System.getenv("PADCURSOR_KEYSTORE")

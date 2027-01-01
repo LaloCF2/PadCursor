@@ -40,7 +40,7 @@ enum class Feel(val title: String, val ms: Long, val force: Float) {
 }
 
 enum class LightMode(val title: String) { CURSOR("Color del cursor"), FIXED("Color fijo"), APP("Color de la app abierta"), BATTERY("Según la batería"), OFF("Apagada"), SYSTEM("No tocarla") }
-enum class LightEffect(val title: String) { STILL("Fija"), BREATH("Respirar"), RAINBOW("Arcoíris"), MOVE("Sigue al joystick"), CLICK("Destello al hacer clic"), HEART("Latido"), CANDLE("Vela"), PATROL("Patrulla") }
+enum class LightEffect(val title: String) { STILL("Fija"), BREATH("Respirar"), RAINBOW("Arcoíris"), MOVE("Sigue al joystick"), CLICK("Destello al hacer clic"), HEART("Latido"), CANDLE("Vela"), PATROL("Patrulla"), DUO("Entre dos colores"), AURORA("Aurora"), FIRE("Fuego"), SEA("Mar"), STORM("Tormenta"), NEON("Letrero de neón") }
 /** Forma en que responde el joystick; CUSTOM = movida a mano. */
 enum class Touchy(val title: String, val note: String, val curve: Float, val smooth: Float, val accel: Float, val snap: Float) {
     PRECISE("Preciso", "Lento al centro, para botones chiquitos.", 2.7f, 1.15f, 0f, 0.35f), EVEN("Equilibrado", "El de siempre.", 2f, 1f, 0f, 0f),
@@ -281,6 +281,8 @@ object Prefs {
     var lightMode by E(LightMode.values(), LightMode.CURSOR)
     var lightEffect by E(LightEffect.values(), LightEffect.STILL)
     var lightColor by I(0xFF2F9BFF.toInt())
+    /** El otro color del efecto entre dos. */
+    var lightColor2 by I(0xFFC040FF.toInt())
     var lightPower by F(0.8f)
     var player by I(1)
     var lightSpeed by F(1f)

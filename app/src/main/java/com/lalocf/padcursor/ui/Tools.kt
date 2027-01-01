@@ -81,14 +81,20 @@ fun MainActivity.toolTiles(): View {
     val k = kit; val out = k.col()
     fun tile(t: Tool) = k.row(FrameLayout(this).apply { background = k.shape(withAlpha(pal.accent, if (pal.dark) 0.2f else 0.16f), 15); addView(k.icon(t.icon, pal.accentText, 23), FrameLayout.LayoutParams(k.dp(23), k.dp(23), Gravity.CENTER)); layoutParams = LinearLayout.LayoutParams(k.dp(44), k.dp(44)) },
         k.col(k.ellipsized(k.text(t.title, 15.5, face = Fonts.bold), 2)).apply { addView(k.ellipsized(k.text(t.state(), 13.5, pal.soft)), k.lp(top = 2)); layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = k.dp(11) } }).apply {
-        background = k.pressable(k.shape(pal.panel, 22), 22); setPadding(k.dp(12), k.dp(12), k.dp(10), k.dp(12)); minimumHeight = k.dp(74); isClickable = true; isFocusable = true; setOnClickListener { tool(t) }
+        background = k.pressable(k.shape(pal.panel, 22), 22); setPadding(k.dp(12), k.dp(12), k.dp(10), k.dp(12)); minimumHeight = k.dp(74); isClickable = true; isFocusable = true; setOnClickListener { used(t); tool(t) }
     }
+    // Lo que más se abre va arriba, sin que haya que acomodarlo.
+    val most = toolUse().entries.filter { it.value >= 2 }.sortedByDescending { it.value }.mapNotNull { e -> Tool.values().firstOrNull { it.name == e.key } }.take(4)
+    if (most.size >= 2) { out.addView(k.text("Las que más usas", 15.5, pal.soft, Fonts.bold), k.lp()); out.addView(Grid(this, k.dp(152), k.dp(10), 4).apply { most.forEach { addView(tile(it)) } }, k.lp(top = 10)) }
     ToolGroup.values().forEachIndexed { i, g ->
-        out.addView(k.text(g.title, 15.5, pal.soft, Fonts.bold), k.lp(top = if (i == 0) 0 else 18))
+        out.addView(k.text(g.title, 15.5, pal.soft, Fonts.bold), k.lp(top = if (i == 0 && most.size < 2) 0 else 18))
         out.addView(Grid(this, k.dp(152), k.dp(10), 4).apply { Tool.values().filter { it.group == g }.forEach { addView(tile(it)) } }, k.lp(top = 10))
     }
     return out
 }
+private fun toolUse(): Map<String, Int> = Prefs.words("usos").split(',').mapNotNull { val p = it.split('='); p.getOrNull(1)?.toIntOrNull()?.let { n -> p[0] to n } }.toMap()
+/** Cuenta cuántas veces se abre cada una. Lo viejo va pesando menos. */
+private fun used(t: Tool) { val m = toolUse().toMutableMap(); m[t.name] = (m[t.name] ?: 0) + 1; if (m.values.sum() > 60) for (k in m.keys.toList()) m[k] = m[k]!! * 2 / 3; Prefs.setWords("usos", m.filter { it.value > 0 }.entries.joinToString(",") { "${it.key}=${it.value}" }) }
 private fun MainActivity.say(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
 fun MainActivity.tool(t: Tool) {

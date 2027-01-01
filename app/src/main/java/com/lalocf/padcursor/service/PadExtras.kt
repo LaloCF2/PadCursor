@@ -152,7 +152,7 @@ class PadExtras(private val s: PadService) {
     private val now3 = FloatArray(3); private val goal = FloatArray(3)
     private var settle = 0; private var nudge = 0; private var sentPlayer = -1
     private var flashAt = 0L; private var lastUse = SystemClock.uptimeMillis(); private var energy = 0f
-    private var flame = 0.8f
+    private var flame = 0.8f; private var boltAt = 0L
     private fun beat(t: Float, at: Float) = (1f - abs(t - at) / 0.14f).coerceIn(0f, 1f)
     private val tick = Runnable { light() }
 
@@ -182,6 +182,12 @@ class PadExtras(private val s: PadService) {
             LightEffect.HEART -> { val t = (now * sp / 1000f) % 1.3f; k *= 0.25f + 0.75f * maxOf(beat(t, 0.16f), beat(t, 0.46f) * 0.8f) }
             LightEffect.CANDLE -> { flame += ((0.55f + Math.random().toFloat() * 0.45f) - flame) * 0.45f; k *= flame }
             LightEffect.PATROL -> if (Prefs.lightMode != LightMode.OFF) c = if ((now * sp / 420f).toLong() % 2 == 0L) Color.RED else Color.BLUE
+            LightEffect.DUO -> if (Prefs.lightMode != LightMode.OFF) c = com.lalocf.padcursor.ui.mix(c, Prefs.lightColor2, 0.5f + 0.5f * sin(now / 1300.0 * sp).toFloat())
+            LightEffect.AURORA -> if (Prefs.lightMode != LightMode.OFF) { val t = now / 1000.0 * sp; c = Color.HSVToColor(floatArrayOf((190f + 62f * sin(t * 0.37).toFloat() + 46f * sin(t * 0.91 + 1.3).toFloat() + 360f) % 360f, 1f, 1f)); k *= 0.62f + 0.38f * sin(t * 0.7).toFloat() }
+            LightEffect.FIRE -> if (Prefs.lightMode != LightMode.OFF) { flame += (Math.random().toFloat() - flame) * 0.5f; c = Color.HSVToColor(floatArrayOf(4f + 30f * flame, 1f, 1f)); k *= 0.45f + 0.55f * flame }
+            LightEffect.SEA -> if (Prefs.lightMode != LightMode.OFF) { val t = now / 1000.0 * sp; val w = 0.5f + 0.5f * sin(t * 0.9 + 0.8 * sin(t * 0.31)).toFloat(); c = Color.HSVToColor(floatArrayOf(226f - 46f * w, 1f - 0.18f * w, 1f)); k *= 0.35f + 0.65f * w }
+            LightEffect.STORM -> if (Prefs.lightMode != LightMode.OFF) { if (now > boltAt + 420) boltAt = now + (900 + Math.random() * 5200 / sp).toLong(); val e = now - boltAt; val on = e in 0..70 || e in 140..230 || e in 260..420; if (on) { c = 0xFFDDE8FF.toInt(); k = Prefs.lightPower * (if (e > 260) 1f - (e - 260) / 160f else 1f) } else { c = 0xFF2030C0.toInt(); k *= 0.28f + 0.08f * sin(now / 900.0).toFloat() } }
+            LightEffect.NEON -> { val t = (now * sp).toLong(); val s = t / 90; val bad = t % 4200 < 620 && (s * 7919 % 13) < 6; k *= if (bad) 0.12f else 0.94f + 0.06f * sin(now / 40.0).toFloat() }
             LightEffect.STILL -> {}
         }
         if (now < alarmTo && preview == null) {
@@ -204,7 +210,7 @@ val off = c == Color.BLACK; glow.mix(now, if (off) Prefs.lightColor else c, if (
         val alarmed = now < alarmTo && preview == null && Pad.hasLight
         val lively = !alarmed && preview == null && Pad.hasLight && glow.busy(now)
         val effect = alarmed || lively || !Pad.saving && Pad.hasLight && Prefs.lightMode != LightMode.OFF && when (Prefs.lightEffect) {
-            LightEffect.BREATH, LightEffect.RAINBOW, LightEffect.HEART, LightEffect.CANDLE, LightEffect.PATROL -> true; LightEffect.MOVE -> energy > 0f || now - lastUse < 300; LightEffect.CLICK -> now - flashAt < 420; else -> false }
+            LightEffect.BREATH, LightEffect.RAINBOW, LightEffect.HEART, LightEffect.CANDLE, LightEffect.PATROL, LightEffect.DUO, LightEffect.AURORA, LightEffect.FIRE, LightEffect.SEA, LightEffect.STORM, LightEffect.NEON -> true; LightEffect.MOVE -> energy > 0f || now - lastUse < 300; LightEffect.CLICK -> now - flashAt < 420; else -> false }
         runCatching {
             if (sessionFor != d.id || session == null) { endLight(); session = d.lightsManager.openSession(); sessionFor = d.id }
             val before = goal.copyOf(); aim(now)
@@ -212,7 +218,7 @@ val off = c == Color.BLACK; glow.mix(now, if (off) Prefs.lightColor else c, if (
             if (!before.contentEquals(goal)) settle = 0
             // Se acerca al color nuevo en pocos pasos: se ve como un desvanecido.
             val k = if (effect || far < 0.02f) 1f else 0.5f
-            if (alarmed || lively || Prefs.lightEffect == LightEffect.PATROL && effect) goal.copyInto(now3)
+            if (alarmed || lively || (Prefs.lightEffect == LightEffect.PATROL || Prefs.lightEffect == LightEffect.STORM || Prefs.lightEffect == LightEffect.NEON) && effect) goal.copyInto(now3)
             for (i in 0..2) now3[i] += (goal[i] - now3[i]) * k
             if (far >= 0.004f || settle < SETTLE.size || Prefs.player != sentPlayer) send(d)
             when {
@@ -379,6 +385,6 @@ val off = c == Color.BLACK; glow.mix(now, if (off) Prefs.lightColor else c, if (
         private const val IDLE = 20_000L
         private const val STEP = 75L
         private val SETTLE = longArrayOf(110, 160, 300, 700, 1600)
-        val COLORS = listOf(0xFFFF8A1F, 0xFFFFC928, 0xFF45C36A, 0xFF1FC7C1, 0xFF2F9BFF, 0xFF3D4BFF, 0xFF9A4DFF, 0xFFFF5CA8, 0xFFF0483E, 0xFFFFFFFF).map { it.toInt() }
+        val COLORS = listOf(0xFFFF8A1F, 0xFFFFC928, 0xFF45C36A, 0xFF1FC7C1, 0xFF2F9BFF, 0xFF3D4BFF, 0xFF9A4DFF, 0xFFFF5CA8, 0xFFF0483E, 0xFFFFFFFF, 0xFFB6FF2E, 0xFF2EFF9A, 0xFF8FD3FF, 0xFFC9A0FF, 0xFFFF3DDC, 0xFFFF9E80).map { it.toInt() }
     }
 }

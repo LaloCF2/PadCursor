@@ -453,6 +453,7 @@ addEventListener('keydown',e=>{if(!['Control','Shift','Alt','Meta'].includes(e.k
 if(location.hash=='#rojo'){document.body.style.background='#d01010';t.style.display='none'}
 if(['#son','#cine','#golpes','#sonido'].includes(location.hash)){const s=8000*120,b=new DataView(new ArrayBuffer(44+s)),w=(o,x)=>[...x].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));w(0,'RIFF');b.setUint32(4,36+s,1);w(8,'WAVEfmt ');b.setUint32(16,16,1);b.setUint16(20,1,1);b.setUint16(22,1,1);b.setUint32(24,8000,1);b.setUint32(28,8000,1);b.setUint16(32,1,1);b.setUint16(34,8,1);w(36,'data');b.setUint32(40,s,1);for(let i=0;i<s;i++)b.setUint8(44+i,128+(location.hash=='#sonido'?(q=>q<4000?(Math.random()*2-1)*(20+70*q/4000):q>=12800&&q<16000?60*Math.exp(-(q-12800)/900)*(Math.sin(i*.691)+.5*Math.sin(i*1.9)):0)(i%25600):location.hash=='#golpes'?(i%6400<700?(Math.random()*2-1)*(Math.floor(i/6400)%3==0?110:22)*(1-(i%6400)/700):0):(i%40<20?6:-6)));
 const a=new Audio(URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'})));addEventListener('touchend',()=>{a.play();const m=navigator.mediaSession;m.metadata=new MediaMetadata({title:'Prueba'});m.setActionHandler('seekto',e=>{a.currentTime=e.seekTime;put({n:'seekto',v:e.seekTime})});m.setActionHandler('seekforward',()=>put({n:'mas'}));for(const n of ['play','pause'])a.addEventListener(n,()=>put({n}));setInterval(()=>{if(a.duration)m.setPositionState({duration:a.duration,position:a.currentTime});put({n:'pos',v:a.currentTime})},500)},{once:true})}
+if(location.hash=='#vida'){t.style.display='none';document.body.style.background='#101418';const v=document.createElement('div');v.style.cssText='position:absolute;left:12%;top:16%;width:60%;height:16px;background:#20e040';document.body.append(v);const r=document.createElement('div');r.style.cssText='position:fixed;inset:0;border:70px solid #e01010;display:none;pointer-events:none';document.body.append(r);addEventListener('touchend',()=>{for(const[a,w]of[[2e3,48],[5e3,27],[8e3,9],[15e3,45]])setTimeout(()=>{v.style.width=w+'%'},a);setTimeout(()=>{r.style.display='block';setTimeout(()=>r.style.display='none',350)},19e3)},{once:true})}
 if(location.hash=='#cine'){addEventListener('touchend',()=>{document.documentElement.requestFullscreen()},{once:true})}
 t.oninput=()=>put({n:'texto',v:t.value});const di=()=>{if(innerWidth)put({n:'lista',w:innerWidth*k,h:innerHeight*k,y:Math.round((screen.height-innerHeight)*k)})};di();setTimeout(di,900)</script>"""
 CH = 'com.android.chrome'
@@ -923,6 +924,80 @@ def lejos():
     """Pantalla para manejar otro equipo. El emulador no tiene con quién conectarse."""
     for p in ('BLUETOOTH_CONNECT', 'BLUETOOTH_ADVERTISE'): sh('pm', 'grant', PKG, 'android.permission.' + p)
     start(0, 0, 'herramienta --ei at 33'); time.sleep(4); shot('lejos'); say([x for x in notes().splitlines() if 'Otro equipo' in x][-4:]); check('se abre la pantalla de otro equipo', 'FarPad' in act())
+PIELES = dict(
+    dibujo='150f33,GLOSS,a04bff,GALAXY;150f33,GLOSS,a04bff,GALAXY;150f33,GLOSS,a04bff,GALAXY;150f33,GLOSS,a04bff,GALAXY;efe6ff,GLOSS,efe6ff,SOLID;2a1f52,MATTE,2a1f52,SOLID;1;STILL;',
+    pegado='23262f,MATTE,23262f,SOLID;23262f,MATTE,23262f,SOLID;15171d,MATTE,15171d,SOLID;2e323d,MATTE,2e323d,SOLID;e8eaf0,GLOSS,e8eaf0,SOLID;3a3f4c,MATTE,3a3f4c,SOLID;1;STILL;if,cmF5bw,110.0,185.0,70.0,-15.0,ffffd02e,1|tf,TEFMTw,290.0,190.0,90.0,12.0,ff35c2ff,1|ib,Y2FsYXZlcmE,200.0,130.0,110.0,0.0,fff4f6fc,1')
+def pintura():
+    """Diseños nuevos, pintar por partes, calcomanías que se arrastran y fondo de pantalla vivo."""
+    global pad
+    prefs(B('pad3d', True) + S('skin', PIELES['dibujo'])); start(0, 0, 'herramienta --ei at 29'); time.sleep(16); shot('pinta_listos'); fallo = [l for l in notes().splitlines() if '3D' in l]; say('3D', fallo[-4:]); check('las pinturas nuevas se dibujan', not fallo)
+    for f in ('Degradados', 'Con dibujo', 'Especiales', 'Que se mueven'): toca(f, True); time.sleep(9); shot('pinta_' + f.split()[-1].lower())
+    start(0, 0, 'taller --ei at 1'); time.sleep(14); shot('pinta_partes'); sh('input', 'swipe', '540', '2100', '540', '700', '400'); time.sleep(10); shot('pinta_partes2'); sh('input', 'swipe', '540', '2100', '540', '900', '400'); time.sleep(6); shot('pinta_partes3')
+    prefs(B('pad3d', True) + S('skin', PIELES['pegado'])); start(0, 0, 'taller --ei at 2'); time.sleep(6); f = shot('pegar')
+    arte = lambda: [x for x in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml').splitlines() if 'name="skin"' in x]; a0 = arte()
+    from PIL import Image
+    im = Image.open(f).convert('RGB'); w, h = im.size; ys = [(x, y) for y in range(0, h, 4) for x in range(0, w, 4) if (lambda c: c[0] > 225 and 170 < c[1] < 225 and c[2] < 90)(im.getpixel((x, y)))]; say('rayo', len(ys)); check('se ve la calcomanía', len(ys) > 20)
+    if ys:
+        cx = sum(a for a, _ in ys) // len(ys); cy = sum(b for _, b in ys) // len(ys); sh('input', 'swipe', str(cx), str(cy), str(cx + 120), str(cy - 60), '700'); time.sleep(3); shot('pegar_movida'); a1 = arte(); say(a0, a1); check('se mueve con el dedo', a0 != a1)
+    sh('input', 'swipe', '540', '2100', '540', '900', '400'); time.sleep(2); shot('pegar_ajustes'); start(0, 0, 'taller --ei at 2'); time.sleep(4); toca('Atrás', True); time.sleep(4); shot('pegar_atras'); toca('Figura'); time.sleep(2.5); shot('pegar_figuras'); toca('Corona'); time.sleep(5); shot('pegar_corona'); check('se pega una figura', arte() != a1)
+    start(0, 0, 'fondo'); time.sleep(5); shot('fondo_hoja'); sh('input', 'swipe', '540', '2100', '540', '900', '400'); time.sleep(2); shot('fondo_hoja2')
+    sh('am', 'start', '-a', 'android.service.wallpaper.CHANGE_LIVE_WALLPAPER', '--ecn', 'android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT', f'{PKG}/.wall.PadWallpaper'); time.sleep(8); shot('fondo_ver')
+    for t in ('Set wallpaper', 'SET WALLPAPER', 'Set Wallpaper'):
+        if toca(t): break
+    time.sleep(2); shot('fondo_donde'); toca('Home screen', True) or toca('Home and lock screens', True); time.sleep(4); sh('input', 'keyevent', 'HOME'); time.sleep(5); shot('fondo_puesto'); d = sh('dumpsys', 'wallpaper'); check('queda de fondo', 'PadWallpaper' in d)
+    pad.axis(rx=.9, lx=.9); time.sleep(1); shot('fondo_mueve'); pad.axis(rx=0, lx=0); c0 = cpu(); time.sleep(10); say('fondo visible', c0, cpu()); ajustes(); time.sleep(3); c0 = cpu(); time.sleep(10); say('fondo tapado', c0, cpu()); check('el 3D sigue bien', not [l for l in notes().splitlines() if 'Dibujo 3D' in l]); prefs('')
+def consola2():
+    """Colecciones, ficha del juego y música del modo consola."""
+    sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); sh('pm', 'grant', PKG, 'android.permission.READ_MEDIA_IMAGES')
+    sh('mkdir', '-p', '/sdcard/Pictures/Screenshots'); sh('screencap', '-p', '/sdcard/Pictures/Screenshots/Screenshot_20270101_100000_Settings.png'); sh('screencap', '-p', '/sdcard/Pictures/Screenshots/Screenshot_20270101_100100_Settings.png'); sh('content', 'call', '--uri', 'content://media', '--method', 'scan_volume', '--arg', 'external_primary'); time.sleep(3)
+    prefs(B('pad3d', False) + B('consoleRest', False) + '<set name="consoleGames"><string>com.android.settings</string><string>com.android.chrome</string></set>' + S('txt_musicaConsola', 'ambiente') + S('txt_colecciones', '[{&quot;id&quot;:&quot;g1&quot;,&quot;nombre&quot;:&quot;Con amigos&quot;,&quot;juegos&quot;:[&quot;com.android.settings&quot;]},{&quot;id&quot;:&quot;g2&quot;,&quot;nombre&quot;:&quot;Ritmo&quot;,&quot;juegos&quot;:[]}]')); ajustes(); time.sleep(12)
+    start(0, 0, 'herramienta --ei at 32'); time.sleep(1.5); toca('Abrir'); time.sleep(6); shot('consola_repisas'); pad.tap('RB'); time.sleep(1.2); shot('consola_coleccion'); pad.tap('SELECT'); time.sleep(3.5); shot('ficha'); pad.tap('X'); time.sleep(2); shot('ficha_captura'); pad.tap('B'); time.sleep(.6); pad.tap('B'); time.sleep(1)
+    pad.tap('X'); time.sleep(1); shot('coleccion_opciones'); pad.dpad(0, 1); pad.dpad(0, 1); pad.dpad(0, 1); pad.tap('A'); time.sleep(1); shot('coleccion_menu'); pad.tap('B'); time.sleep(.8); pad.tap('START'); time.sleep(1); shot('consola_menu2'); pad.tap('B')
+    m = [x for x in notes().splitlines() if 'Música de consola' in x]; say('música', m, [l for l in sh('dumpsys', 'audio').splitlines() if PKG in l and 'started' in l][:3]); check('la música de fondo suena', not m and any(PKG in l or 'state:started' in l for l in sh('dumpsys', 'audio').splitlines()))
+    sh('wm', 'user-rotation', 'lock', '0'); start(0, 0, 'herramienta --ei at 33'); prefs('')
+def capas():
+    """Gatillo de dos pasos y segunda capa: en un juego con mando y en uno que solo se toca."""
+    global pad, node
+    if not isinstance(pad, Ds4): quita(); pad = Ds4()
+    prefs(FIJOS + B('swaps', True) + S('swap_com.android.settings', 'layer=LB;^A&gt;Y;^X&gt;UP;!RT&gt;RB;at=0.85;rate=14')); time.sleep(4); ajustes0(); time.sleep(4)
+    nodo = lambda: next((x.splitlines()[0].split(':')[1].strip() for x in sh('getevent', '-i').split('add device')[1:] if 'PadCursor Gamepad' in x), ''); node = nodo(); say('nodo', node); check('el juego recibe el control con capas', node)
+    def lee(f): ajustes0(); time.sleep(3); g = subprocess.Popen(['adb', 'shell', 'timeout', '4', 'getevent', '-l', nodo()], stdout=subprocess.PIPE, text=True); time.sleep(.8); f(); o = g.communicate(timeout=20)[0]; return [l.split()[-3:] for l in o.splitlines() if 'SYN' not in l]
+    hay = lambda o, *n: any(x[1] in n and x[2] == 'DOWN' for x in o); A = ('BTN_GAMEPAD', 'BTN_SOUTH', 'BTN_A'); Y = ('BTN_WEST', 'BTN_NORTH', 'BTN_Y', 'BTN_X'); LB = ('BTN_TL',); RB = ('BTN_TR',)
+    o = lee(lambda: pad.tap('A')); say('A', o); check('A sola sigue siendo A', hay(o, *A))
+    o = lee(lambda: (pad.down('LB'), time.sleep(.15), pad.tap('A'), pad.up('LB'))); say('LB+A', o); check('con LB, A es otro botón', hay(o, *Y) and not hay(o, *A) and not hay(o, *LB))
+    o = lee(lambda: pad.tap('LB')); say('LB', o); check('LB sola sigue sirviendo', hay(o, *LB))
+    def jala(v, t=.4): pad.r[9] = v; pad.down('RT'); time.sleep(t); pad.r[9] = 0; pad.up('RT')
+    o = lee(lambda: jala(140)); say('medio', o); check('a medio jalar no da el segundo', not hay(o, *RB)); o = lee(lambda: jala(255)); say('fondo', o); check('a fondo da el segundo', hay(o, *RB))
+    start(0, 0, 'cambios --es app com.android.settings'); time.sleep(1); shot('capas_hoja'); sh('input', 'swipe', '540', '2000', '540', '700', '300'); time.sleep(1); shot('capas_hoja2'); sh('input', 'swipe', '540', '2000', '540', '700', '300'); time.sleep(1); shot('capas_hoja3')
+    prefs(B('touchMap', True) + S(f'touch_{CH}_v', 'A,0.2,0.5,0.08,TAP;A^LB,0.5,0.7,0.08,TAP;RT,0.8,0.5,0.08,TAP;RT!,0.8,0.8,0.08,TAP')); time.sleep(4); page(); shot('capas_toques'); w, hh = [int(x) for x in re.findall(r'(\d+)x(\d+)', sh('wm', 'size'))[-1]]
+    def donde(f): HITS[:] = [dict(n='-')]; f(); time.sleep(.4); return [(round(e['p'][0][1] / w, 2), e['p'][0][2]) for e in got('touchstart')]
+    a = donde(lambda: pad.tap('A')); b = donde(lambda: (pad.down('LB'), time.sleep(.15), pad.tap('A'), pad.up('LB'))); say(a, b); check('A toca lo suyo', len(a) == 1 and abs(a[0][0] - .2) < .03); check('con LB toca en otro lado', len(b) == 1 and abs(b[0][0] - .5) < .03)
+    a = donde(lambda: jala(150)); b = donde(lambda: jala(255)); say(a, b); check('a medio jalar toca uno', len(a) == 1); check('a fondo toca el otro', len(b) == 2 and b[1][1] > b[0][1] + 200); prefs('')
+def memoria():
+    """Se aprende los sonidos del juego y desde ahí vibra siempre igual."""
+    global pad
+    if not isinstance(pad, Ds4): quita(); pad = Ds4()
+    motores = lambda k: [m for _, m in pad.lights()[k:]]
+    root(f'rm -rf /data/data/{PKG}/files/memoria'); prefs(S('punch_com.android.chrome', '1|0.35|0.95|0.55|0|OFF|1|PAD')); time.sleep(5); page(extra='#sonido'); pad.tap('R3'); pad.tap('A'); time.sleep(28); k = len(pad.lights()); time.sleep(10); l = motores(k); say('motores', l[:40]); check('vibra con lo aprendido', any(max(m) > 40 for m in l))
+    sh('input', 'keyevent', 'HOME'); time.sleep(5); j = root(f'cat /data/data/{PKG}/files/memoria/{CH}.json'); say('memoria', j[:1500]); n = len(json.loads(j)['sonidos'] if j.startswith('{') and 'sonidos' in j else json.loads(j)) if j else 0; check(f'se aprendió los sonidos ({n})', 1 <= n <= 6)
+    start(0, 0, f'sentir --es app {CH}'); time.sleep(1); sh('input', 'swipe', '540', '2000', '540', '500', '300'); time.sleep(1); shot('memoria_enlace'); start(0, 0, f'memoria --es app {CH}'); time.sleep(1.5); shot('memoria'); sh('input', 'tap', '300', '900'); time.sleep(1.5); shot('memoria_uno'); prefs('')
+def vista():
+    """Siente la vida que baja, el latido, la cura y la pantalla roja, mirando la pantalla."""
+    global pad
+    if not isinstance(pad, Ds4): quita(); pad = Ds4()
+    from PIL import Image
+    page(extra='#vida'); im = Image.open(shot('vida')).convert('RGB'); w, h = im.size; v = [(x, y) for y in range(0, h, 3) for x in range(0, w, 3) if (lambda c: c[1] > 190 and c[0] < 70 and c[2] < 100)(im.getpixel((x, y)))]; check('se ve la barra', v)
+    x0, x1, y0, y1 = min(a for a, _ in v), max(a for a, _ in v), min(b for _, b in v), max(b for _, b in v); linea = f'1|1|0.25|1|1|0|0.85|1|{x0 / w:.4f},{(y0 - 6) / h:.4f},{(x1 + 3) / w:.4f},{(y1 + 9) / h:.4f},{0xff20e040 - (1 << 32)},0.80,1'; say(linea)
+    prefs(S('lightMode', 'FIXED') + S(f'vista_{CH}', linea)); time.sleep(5); sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'http://localhost:8765/#vida', '-p', CH); time.sleep(4); k = len(pad.lights()); pad.tap('R3'); pad.tap('A'); t0 = time.time(); time.sleep(13); luz = [c for c, _ in pad.lights()[k:]]; time.sleep(9); l = pad.lights()[k:]; n = [x.split('PadCursor')[-1][:150] for x in notes().splitlines() if 'vida' in x.lower() or 'roja' in x or 'Mirar' in x]; say('vista', n[-14:]); m = [b for _, b in l]; say('motores', [x for x in m if max(x) > 0][:40])
+    check('mira la pantalla', not any('Mirar la pantalla: ' in x and 'listo' not in x for x in n[-3:])); check('siente cuando baja la vida', sum('bajó' in x for x in n) >= 2); check('vibra al bajar', any(max(x) > 80 for x in m)); check('la pantalla roja también', any('roj' in x for x in n)); say('luces', luz[:3], luz[-3:])
+    start(0, 0, f'vista --es app {CH}'); time.sleep(1); shot('vista_hoja'); sh('input', 'swipe', '540', '2000', '540', '700', '300'); time.sleep(1); shot('vista_hoja2')
+    prefs(''); time.sleep(3); start(0, 0, f'vista --es app {CH}'); time.sleep(1); shot('vista_nueva'); toca('Abrir el juego y marcarla'); time.sleep(4); page(clean=False, extra='#vida'); time.sleep(1); pad.down('L3'); pad.down('R3'); time.sleep(.15); pad.up('L3'); pad.up('R3'); time.sleep(3); shot('vista_marcar'); check('se abre para marcar la vida', 'PadCursor vida' in sh('dumpsys', 'window', 'windows')); pad.tap('B'); prefs('')
+def rinde():
+    """Optimizador: prepara el juego y deja todo como estaba."""
+    ult = lambda c: [x for x in notes().splitlines() if c in x]
+    sh('settings', 'put', 'system', 'min_refresh_rate', '0'); antes = {k: sh('settings', 'get', 'system', k) for k in ('min_refresh_rate', 'peak_refresh_rate')}; prefs(S(f'rinde_{CH}', '70|60|1|1|1') + B('gamePanel', True) + B('panel_FPS', True)); time.sleep(5); start(0, 0, 'herramienta --ei at 35'); time.sleep(1.5); shot('rinde_hoja'); toca('Optimizar ahora'); time.sleep(9); shot('rinde_listo')
+    start(0, 0, f'rinde --es app {CH}'); time.sleep(1.5); shot('rinde_juego'); toca('80%', True); time.sleep(4); shot('rinde_80'); g = sh('cmd', 'game', 'list-configs', CH) + sh('device_config', 'get', 'game_overlay', CH); say('config', g); check('Android acepta la resolución', '0.8' in g or '80' in g)
+    page(); time.sleep(5); d = {k: sh('settings', 'get', 'system', k) for k in antes}; say(antes, d, 'avisos', sh('settings', 'get', 'global', 'heads_up_notifications_enabled')); check('en el juego no salen avisos encima', sh('settings', 'get', 'global', 'heads_up_notifications_enabled') == '0'); sh('input', 'keyevent', 'HOME'); time.sleep(10); f = {k: sh('settings', 'get', 'system', k) for k in antes}; say(f); check('al salir todo queda como estaba', f == antes and sh('settings', 'get', 'global', 'heads_up_notifications_enabled') != '0'); say(ult('como estaba')[-2:]); prefs('')
 def toca(t, texto=False):
     """Toca lo que tenga ese nombre, buscándolo en la pantalla."""
     for _ in range(3):

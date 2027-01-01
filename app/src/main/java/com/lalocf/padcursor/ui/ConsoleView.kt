@@ -74,7 +74,7 @@ class ConsoleView(private val a: Console) : View(a) {
         if (curtain > 0.6f) return; val g = a.list.getOrNull(at)
         if (menuOpen) { when (b) { PadButton.A -> { val m = menu[mi]; a.tap(0.6f); a.feel(Fx.S.TICK, 0.4f, 1.2f); m.go(); if (m.keep) invalidate() }; PadButton.B, PadButton.START, PadButton.SELECT, PadButton.X -> closeMenu(); else -> {} }; return }
         when (b) {
-            PadButton.A -> if (g != null) a.launch(g); PadButton.B -> a.quit(); PadButton.X -> if (g != null) openMenu(g.name, a.gameMenu(g)); PadButton.Y -> a.search(); PadButton.START, PadButton.SELECT, PadButton.MODE -> openMenu("Modo consola", a.mainMenu())
+            PadButton.A -> if (g != null) a.launch(g); PadButton.B -> a.quit(); PadButton.X -> if (g != null) openMenu(g.name, a.gameMenu(g)); PadButton.Y -> a.search(); PadButton.SELECT -> if (g != null) a.page(g); PadButton.START, PadButton.MODE -> openMenu("Modo consola", a.mainMenu())
             PadButton.LB -> a.turn(-1); PadButton.RB -> a.turn(1); PadButton.LT -> if (at > 0) { a.feel(Fx.S.SLIDE, 0.6f, 0.8f); a.tap(); goTo(at - 5) }; PadButton.RT -> if (at < a.list.size - 1) { a.feel(Fx.S.SLIDE, 0.6f, 1.2f); a.tap(); goTo(at + 5) }; PadButton.R3 -> a.rest(true); else -> {}
         }
     }
@@ -171,13 +171,18 @@ class ConsoleView(private val a: Console) : View(a) {
         val al = al0 * ease(come * 1.4f - 0.3f); if (al < 0.02f) return; val y = st + 74f * u - (1f - ease(come * 1.4f - 0.3f)) * 50f * u; var x = sl + 64f * u; val q = a.query
         if (q.isNotEmpty()) { tp.typeface = Fonts.head; tp.textSize = 40f * u; tp.color = withAlpha(-1, al); c.drawText("“$q”", x, y + 14f * u, tp) }
         else { val gr = 21f * u; val l = a.shelves(); if (l.size > 1) { val hw = GlyphPainter.half(gr, PadButton.LB); GlyphPainter.draw(c, x + hw, y, gr, PadButton.LB, pal); x += hw * 2 + 26f * u }
+            // Con muchas colecciones, los nombres se recorren para que siempre se vea en cuál vas.
+            fun wide(s: Console.Shelf): Float { val on = s == a.shelf; tp.typeface = if (on) Fonts.head else Fonts.medium; tp.textSize = (if (on) 42f else 34f) * u; return tp.measureText(s.title) + 38f * u }
+            val x9 = x; val room = (if (tall) w - 330f * u else w * 0.60f) - x; val sizes = l.map(::wide); val total = sizes.sum(); val i0 = l.indexOf(a.shelf).coerceAtLeast(0); val want = if (total <= room) 0f else (sizes.take(i0).sum() + sizes[i0] / 2 - room / 2).coerceIn(0f, total - room); shelfX += (want - shelfX) * 0.2f; if (abs(want - shelfX) < 0.5f) shelfX = want else invalidate(); x -= shelfX; c.save(); c.clipRect(x9 - 6 * u, 0f, x9 + minOf(room, total), y + 70f * u)
             for (s in l) { val on = s == a.shelf; tp.typeface = if (on) Fonts.head else Fonts.medium; tp.textSize = (if (on) 42f else 34f) * u; tp.color = withAlpha(-1, (if (on) 1f else 0.6f) * al); val tw = tp.measureText(s.title); c.drawText(s.title, x, y + 14f * u, tp); if (on) { p.color = withAlpha(pal.accent, al); p.style = Paint.Style.FILL; c.drawRoundRect(x, y + 30f * u, x + 40f * u, y + 37f * u, 4 * u, 4 * u, p) }; val x0 = x; hits.add(RectF(x0 - 16 * u, y - 44 * u, x0 + tw + 16 * u, y + 52 * u) to { if (s != a.shelf) a.turn(a.shelves().indexOf(s) - a.shelves().indexOf(a.shelf)) }); x += tw + 38f * u }
+            c.restore(); if (total > room) x = x9 + room
             if (l.size > 1) GlyphPainter.draw(c, x - 8 * u + GlyphPainter.half(gr, PadButton.RB), y, gr, PadButton.RB, pal) }
         var e = w - sr - 64f * u; tp.textAlign = Paint.Align.RIGHT; tp.typeface = Fonts.head; tp.textSize = 46f * u; tp.color = withAlpha(-1, al); val hour = android.text.format.DateFormat.getTimeFormat(context).format(Date()); c.drawText(hour, e, y + 16f * u, tp); e -= tp.measureText(hour) + 34f * u; tp.typeface = Fonts.bold; tp.textSize = 29f * u
         fun cell(v: Int, res: Int, plug: Boolean) { val s = "$v%"; tp.color = withAlpha(-1, 0.9f * al); c.drawText(s, e, y + 11f * u, tp); e -= tp.measureText(s) + 62f * u; battery(c, e, y, v, al, plug); e -= 30f * u; icon(c, res, e, y, 36f * u, withAlpha(-1, 0.9f * al)); e -= 46f * u }
         val dv = batt(); if (dv >= 0 && !tall) cell(dv, if (Build34.phone(context)) com.lalocf.padcursor.R.drawable.ic_phone else com.lalocf.padcursor.R.drawable.ic_tablet, false)
         val pads = Gear.all.filter { it.type == GearType.PAD && it.battery >= 0 }.take(2); if (!tall) { if (pads.isEmpty() && Pad.battery >= 0) cell((Pad.battery * 100).toInt(), com.lalocf.padcursor.R.drawable.ic_gamepad, Pad.charging) else for (g in pads) cell((g.battery * 100).toInt(), com.lalocf.padcursor.R.drawable.ic_gamepad, false) }; tp.textAlign = Paint.Align.LEFT
     }
+    private var shelfX = 0f
     private var bv = -1; private var bAt = 0L
     private fun batt(): Int { val n = SystemClock.uptimeMillis(); if (bAt == 0L || n - bAt > 20_000) { bAt = n; bv = a.deviceBattery() }; return bv }
 
@@ -190,7 +195,7 @@ class ConsoleView(private val a: Console) : View(a) {
     private fun foot(c: Canvas, g: Console.Game, now: Long, fade: Float, w: Float, h: Float) {
         val k = ease((now - nameAt) / 260f) * (1f - curtain); val al = fade * k; val cx = midX(); val y = midY() + cardH() / 2 + (if (tall) 110f else 92f) * u + (1f - k) * 16f * u; tp.textAlign = Paint.Align.CENTER; tp.typeface = Fonts.head; tp.textSize = (if (tall) 62f else 60f) * u; tp.color = withAlpha(-1, al)
         val s = TextUtils.ellipsize(g.name, tp, (w - sl - sr) * 0.86f, TextUtils.TruncateAt.END); c.drawText(s, 0, s.length, cx, y, tp); val sub = played(g); if (sub.isNotEmpty()) { tp.typeface = Fonts.medium; tp.textSize = 31f * u; tp.color = withAlpha(-1, 0.72f * al); c.drawText(sub, cx, y + 48f * u, tp) }; tp.textAlign = Paint.Align.LEFT
-        val hints = if (menuOpen) listOf(PadButton.A to "Elegir", PadButton.B to "Cerrar") else listOf(PadButton.A to (if (a.isGame(g)) "Jugar" else "Abrir"), PadButton.X to "Opciones", PadButton.Y to "Buscar", PadButton.START to "Menú"); val gr = 22f * u; tp.typeface = Fonts.medium; tp.textSize = 31f * u
+        val hints = if (menuOpen) listOf(PadButton.A to "Elegir", PadButton.B to "Cerrar") else listOf(PadButton.A to (if (a.isGame(g)) "Jugar" else "Abrir"), PadButton.X to "Opciones", PadButton.Y to "Buscar", PadButton.SELECT to "Ficha", PadButton.START to "Menú"); val gr = 22f * u; tp.typeface = Fonts.medium; tp.textSize = 31f * u
         val total = hints.sumOf { (b, t) -> (GlyphPainter.half(gr, b) * 2 + 12f * u + tp.measureText(t) + 44f * u).toDouble() }.toFloat() - 44f * u; var x = cx - total / 2; val hy = h - sb - (if (tall) 120f else 56f) * u; val ha = (1f - quiet) * (1f - curtain)
         for ((b, t) in hints) { val hw = GlyphPainter.half(gr, b); val x0 = x; GlyphPainter.draw(c, x + hw, hy, gr, b, pal); x += hw * 2 + 12f * u; tp.color = withAlpha(-1, 0.86f * ha); c.drawText(t, x, hy + 11f * u, tp); x += tp.measureText(t); hits.add(RectF(x0 - 14 * u, hy - 44 * u, x + 14 * u, hy + 44 * u) to { press(b) }); x += 44f * u }
         // En qué parte de la fila vas.
