@@ -933,7 +933,7 @@ def pintura():
     prefs(B('pad3d', True) + S('skin', PIELES['dibujo'])); start(0, 0, 'herramienta --ei at 29'); time.sleep(16); shot('pinta_listos'); fallo = [l for l in notes().splitlines() if '3D' in l]; say('3D', fallo[-4:]); check('las pinturas nuevas se dibujan', not fallo)
     for f in ('Degradados', 'Con dibujo', 'Especiales', 'Que se mueven'): toca(f, True); time.sleep(9); shot('pinta_' + f.split()[-1].lower())
     start(0, 0, 'taller --ei at 1'); time.sleep(14); shot('pinta_partes'); sh('input', 'swipe', '540', '2100', '540', '700', '400'); time.sleep(10); shot('pinta_partes2'); sh('input', 'swipe', '540', '2100', '540', '900', '400'); time.sleep(6); shot('pinta_partes3')
-    prefs(B('pad3d', True) + S('skin', PIELES['pegado'])); start(0, 0, 'taller --ei at 2'); time.sleep(6); f = shot('pegar')
+    prefs(B('pad3d', True) + S('skin', PIELES['pegado'])); start(0, 0, 'taller --ei at 2'); time.sleep(14); a1 = None; f = shot('pegar')
     arte = lambda: [x for x in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml').splitlines() if 'name="skin"' in x]; a0 = arte()
     from PIL import Image
     im = Image.open(f).convert('RGB'); w, h = im.size; ys = [(x, y) for y in range(0, h, 4) for x in range(0, w, 4) if (lambda c: c[0] > 225 and 170 < c[1] < 225 and c[2] < 90)(im.getpixel((x, y)))]; say('rayo', len(ys)); check('se ve la calcomanía', len(ys) > 20)
@@ -987,7 +987,7 @@ def vista():
     if not isinstance(pad, Ds4): quita(); pad = Ds4()
     from PIL import Image
     page(extra='#vida'); im = Image.open(shot('vida')).convert('RGB'); w, h = im.size; v = [(x, y) for y in range(0, h, 3) for x in range(0, w, 3) if (lambda c: c[1] > 190 and c[0] < 70 and c[2] < 100)(im.getpixel((x, y)))]; check('se ve la barra', v)
-    x0, x1, y0, y1 = min(a for a, _ in v), max(a for a, _ in v), min(b for _, b in v), max(b for _, b in v); linea = f'1|1|0.25|1|1|0|0.85|1|{x0 / w:.4f},{(y0 - 6) / h:.4f},{(x1 + 3) / w:.4f},{(y1 + 9) / h:.4f},{0xff20e040 - (1 << 32)},0.80,1'; say(linea)
+    x0, x1, y0, y1 = min(a for a, _ in v), max(a for a, _ in v), min(b for _, b in v), max(b for _, b in v); linea = f'1|1|0.25|1|1|0|0.85|1|{x0 / w:.4f},{(y0 - 6) / h:.4f},{(x1 + 3) / w:.4f},{(y1 + 9) / h:.4f},{0xff20e040 - (1 << 32)},0.80,0'; say(linea)
     prefs(S('lightMode', 'FIXED') + S(f'vista_{CH}', linea)); time.sleep(5); sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'http://localhost:8765/#vida', '-p', CH); time.sleep(4); k = len(pad.lights()); pad.tap('R3'); pad.tap('A'); t0 = time.time(); time.sleep(13); luz = [c for c, _ in pad.lights()[k:]]; time.sleep(9); l = pad.lights()[k:]; n = [x.split('PadCursor')[-1][:150] for x in notes().splitlines() if 'vida' in x.lower() or 'roja' in x or 'Mirar' in x]; say('vista', n[-14:]); m = [b for _, b in l]; say('motores', [x for x in m if max(x) > 0][:40])
     check('mira la pantalla', not any('Mirar la pantalla: ' in x and 'listo' not in x for x in n[-3:])); check('siente cuando baja la vida', sum('bajó' in x for x in n) >= 2); check('vibra al bajar', any(max(x) > 80 for x in m)); check('la pantalla roja también', any('roj' in x for x in n)); say('luces', luz[:3], luz[-3:])
     start(0, 0, f'vista --es app {CH}'); time.sleep(1); shot('vista_hoja'); sh('input', 'swipe', '540', '2000', '540', '700', '300'); time.sleep(1); shot('vista_hoja2')
@@ -996,7 +996,7 @@ def rinde():
     """Optimizador: prepara el juego y deja todo como estaba."""
     ult = lambda c: [x for x in notes().splitlines() if c in x]
     sh('settings', 'put', 'system', 'min_refresh_rate', '0'); antes = {k: sh('settings', 'get', 'system', k) for k in ('min_refresh_rate', 'peak_refresh_rate')}; prefs(S(f'rinde_{CH}', '70|60|1|1|1') + B('gamePanel', True) + B('panel_FPS', True)); time.sleep(5); start(0, 0, 'herramienta --ei at 35'); time.sleep(1.5); shot('rinde_hoja'); toca('Optimizar ahora'); time.sleep(9); shot('rinde_listo')
-    start(0, 0, f'rinde --es app {CH}'); time.sleep(1.5); shot('rinde_juego'); toca('80%', True); time.sleep(4); shot('rinde_80'); g = sh('cmd', 'game', 'list-configs', CH) + sh('device_config', 'get', 'game_overlay', CH); say('config', g); check('Android acepta la resolución', '0.8' in g or '80' in g)
+    start(0, 0, f'rinde --es app {CH}'); time.sleep(1.5); shot('rinde_juego'); toca('80%', True); time.sleep(4); say(ult('Rendimiento')); shot('rinde_80'); g = sh('cmd', 'game', 'list-configs', CH) + sh('device_config', 'get', 'game_overlay', CH); say('config', g); check('Android acepta la resolución', '0.8' in g or '80' in g)
     page(); time.sleep(5); d = {k: sh('settings', 'get', 'system', k) for k in antes}; say(antes, d, 'avisos', sh('settings', 'get', 'global', 'heads_up_notifications_enabled')); check('en el juego no salen avisos encima', sh('settings', 'get', 'global', 'heads_up_notifications_enabled') == '0'); sh('input', 'keyevent', 'HOME'); time.sleep(10); f = {k: sh('settings', 'get', 'system', k) for k in antes}; say(f); check('al salir todo queda como estaba', f == antes and sh('settings', 'get', 'global', 'heads_up_notifications_enabled') != '0'); say(ult('como estaba')[-2:]); prefs('')
 def toca(t, texto=False):
     """Toca lo que tenga ese nombre, buscándolo en la pantalla."""

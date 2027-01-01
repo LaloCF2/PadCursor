@@ -38,9 +38,13 @@ El modo avanzado es opcional y usa [Shizuku](https://shizuku.rikka.app/), una ap
 - **Reconectar solo:** después de apagar el control desde aquí, vuelve con solo presionar su botón central.
 - **Escribir y copiar:** la rayita se mueve con el gatillo izquierdo sin quitar el teclado, y se copia cualquier texto con solo señalarlo.
 - **Avisos en el control** con las apps que elijas, y **encontrar el control** haciéndolo vibrar y brillar.
-- **Tu control en 3D:** modelos propios de seis familias que se giran, se abren y se pintan por partes, también transparentes.
-- **Modo consola:** tus juegos en grande, con portadas, tiempo jugado, favoritos y búsqueda, todo con el control.
+- **Tu control en 3D:** modelos propios de seis familias que se giran, se abren y se pintan por partes con degradados, dibujos y once acabados, y llevan calcomanías. También de **fondo de pantalla vivo**.
+- **Modo consola:** tus juegos en grande, con portadas, tiempo jugado, favoritos, colecciones, música y la ficha de cada juego, todo con el control.
 - **Tus vibraciones y sonidos:** se dibujan o se graban con los gatillos, y el control vibra cuando oye un sonido que le enseñaste.
+- **Aprende cada juego:** reconoce los sonidos que se repiten y siempre los hace sentir igual. Solo guarda sus huellas, nunca lo que suena.
+- **Sentir lo que se ve:** marcas tu barra de vida y el control vibra cuando baja. La imagen no se guarda ni sale del equipo.
+- **Gatillo de dos pasos y segunda capa** de botones dentro de tus juegos.
+- **Optimizador:** memoria, resolución y tope de cuadros por juego; al salir todo queda como estaba.
 - **Dictar y usar lo copiado:** escribir hablando, y traducir, buscar, abrir o compartir lo que copias.
 - **Manejar otro equipo** por Bluetooth, como ratón y teclado, sin instalarle nada.
 - **Extras:** macros, lupa, gestos dibujados, historial de copiado y el control en pantalla para grabar videos.

@@ -1,16 +1,16 @@
-Versión 0.9.0
+Versión 1.0.0
 
 **Nuevo**
-- Tu control en 3D: modelos nuevos de Xbox, PlayStation 3, 4 y 5, Nintendo Switch y Stadia que se giran con el dedo, se abren para ver lo de adentro y se mueven con lo que presionas.
-- Colores por partes: frente, atrás, agarres, gatillos, botones y joysticks, cada uno mate, brillante, transparente, perla o metálico. Trae 20 hechos y guarda una foto.
-- Modo consola: tus juegos a pantalla completa con sus portadas, cuánto los has jugado, favoritos, búsqueda y sonidos. Puede abrirse solo al prender el control.
-- Entrada del control: al conectarlo llega con su dibujo, su luz y su batería.
-- Vibración más precisa al jugar: lo hondo va a un motor y lo crujiente al otro, dura lo que dura el golpe y ya no se confunde con la música.
-- Calibrar los motores: mide desde dónde sientes cada uno en cada control.
-- Tus vibraciones: se dibujan con el dedo o se graban apretando los gatillos, y se usan en disparos, golpes, avisos y sonidos enseñados.
-- Enseñarle sonidos: marcas un sonido de tu juego y de ahí en adelante vibra cuando suena.
-- Qué hacer con lo copiado: traducir, buscar, abrir, llamar o compartir.
-- Dictar con la voz desde el teclado, solo cuando lo pides.
-- Manejar otro equipo: el control mueve tu iPhone, tablet, tele o computadora por Bluetooth, sin instalarles nada.
+- Se aprende cada juego: reconoce los sonidos que se repiten y siempre los hace sentir igual, suave o fuerte según cómo suenen. Puedes ver lo que aprendió, sentirlo y cambiarlo.
+- Sentir lo que se ve: marcas tu barra de vida y el control vibra cuando te pegan, late cuando te queda poca y la luz puede enseñarla.
+- Gatillo de dos pasos: a medio jalar hace una cosa y hasta el fondo otra.
+- Segunda capa: con un botón apretado, los demás hacen otra cosa.
+- Optimizador: libera memoria, prepara tus juegos, baja su resolución o les pone tope de cuadros, y al salir deja todo como estaba.
+- Calcomanías en tu control en 3D: figuras, fotos y texto que se acomodan con el dedo.
+- Más pinturas: más de 60 diseños, degradados, camuflaje, mármol, galaxia, fibra de carbono, grietas con luz, cromado, brillantina, camaleón, neón y colores que se mueven.
+- Fondo de pantalla vivo con tu control.
+- Modo consola: tus propias colecciones, ficha de cada juego con tu semana y tus capturas, y música de fondo.
+- Seis efectos de luz nuevos para el control.
+- Las herramientas que más usas quedan arriba.
 
-**Instalar:** se instala encima de la 0.8.0 y conserva los ajustes. Necesita Android 14 o más nuevo.
+**Instalar:** se instala encima de la 0.9.0 y conserva los ajustes. Necesita Android 14 o más nuevo.

@@ -17,7 +17,7 @@ void main(){
         c = base + uB * 0.16 * exp(-l * l); for (int i = 0; i < 16; i++) { float n = float(i); vec2 h = vec2(hash(vec2(n, 1.3)), hash(vec2(n, 7.7))); float s = 0.10 + 0.24 * hash(vec2(n, 3.1)); vec2 q = vec2(h.x * 2.4 - 1.2 + 0.10 * sin(uTime * 0.13 + n * 2.0), fract(h.y + uTime * (0.006 + 0.010 * h.x)) * 2.6 - 1.3) * k; float d = length(vAt * k - q); float o = (1.0 - smoothstep(s - 0.03, s + 0.02, d)) * (0.55 + 0.45 * smoothstep(0.0, s, d)); c += mix(uB, mix(uA, vec3(1.0), 0.5), h.x * 0.55) * o * 0.13 * (0.7 + 0.3 * sin(uTime * 0.5 + n)) * (1.0 + uPulse); }
     } else if (uStyle == 2) {
         // Nubes de color y estrellas.
-        vec2 q = vAt * k * 1.1; float n = fbm(q * 1.5 + vec2(uTime * 0.012, 3.0)), m = fbm(q * 2.7 - vec2(uTime * 0.016, 0.0) + n * 1.6); c = uA * (0.14 + 0.35 * m) + uB * smoothstep(0.30, 0.85, n * 0.6 + m * 0.6) * (0.42 + 0.5 * uPulse) + uB.gbr * 0.22 * smoothstep(0.55, 0.9, m);
+        vec2 q = vAt * k * 1.1; float n = fbm(q * 1.5 + vec2(uTime * 0.012, 3.0)), m = fbm(q * 2.7 - vec2(uTime * 0.016, 0.0) + n * 1.6); c = uA * (0.14 + 0.35 * m) + uB * smoothstep(0.30, 0.85, n * 0.6 + m * 0.6) * (0.42 + 0.5 * uPulse) + uB.gbr * 0.12 * smoothstep(0.55, 0.9, m);
         for (int i = 0; i < 2; i++) { vec2 g = (vAt * k + float(i) * 3.1) * (i == 0 ? 15.0 : 28.0), id = floor(g); float h = hash(id); vec2 o = vec2(hash(id + 4.1), hash(id + 9.2)) * 0.6 + 0.2; c += vec3(0.9, 0.95, 1.0) * step(0.82, h) * smoothstep(0.075, 0.0, length(fract(g) - o)) * (0.45 + 0.55 * sin(uTime * (0.5 + h) + h * 60.0)); }
     } else if (uStyle == 3) {
         // Cinta de olas.

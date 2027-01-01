@@ -116,12 +116,13 @@ class Console : Activity() {
     private fun tune(d: Int) { val own = Prefs.words("musicaMia"); val l = listOf("", "ambiente") + (if (own.isEmpty()) emptyList() else listOf(own)); Ambience.choice = l[(l.indexOf(Ambience.choice).coerceAtLeast(0) + d + l.size) % l.size]; if (Ambience.choice.isEmpty()) music.stop() else music.start() }
     private fun musicMenu(): List<Item> = listOf(Item(R.drawable.ic_music, "Qué suena", { Ambience.title(this) }, { tune(it) }, true) { tune(1) }, Item(R.drawable.ic_sound, "Qué tan fuerte", { "${Ambience.level}%" }, { Ambience.level += it * 10; music.start() }, true),
         Item(R.drawable.ic_folder, "Escoger una canción mía") { scene.closeMenu(); picking = "musica"; @Suppress("DEPRECATION") runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), 6) } })
-    fun mainMenu(): List<Item> = shelfMenu() + listOf(
+    fun mainMenu(): List<Item> = listOf(
         Item(R.drawable.ic_search, "Buscar") { scene.closeMenu(); search() },
         Item(R.drawable.ic_sound, "Volumen", { "${volume()}%" }, { d -> sound().adjustStreamVolume(AudioManager.STREAM_MUSIC, if (d > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0) }, true),
         Item(R.drawable.ic_music, "Sonidos", { yes(Prefs.consoleSound) }, { Prefs.consoleSound = !Prefs.consoleSound; fx.on = Prefs.consoleSound }, true) { Prefs.consoleSound = !Prefs.consoleSound; fx.on = Prefs.consoleSound },
         Item(R.drawable.ic_notes, "Música de fondo", { Ambience.title(this) }) { scene.openMenu("Música de fondo", musicMenu()) },
         Item(R.drawable.ic_vibrate, "Vibración", { yes(Prefs.consoleFeel) }, { Prefs.consoleFeel = !Prefs.consoleFeel }, true) { Prefs.consoleFeel = !Prefs.consoleFeel },
+    ) + shelfMenu() + listOf(
         Item(R.drawable.ic_bluetooth, "Abrir al prender el control", { yes(Prefs.consoleAuto) }, { Prefs.consoleAuto = !Prefs.consoleAuto }, true) { Prefs.consoleAuto = !Prefs.consoleAuto },
         Item(R.drawable.ic_cube, "Tu control en 3D") { scene.closeMenu(); rest(true) }, Item(R.drawable.ic_remote, "Manejar otro equipo") { startActivity(Intent(this, FarPad::class.java)) }, Item(R.drawable.ic_tune, "Ajustes de PadCursor") { startActivity(Intent(this, MainActivity::class.java)) },
         Item(R.drawable.ic_close, "Salir del modo consola") { finishAndRemoveTask() })

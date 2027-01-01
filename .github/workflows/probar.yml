@@ -17,7 +17,7 @@ jobs:
       matrix:
         include:
           - { api: 34, rama: capturas, corta: 'xbox_pintura_consola2' }
-          - { api: 34, rama: capturas34b, corta: 'xbox_capas_memoria_vista_rinde' }
+          - { api: 34, rama: capturas34b, corta: 'xbox_vista_rinde_memoria_sentir_ensenar_cambiados' }
           - { api: 36, rama: capturas36, corta: 'xbox_pintura_consola2' }
     timeout-minutes: 90
     steps:

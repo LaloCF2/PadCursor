@@ -35,7 +35,11 @@ class Seer(private val sv: PadService) {
     }
     private var red = -1f; private var redWas = 0f; private var lum = -1f; private var lumWas = 0f; private var struckAt = 0L; private var tell = 0L
     private fun strike(size: Float, t: Long, why: String) { if (t - struckAt < 220) return; struckAt = t; val g = now ?: return; sv.extras.thrill.struck(size, g.power); if (!g.lamp) sv.extras.alarm(0xFFFF1E1E.toInt(), 260); if (t - tell > 1500) { tell = t; Report.note("Se vio: $why ${(size * 100).toInt()}%") } }
-    private fun frame(f: FloatArray) {
+    /** Android solo manda imagen cuando algo cambia: si todo se queda quieto, la última se vuelve a contar para no dejar un golpe a medias. */
+    private var held: FloatArray? = null; private var times = 0; private val echo = Runnable { held?.let { look(it) } }
+    private fun frame(f: FloatArray) { held = f; times = 0; look(f) }
+    private fun look(f: FloatArray) {
+        h.removeCallbacks(echo); if (watches.isNotEmpty() && times++ < 4) h.postDelayed(echo, 70)
         val t = SystemClock.uptimeMillis(); frameAt = t; fps = f[0]; val g = now ?: return
         watches.forEachIndexed { i, w -> val n = w.feed(f.getOrElse(3 + i) { 0f }, t) ?: return@forEachIndexed
             when (n.what) { LifeWatch.What.HIT -> if (g.hit) strike((n.size * 2.2f).coerceIn(0.12f, 1f), t, "bajó la vida a ${(w.now * 100).toInt()}%,"); LifeWatch.What.DEAD -> if (g.hit) { struckAt = t; sv.extras.thrill.play(Buzz.of("_trueno")!!, g.power * Night.feel); Report.note("Se vio: se acabó la vida") }; LifeWatch.What.HEAL -> if (g.heal && n.size > 0.04f && t - struckAt > 400) sv.extras.thrill.play(Buzz.of("_alivio")!!, (0.35f + n.size).coerceAtMost(0.8f) * g.power * Night.feel) }; lampTo = 0L }

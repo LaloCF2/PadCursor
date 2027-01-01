@@ -143,8 +143,8 @@ fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
         pad.idle = false; pad.explode = 0f; open = false; pad.turns = false; pad.grab = touch; pad.zoom = 1.3f; pad.aim(if (behind) 180f else 0f, 0f); box.visibility = View.VISIBLE; box.postDelayed({ box.invalidate() }, 500); box.postDelayed({ box.invalidate() }, 1100)
         add(k.choices(listOf(false, true), behind, { if (it) "Atrás" else "Frente" }) { behind = it; held = -1; fill() }, 16)
         add(Flow(this, k.dp(8)).apply {
-            addView(k.button("Figura", R.drawable.ic_star) { shapeSheet { v -> studioBack = { paste(Sticker(Sticker.ICON, v, color = 0xFFFFD02E.toInt())) }; studio(2, model) } })
-            addView(k.button("Foto", R.drawable.ic_image) { photoBack = { u -> cutSheet(u) { v -> studioBack = { paste(Sticker(Sticker.PHOTO, v, size = 90f)) }; studio(2, model) } }; @Suppress("DEPRECATION") runCatching { startActivityForResult(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("image/*"), 24) }.onFailure { Toast.makeText(this@studio, "Este equipo no tiene con qué elegir fotos", Toast.LENGTH_SHORT).show() } })
+            addView(k.button("Figura", R.drawable.ic_star) { val b = behind; shapeSheet { v -> studioAdd = Sticker(Sticker.ICON, v, b, color = 0xFFFFD02E.toInt()); studio(2, model) } })
+            addView(k.button("Foto", R.drawable.ic_image) { val b = behind; photoBack = { u -> cutSheet(u) { v -> studioAdd = Sticker(Sticker.PHOTO, v, b, size = 90f); studio(2, model) } }; @Suppress("DEPRECATION") runCatching { startActivityForResult(android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("image/*"), 24) }.onFailure { Toast.makeText(this@studio, "Este equipo no tiene con qué elegir fotos", Toast.LENGTH_SHORT).show() } })
             addView(k.button("Texto", R.drawable.ic_text) { paste(Sticker(Sticker.TEXT, "LALO", size = 110f, color = 0xFFF4F6FC.toInt())) }) }, 14)
         val l = PadSkin.now.art; val s = l.getOrNull(held)
         if (s == null || s.back != behind) { add(k.note(if (l.none { it.back == behind }) "Pega figuras, tus fotos o tu nombre. Se acomodan con el dedo directo sobre el control." else "Toca una sobre el control para moverla. Con dos dedos la agrandas y la giras."), 12) }
@@ -201,10 +201,10 @@ fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
             add(k.note("Gíralo con un dedo, acércalo con dos. Lo que presionas en tu control se mueve aquí."), 12)
         }
     }
-    fill(); openSheet("Tu control en 3D", body, stage); onSheetClosed = { if (isDestroyed.not()) root().post { show(tabNow()) } }; studioBack?.let { f -> studioBack = null; f() }
+    val extra = studioAdd; studioAdd = null; if (extra != null) behind = extra.back; fill(); openSheet("Tu control en 3D", body, stage); onSheetClosed = { if (isDestroyed.not()) root().post { show(tabNow()) } }; if (extra != null) paste(extra)
 }
-/** Lo que falta por hacer al regresar de escoger una figura o una foto. */
-private var studioBack: (() -> Unit)? = null
+/** La figura o foto que se acaba de escoger y falta pegar. */
+private var studioAdd: Sticker? = null
 
 /** Un color que se lleva bien con otro. */
 private fun mate(c: Int): Int { val v = FloatArray(3); android.graphics.Color.colorToHSV(c, v); return if (v[1] < 0.15f) (if (v[2] > 0.5f) 0xFF2B3A86.toInt() else 0xFF35C2FF.toInt()) else android.graphics.Color.HSVToColor(floatArrayOf((v[0] + 150f) % 360f, v[1], maxOf(v[2], 0.6f))) }
