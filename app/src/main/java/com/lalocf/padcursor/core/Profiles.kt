@@ -30,7 +30,7 @@ object Profiles {
     fun clean(s: String) = s.replace(Regex("[\\n\\r|]"), " ").trim().take(24)
 
     // ---- Archivo de respaldo
-    fun export(): String = JSONObject().put("padcursor", 1).put("ajustes", Prefs.dump()).put("controles", PerPad.export()).put("sonidos", Sounds.json()).put("memoria", Memories.json()).put("perfiles", JSONArray().also { a -> names.forEach { n -> a.put(JSONObject().put("nombre", n).put("ajustes", JSONObject(sp.getString("p_$n", "{}")!!))) } }).toString(1)
+    fun export(): String = JSONObject().put("padcursor", 1).put("ajustes", Prefs.dump()).put("controles", PerPad.export()).put("sonidos", Sounds.json()).put("memoria", Memories.json()).put("calcomanias", com.lalocf.padcursor.gl.StickerArt.json()).put("perfiles", JSONArray().also { a -> names.forEach { n -> a.put(JSONObject().put("nombre", n).put("ajustes", JSONObject(sp.getString("p_$n", "{}")!!))) } }).toString(1)
     /** Regresa cuántos perfiles traía, o -1 si no es un respaldo de PadCursor. */
     fun import(text: String): Int {
         val j = runCatching { JSONObject(text) }.getOrNull()?.takeIf { it.optInt("padcursor") == 1 } ?: return -1
@@ -39,6 +39,7 @@ object Profiles {
         j.optJSONObject("controles")?.let { PerPad.import(it) }
         j.optJSONArray("sonidos")?.let { Sounds.import(it) }
         j.optJSONObject("memoria")?.let { Memories.import(it) }
+        j.optJSONObject("calcomanias")?.let { com.lalocf.padcursor.gl.StickerArt.import(it) }
         j.optJSONObject("ajustes")?.let { Prefs.load(it) }
         return n
     }

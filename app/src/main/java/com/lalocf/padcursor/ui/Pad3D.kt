@@ -40,6 +40,24 @@ class PadPicture(ctx: Context, pal: Pal, look: PadViewStyle = PadViewStyle.FULL)
     override var selected get() = a.selected; set(v) { a.selected = v }
 }
 
+/** Lleva a un dibujo lo que pasa en el control de verdad, con movimientos suaves. Lo usan la app y el fondo de pantalla. */
+class PadPose {
+    private val heat = FloatArray(Part.all.size)
+    /** Regresa si algo sigue en movimiento. */
+    fun step(f: PadFrame, dt: Float, ms: Long, k: PadKind, skin: PadSkin, accent: Int, mine: Boolean): Boolean {
+        var more = false
+        fun ease(v: Float, to: Float, s: Float = 22f): Float { if (abs(to - v) < 0.003f) return to; more = true; return v + (to - v) * (s * dt).coerceAtMost(1f) }
+        f.kind = k; f.skin = skin; f.accent = accent; f.clock = (ms % 3_600_000L) / 1000f
+        f.lx = ease(f.lx, if (mine) Pad.lx else 0f); f.ly = ease(f.ly, if (mine) Pad.ly else 0f); f.rx = ease(f.rx, if (mine) Pad.rx else 0f); f.ry = ease(f.ry, if (mine) Pad.ry else 0f); f.lt = ease(f.lt, if (mine) Pad.lt else 0f); f.rt = ease(f.rt, if (mine) Pad.rt else 0f); f.hx = ease(f.hx, if (mine) Pad.hatX.toFloat() else 0f, 30f); f.hy = ease(f.hy, if (mine) Pad.hatY.toFloat() else 0f, 30f)
+        val down = if (mine) Pad.pressed else emptySet<PadButton>(); java.util.Arrays.fill(heat, 0f); for (b in down) heat[PadModel.partOf(b, k).ordinal] = 1f; if (mine && ms - Pad.touchAt < 200) { heat[Part.PAD.ordinal] = maxOf(heat[Part.PAD.ordinal], 0.35f); more = true }
+        for (i in heat.indices) f.heat[i] = ease(f.heat[i], heat[i], 26f)
+        f.lamp = if (Pad.lightNow != 0) Pad.lightNow else accent; f.lampK = ease(f.lampK, if (Pad.connected) 1f else 0f, 5f)
+        // Las pesas de adentro giran cuando el control vibra.
+        if (ms < com.lalocf.padcursor.service.Rumble.until) { f.spin = (f.spin + 1400f * dt) % 360f; more = true }
+        return more
+    }
+}
+
 @SuppressLint("ViewConstructor")
 class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Unit = {}) : TextureView(ctx), TextureView.SurfaceTextureListener, PadArt, Choreographer.FrameCallback {
     override var onPick: ((PadButton) -> Unit)? = null
@@ -57,6 +75,9 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
     /** Otro modelo u otros colores que los que se están usando. */
     var kind: PadKind? = null; set(v) { field = v; wake() }
     var skin: PadSkin? = null; set(v) { field = v; wake() }
+    var scene: com.lalocf.padcursor.gl.Scene? = null; set(v) { field = v; wake() }
+    /** Posición y tamaño del fondo de pantalla, para verlo antes de ponerlo. */
+    var look: com.lalocf.padcursor.wall.WallLook? = null; set(v) { field = v; wake() }
     var explode = 0f; set(v) { field = v; wake() }
     var zoom = 1f; set(v) { field = v; wake() }
     var yaw = 0f; var pitch = 0f; private var vy = 0f; private var vp = 0f
@@ -68,13 +89,13 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
     /** Sin control conectado se ve igual de bonito: no se apaga. */
     var live = true
 
-    private var screen: PadGl.Screen? = null; private var on = false; private val now = PadFrame(); private var last = 0L; private var heldUp = false; private var touched = 0L; private val heat = FloatArray(Part.all.size); private var explodeNow = 0f; private var first = true
+    private var screen: PadGl.Screen? = null; private var on = false; private val now = PadFrame(); private var last = 0L; private var heldUp = false; private var touched = 0L; private val pose = PadPose(); private var explodeNow = 0f; private var first = true
     private val listener: () -> Unit = { wake() }
     init { isOpaque = false; surfaceTextureListener = this }
     override fun onMeasure(ws: Int, hs: Int) { val w = MeasureSpec.getSize(ws); val want = (w * 0.68f).toInt(); setMeasuredDimension(w, when (MeasureSpec.getMode(hs)) { MeasureSpec.UNSPECIFIED -> want; MeasureSpec.EXACTLY -> MeasureSpec.getSize(hs); else -> minOf(want, MeasureSpec.getSize(hs)) }) }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); Pad.listen(listener); wake() }
     override fun onDetachedFromWindow() { Pad.unlisten(listener); Choreographer.getInstance().removeFrameCallback(this); on = false; super.onDetachedFromWindow() }
-    override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) { screen = PadGl.Screen(s) { post { onFail() } }; wake() }
+    override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) { screen = PadGl.Screen(s as Any) { post { onFail() } }; wake() }
     override fun onSurfaceTextureSizeChanged(s: SurfaceTexture, w: Int, h: Int) = wake()
     override fun onSurfaceTextureUpdated(s: SurfaceTexture) {}
     override fun onSurfaceTextureDestroyed(s: SurfaceTexture): Boolean { val c = screen; screen = null; if (c == null) return true; c.close { s.release() }; return false }
@@ -83,14 +104,8 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
 
     override fun doFrame(t: Long) {
         on = false; val s = screen ?: return; if (!isShown || width == 0) return; val ms = SystemClock.uptimeMillis(); val dt = if (last == 0L) 0.016f else ((ms - last) / 1000f).coerceIn(0.001f, 0.05f); last = ms; var more = false
+        val f = now; f.scene = scene; if (pose.step(f, dt, ms, kind ?: Pad.kind, skin ?: PadSkin.now, accent, live)) more = true; f.picked = selected?.let { PadModel.partOf(it, f.kind) }; f.beat = 0.5f + 0.5f * sin(ms / 260f); if (f.picked != null) more = true
         fun ease(v: Float, to: Float, k: Float = 22f): Float { if (abs(to - v) < 0.003f) return to; more = true; return v + (to - v) * (k * dt).coerceAtMost(1f) }
-        val f = now; val k = kind ?: Pad.kind; f.kind = k; f.skin = skin ?: PadSkin.now; f.accent = accent; val mine = live
-        f.lx = ease(f.lx, if (mine) Pad.lx else 0f); f.ly = ease(f.ly, if (mine) Pad.ly else 0f); f.rx = ease(f.rx, if (mine) Pad.rx else 0f); f.ry = ease(f.ry, if (mine) Pad.ry else 0f); f.lt = ease(f.lt, if (mine) Pad.lt else 0f); f.rt = ease(f.rt, if (mine) Pad.rt else 0f); f.hx = ease(f.hx, if (mine) Pad.hatX.toFloat() else 0f, 30f); f.hy = ease(f.hy, if (mine) Pad.hatY.toFloat() else 0f, 30f)
-        val down = if (mine) Pad.pressed else emptySet<PadButton>(); java.util.Arrays.fill(heat, 0f); for (b in down) heat[PadModel.partOf(b, k).ordinal] = 1f; if (mine && SystemClock.uptimeMillis() - Pad.touchAt < 200) { heat[Part.PAD.ordinal] = maxOf(heat[Part.PAD.ordinal], 0.35f); more = true }
-        for (i in heat.indices) f.heat[i] = ease(f.heat[i], heat[i], 26f)
-        f.lamp = if (Pad.lightNow != 0) Pad.lightNow else accent; f.lampK = ease(f.lampK, if (Pad.connected) 1f else 0f, 5f); f.picked = selected?.let { PadModel.partOf(it, k) }; f.beat = 0.5f + 0.5f * sin(ms / 260f); if (f.picked != null) more = true
-        // Las pesas de adentro giran cuando el control vibra.
-        if (ms < com.lalocf.padcursor.service.Rumble.until) { f.spin = (f.spin + 1400f * dt) % 360f; more = true }
         if (!goYaw.isNaN()) { yaw = ease(yaw, goYaw, 7f); pitch = ease(pitch, goPitch, 7f); if (yaw == goYaw && pitch == goPitch) { yaw = (yaw + 540f) % 360f - 180f; goYaw = Float.NaN } }
         else if (!heldUp) {
             if (pushX != 0f || pushY != 0f) { yaw += pushX * dt; pitch = (pitch + pushY * dt).coerceIn(-85f, 85f); more = true; touched = ms }
@@ -98,21 +113,21 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
             if (soft && (yaw != 0f || pitch != 0f) && vy == 0f && ms - touched > 2500) aim(0f, 0f)
             if (idle && ms - touched > 1500) { yaw += 26f * dt; pitch = ease(pitch, 12f, 1.2f); more = true }
         }
-        val fast = more; f.yaw = yaw; f.pitch = pitch; if (sway) { f.yaw += sin(ms / 1700f) * 9f; f.pitch += sin(ms / 2300f) * 4f; more = true } else if (!turns && !idle) { f.yaw += f.rx * 5f + f.lx * 3f; f.pitch += f.ry * 4f + f.ly * 2f }
-        explodeNow = ease(explodeNow, explode, 8f); f.explode = explodeNow; f.zoom = if (first) zoom else ease(f.zoom, zoom * (1f - 0.2f * explodeNow), 9f); first = false
+        val fast = more; if (f.skin.motion != com.lalocf.padcursor.core.Motion.STILL || scene != null) more = true; f.yaw = yaw; f.pitch = pitch; if (sway) { f.yaw += sin(ms / 1700f) * 9f; f.pitch += sin(ms / 2300f) * 4f; more = true } else if (!turns && !idle) { f.yaw += f.rx * 5f + f.lx * 3f; f.pitch += f.ry * 4f + f.ly * 2f }
+        explodeNow = ease(explodeNow, explode, 8f); f.explode = explodeNow; f.zoom = if (first) zoom else ease(f.zoom, zoom * (1f - 0.2f * explodeNow), 9f); first = false; look?.let { it.place(f, width, height); f.yaw += it.turn; f.pitch += 9f }
         if (!s.busy) s.draw(copy(f), width, height) else more = true
         // Si solo se mece, con 30 cuadros por segundo basta y gasta la mitad.
         if (more) { on = true; if (fast || explodeNow != explode) Choreographer.getInstance().postFrameCallback(this) else Choreographer.getInstance().postFrameCallbackDelayed(this, 26) }
     }
     /** Como se ve en este momento, para guardarlo como foto. */
     fun snap() = copy(now)
-    private fun copy(a: PadFrame) = PadFrame().also { b -> b.kind = a.kind; b.skin = a.skin; b.yaw = a.yaw; b.pitch = a.pitch; b.roll = a.roll; b.zoom = a.zoom; b.dx = a.dx; b.dy = a.dy; a.heat.copyInto(b.heat); b.lx = a.lx; b.ly = a.ly; b.rx = a.rx; b.ry = a.ry; b.lt = a.lt; b.rt = a.rt; b.hx = a.hx; b.hy = a.hy; b.lamp = a.lamp; b.lampK = a.lampK; b.accent = a.accent; b.explode = a.explode; b.spin = a.spin; b.fade = a.fade; b.picked = a.picked; b.beat = a.beat }
+    private fun copy(a: PadFrame) = a.copy()
 
     // ---- Dedo
     private var px = 0f; private var py = 0f; private var ax = 0f; private var ay = 0f; private var lastT = 0L; private var spread = 0f; private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (!turns && onPick == null) return false; val dens = resources.displayMetrics.density
+        grab?.let { return it(e) }; if (!turns && onPick == null) return false; val dens = resources.displayMetrics.density
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { px = e.x; py = e.y; ax = e.x; ay = e.y; lastT = e.eventTime; vy = 0f; vp = 0f; goYaw = Float.NaN; heldUp = turns; touched = SystemClock.uptimeMillis(); mineNow = !soft; if (turns && !soft) parent.requestDisallowInterceptTouchEvent(true) }
             MotionEvent.ACTION_POINTER_DOWN -> spread = hypot(e.getX(0) - e.getX(1), e.getY(0) - e.getY(1))
@@ -125,6 +140,13 @@ class Pad3D(ctx: Context, private val accent: Int, private val onFail: () -> Uni
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { heldUp = false; touched = SystemClock.uptimeMillis(); if (e.eventTime - lastT > 60) { vy = 0f; vp = 0f }; if (e.actionMasked == MotionEvent.ACTION_UP && hypot(e.x - ax, e.y - ay) < slop) { if (onTap != null) onTap?.invoke() else pick(e.x, e.y) }; wake() }
         }
         return true
+    }
+    /** Si alguien más quiere los toques, como el editor de calcomanías. */
+    var grab: ((MotionEvent) -> Boolean)? = null
+    /** Dónde cae en la pantalla un punto del dibujo de 400 por 290. */
+    fun project(x: Float, y: Float, back: Boolean): android.graphics.PointF {
+        val pr = FloatArray(16); val vw = FloatArray(16); val md = FloatArray(16); val a = FloatArray(16); val b = FloatArray(16); val o = FloatArray(4); PadGl.camera(now, width, height, pr, vw, md); Matrix.multiplyMM(a, 0, vw, 0, md, 0); Matrix.multiplyMM(b, 0, pr, 0, a, 0)
+        Matrix.multiplyMV(o, 0, b, 0, floatArrayOf((if (back) 200f - x else x - 200f) / 180f, (140f - y) / 180f, if (back) -0.2f else 0.2f, 1f), 0); return android.graphics.PointF((o[0] / o[3] * 0.5f + 0.5f) * width, (0.5f - o[1] / o[3] * 0.5f) * height)
     }
     /** El botón que quedó más cerca del dedo, con las mismas cuentas de la cámara. */
     private fun pick(x: Float, y: Float) {

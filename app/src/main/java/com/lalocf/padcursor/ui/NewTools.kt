@@ -173,6 +173,7 @@ fun MainActivity.newTool(t: Tool, body: LinearLayout, again: () -> Unit): View? 
         Tool.TEACH -> teachTool(body, again)
         Tool.SIGHT -> sightTool(body, again)
         Tool.BOOST -> boostTool(body, again)
+        Tool.WALL -> wallTool(body, again)
         Tool.NIGHT -> nightTool(body, again)
         Tool.PROGRESS -> progressTool(body, again)
         Tool.SONGS -> songsTool(body, again)

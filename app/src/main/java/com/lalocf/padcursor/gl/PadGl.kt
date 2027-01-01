@@ -34,7 +34,14 @@ class PadFrame {
     var kind = PadKind.XBOX; var skin = PadSkin.ready[0].second; var yaw = 0f; var pitch = 0f; var roll = 0f; var zoom = 1f; var dx = 0f; var dy = 0f
     val heat = FloatArray(Part.all.size); var lx = 0f; var ly = 0f; var rx = 0f; var ry = 0f; var lt = 0f; var rt = 0f; var hx = 0f; var hy = 0f
     var lamp = 0; var lampK = 1f; var accent = -1; var explode = 0f; var spin = 0f; var fade = 1f; var picked: Part? = null; var beat = 0f
+    /** Para los colores que se mueven, en segundos. */
+    var clock = 0f
+    /** Fondo opaco detrás del control; sin él, el dibujo es transparente. */
+    var scene: Scene? = null
+    fun copy() = PadFrame().also { b -> b.kind = kind; b.skin = skin; b.yaw = yaw; b.pitch = pitch; b.roll = roll; b.zoom = zoom; b.dx = dx; b.dy = dy; heat.copyInto(b.heat); b.lx = lx; b.ly = ly; b.rx = rx; b.ry = ry; b.lt = lt; b.rt = rt; b.hx = hx; b.hy = hy; b.lamp = lamp; b.lampK = lampK; b.accent = accent; b.explode = explode; b.spin = spin; b.fade = fade; b.picked = picked; b.beat = beat; b.clock = clock; b.scene = scene }
 }
+/** Fondo del fondo de pantalla vivo: dos colores y un dibujo que se mueve despacio. */
+class Scene(val style: Int, val a: Int, val b: Int, val pulse: Float = 0f, val x: Float = 0f, val y: Float = 0f)
 
 /** Un solo motor gráfico para todos los dibujos en 3D de la app. Vive en su propio hilo y solo trabaja cuando se le pide. */
 object PadGl {
@@ -55,16 +62,17 @@ object PadGl {
             idle = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 4, EGL14.EGL_HEIGHT, 4, EGL14.EGL_NONE), 0); check(EGL14.eglMakeCurrent(display, idle, idle, context)) { "no se pudo usar" }; program(); true
         } catch (e: Throwable) { failed = true; Report.note("Dibujo 3D: $e"); false }
     }
-    private var prog = 0; private val u = HashMap<String, Int>(); private var decal = 0; private val du = HashMap<String, Int>(); private var quad = 0
+    private var prog = 0; private val u = HashMap<String, Int>(); private var decal = 0; private val du = HashMap<String, Int>(); private var quad = 0; private var back = 0; private val bu = HashMap<String, Int>()
     private fun link(vs: String, fs: String): Int {
         fun sh(t: Int, s: String): Int { val o = GLES30.glCreateShader(t); GLES30.glShaderSource(o, s); GLES30.glCompileShader(o); val r = IntArray(1); GLES30.glGetShaderiv(o, GLES30.GL_COMPILE_STATUS, r, 0); check(r[0] != 0) { GLES30.glGetShaderInfoLog(o) }; return o }
         val p = GLES30.glCreateProgram(); GLES30.glAttachShader(p, sh(GLES30.GL_VERTEX_SHADER, vs)); GLES30.glAttachShader(p, sh(GLES30.GL_FRAGMENT_SHADER, fs)); GLES30.glLinkProgram(p); val r = IntArray(1); GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, r, 0); check(r[0] != 0) { GLES30.glGetProgramInfoLog(p) }; return p
     }
     private fun text(n: String) = app.assets.open("pads/$n").use { String(it.readBytes()) }
     private fun program() {
-        prog = link(text("pad.vert"), text("pad.frag")); for (n in listOf("uView", "uProj", "uModel", "uPart", "uEye", "uColor", "uGlow", "uLamp", "uLampAt", "uRough", "uMetal", "uClear", "uBump", "uPearl", "uGlowK", "uLampK", "uBack", "uFade")) u[n] = GLES30.glGetUniformLocation(prog, n)
+        prog = link(text("pad.vert"), text("pad.frag")); for (n in listOf("uView", "uProj", "uModel", "uPart", "uEye", "uColor", "uGlow", "uLamp", "uLampAt", "uRough", "uMetal", "uClear", "uBump", "uPearl", "uGlowK", "uLampK", "uBack", "uFade", "uSecond", "uSpan", "uStyle", "uTime", "uHue", "uNeon", "uSpark", "uShift", "uMist", "uSoft", "uArtOn", "uArtF", "uArtB")) u[n] = GLES30.glGetUniformLocation(prog, n)
         decal = link("#version 300 es\nlayout(location=0) in vec2 aAt; uniform mat4 uAll; uniform vec4 uCell; out vec2 vUv; void main(){ vUv = uCell.xy + (aAt * vec2(0.5, -0.5) + 0.5) * uCell.zw; gl_Position = uAll * vec4(aAt, 0.0, 1.0); }",
             "#version 300 es\nprecision mediump float; in vec2 vUv; uniform sampler2D uTex; uniform float uFade; out vec4 o; void main(){ o = texture(uTex, vUv) * uFade; }"); for (n in listOf("uAll", "uCell", "uTex", "uFade")) du[n] = GLES30.glGetUniformLocation(decal, n)
+        back = link("#version 300 es\nlayout(location=0) in vec2 aAt; out vec2 vAt; void main(){ vAt = aAt; gl_Position = vec4(aAt, 0.0, 1.0); }", text("fondo.frag")); for (n in listOf("uA", "uB", "uStyle", "uTime", "uAspect", "uAt", "uPulse")) bu[n] = GLES30.glGetUniformLocation(back, n)
         val b = IntArray(1); GLES30.glGenVertexArrays(1, b, 0); quad = b[0]; GLES30.glBindVertexArray(quad); val vb = IntArray(1); GLES30.glGenBuffers(1, vb, 0); GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vb[0]); val f = java.nio.ByteBuffer.allocateDirect(32).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer(); f.put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)).position(0); GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, 32, f, GLES30.GL_STATIC_DRAW); GLES30.glEnableVertexAttribArray(0); GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 8, 0); GLES30.glBindVertexArray(0)
     }
 
@@ -107,6 +115,17 @@ object PadGl {
         val t = IntArray(1); GLES30.glGenTextures(1, t, 0); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t[0]); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE); GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, b, 0); GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D); b.recycle(); labels[key] = t[0]; return t[0]
     }
 
+    // ---- Lo que lleva pegado: una imagen para el frente y otra para atrás.
+    private val arts = LinkedHashMap<String, IntArray>()
+    private fun art(l: List<com.lalocf.padcursor.core.Sticker>, behind: Boolean): Int {
+        val mine = l.filter { it.back == behind }; if (mine.isEmpty()) return 0; val key = mine.joinToString("|") { it.line }; arts.remove(key)?.let { arts[key] = it; return it[0] }
+        while (arts.size >= 4) { val o = arts.keys.first(); GLES30.glDeleteTextures(1, arts.remove(o)!!, 0) }
+        val b = StickerArt.sheet(app, mine); val t = IntArray(1); GLES30.glGenTextures(1, t, 0); GLES30.glActiveTexture(GLES30.GL_TEXTURE3); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t[0]); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE); GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE); GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, b, 0); GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D); b.recycle(); GLES30.glActiveTexture(GLES30.GL_TEXTURE0); arts[key] = t; return t[0]
+    }
+    private fun scene(s: Scene, t: Float, w: Int, hh: Int) {
+        GLES30.glDisable(GLES30.GL_DEPTH_TEST); GLES30.glDisable(GLES30.GL_CULL_FACE); GLES30.glUseProgram(back); lin(s.a, rgb); GLES30.glUniform3f(bu["uA"]!!, rgb[0], rgb[1], rgb[2]); lin(s.b, rgb); GLES30.glUniform3f(bu["uB"]!!, rgb[0], rgb[1], rgb[2]); GLES30.glUniform1i(bu["uStyle"]!!, s.style); GLES30.glUniform1f(bu["uTime"]!!, t); GLES30.glUniform1f(bu["uAspect"]!!, w.toFloat() / hh.coerceAtLeast(1)); GLES30.glUniform2f(bu["uAt"]!!, s.x, s.y); GLES30.glUniform1f(bu["uPulse"]!!, s.pulse); GLES30.glBindVertexArray(quad); GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4); GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glEnable(GLES30.GL_CULL_FACE)
+    }
+
     // ---- Cámara. Las mismas cuentas sirven para saber qué botón quedó bajo el dedo.
     const val FAR = 6.2f; private const val LENS = 0.34f
     fun camera(f: PadFrame, w: Int, hh: Int, proj: FloatArray, view: FloatArray, model: FloatArray) {
@@ -139,19 +158,24 @@ object PadGl {
     private val rgb = FloatArray(3)
     private fun draw(f: PadFrame, w: Int, hh: Int) {
         val l = model(f.kind); GLES30.glViewport(0, 0, w, hh); GLES30.glClearColor(0f, 0f, 0f, 0f); GLES30.glDepthMask(true); GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT); GLES30.glEnable(GLES30.GL_DEPTH_TEST); GLES30.glEnable(GLES30.GL_CULL_FACE); GLES30.glDisable(GLES30.GL_BLEND)
-        camera(f, w, hh, proj, view, model); GLES30.glUseProgram(prog); GLES30.glUniformMatrix4fv(u["uProj"]!!, 1, false, proj, 0); GLES30.glUniformMatrix4fv(u["uView"]!!, 1, false, view, 0); GLES30.glUniformMatrix4fv(u["uModel"]!!, 1, false, model, 0); GLES30.glUniform3f(u["uEye"]!!, -f.dx, -f.dy, FAR); GLES30.glUniform1f(u["uFade"]!!, f.fade)
+        f.scene?.let { scene(it, f.clock, w, hh) }
+        val front = art(f.skin.art, false); val rear = art(f.skin.art, true); camera(f, w, hh, proj, view, model); GLES30.glUseProgram(prog)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, front); GLES30.glActiveTexture(GLES30.GL_TEXTURE2); GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, rear); GLES30.glActiveTexture(GLES30.GL_TEXTURE0); GLES30.glUniform1i(u["uArtF"]!!, 1); GLES30.glUniform1i(u["uArtB"]!!, 2)
+        val move = f.skin.motion; GLES30.glUniform1f(u["uTime"]!!, if (move == com.lalocf.padcursor.core.Motion.FLOW) f.clock + 0.01f else 0f); val hue = if (move == com.lalocf.padcursor.core.Motion.RAINBOW) (f.clock * 0.55f) % 6.2831f + 0.001f else 0f; GLES30.glUniformMatrix4fv(u["uProj"]!!, 1, false, proj, 0); GLES30.glUniformMatrix4fv(u["uView"]!!, 1, false, view, 0); GLES30.glUniformMatrix4fv(u["uModel"]!!, 1, false, model, 0); GLES30.glUniform3f(u["uEye"]!!, -f.dx, -f.dy, FAR); GLES30.glUniform1f(u["uFade"]!!, f.fade)
         val s = f.skin; val lampOn = f.lamp != 0 && f.lampK > 0.01f; lin(if (lampOn) f.lamp else 0xFF20264A.toInt(), rgb); GLES30.glUniform3f(u["uLamp"]!!, rgb[0], rgb[1], rgb[2]); val at = l.m.spots[if (f.kind.pad) Part.PAD else Part.MODE]; val p4 = FloatArray(4); if (at != null) Matrix.multiplyMV(p4, 0, model, 0, floatArrayOf(at.x, at.y, at.z + 0.05f, 1f), 0); GLES30.glUniform3f(u["uLampAt"]!!, p4[0], p4[1], p4[2]); GLES30.glUniform1f(u["uLampK"]!!, if (lampOn) 0.75f * f.lampK else 0f)
         val show = s.clear || f.explode > 0.01f
         fun zone(m: Int): Zone? = when (m) { 0 -> Zone.FRONT; 1 -> Zone.BACK; 2 -> Zone.GRIP; 3 -> Zone.BUTTONS; 4 -> Zone.STICKS; 5 -> Zone.TRIGGERS; else -> null }
-        fun clear(m: Int) = m != 3 && m != 4 && zone(m)?.let { s.finish(it) } == Finish.CLEAR
+        fun clear(m: Int) = m != 3 && m != 4 && zone(m)?.let { s.finish(it).see } == true
         fun one(i: Int, back: Boolean) {
-            val p = l.m.parts[i]; val z = zone(p.mat); var col: Int; var rough: Float; var metal = 0f; var pearl = 0f; var bump = 0f; var see = 0f; var glow = 0f; var glowC = f.accent
-            if (z != null) { col = s.color(z); when (s.finish(z)) { Finish.MATTE -> rough = 0.62f; Finish.GLOSS -> rough = 0.27f; Finish.CLEAR -> { rough = 0.10f; if (clear(p.mat)) see = 1f }; Finish.PEARL -> { rough = 0.22f; pearl = 1f }; Finish.METAL -> { rough = 0.27f; metal = 0.92f } }; if (z == Zone.GRIP && f.kind != PadKind.PS5) { bump = if (see > 0f) 0.35f else 1f; if (see == 0f && metal == 0f) rough = maxOf(rough, 0.5f) } }
-            else when (p.mat) { 6 -> { col = 0xFF0C0F1C.toInt(); rough = 0.5f }; 7 -> { col = 0xFFC9CED8.toInt(); rough = 0.28f; metal = 1f }; 8 -> { col = 0xFF12805A.toInt(); rough = 0.38f }; 10 -> { col = mix(s.color(Zone.STICKS), s.color(Zone.FRONT), if (s.finish(Zone.FRONT) == Finish.CLEAR) 0.1f else 0.35f); rough = 0.42f }; 11 -> { col = s.color(Zone.STICKS); rough = 0.3f; metal = 0.6f }
+            val p = l.m.parts[i]; val z = zone(p.mat); var col: Int; var rough: Float; var metal = 0f; var pearl = 0f; var bump = 0f; var see = 0f; var neon = 0f; var spark = 0f; var shift = 0f; var mist = 0f; var soft = 0f; var glow = 0f; var glowC = f.accent
+            if (z != null) { col = s.color(z); when (s.finish(z)) { Finish.MATTE -> rough = 0.62f; Finish.GLOSS -> rough = 0.27f; Finish.CLEAR -> { rough = 0.10f; if (clear(p.mat)) see = 1f }; Finish.MIST -> { rough = 0.42f; if (clear(p.mat)) { see = 1f; mist = 1f } }; Finish.CHROME -> { rough = 0.05f; metal = 1f }; Finish.SPARK -> { rough = 0.30f; spark = 1f }; Finish.SHIFT -> { rough = 0.24f; shift = 1f }; Finish.NEON -> { rough = 0.5f; neon = 1f }; Finish.SOFT -> { rough = 0.9f; soft = 1f }; Finish.PEARL -> { rough = 0.22f; pearl = 1f }; Finish.METAL -> { rough = 0.27f; metal = 0.92f } }; if (z == Zone.GRIP && shift == 0f && soft == 0f && neon == 0f && s.finish(z) != Finish.CHROME && f.kind != PadKind.PS5) { bump = if (see > 0f) 0.35f else 1f; if (see == 0f && metal == 0f) rough = maxOf(rough, 0.5f) } }
+            else when (p.mat) { 6 -> { col = 0xFF0C0F1C.toInt(); rough = 0.5f }; 7 -> { col = 0xFFC9CED8.toInt(); rough = 0.28f; metal = 1f }; 8 -> { col = 0xFF12805A.toInt(); rough = 0.38f }; 10 -> { col = mix(s.color(Zone.STICKS), s.color(Zone.FRONT), if (s.finish(Zone.FRONT).see) 0.1f else 0.35f); rough = 0.42f }; 11 -> { col = s.color(Zone.STICKS); rough = 0.3f; metal = 0.6f }
                 else -> { rough = 0.35f; if (lampOn) { col = f.lamp; glow = 0.95f * f.lampK; glowC = f.lamp } else col = 0xFF2A3058.toInt() } }
             val k = hot(p.part, f); if (k > 0.01f && p.mat != 9) { glow = 0.55f * k; col = mix(col, f.accent, 0.65f * k); if (see > 0f) see = 0.6f }
             if (f.picked == p.part || f.picked == Part.CROSS && p.part in ARROWS) { glow = maxOf(glow, 0.25f + 0.35f * f.beat); glowC = f.accent }
             lin(col, rgb); GLES30.glUniform3f(u["uColor"]!!, rgb[0], rgb[1], rgb[2]); lin(glowC, rgb); GLES30.glUniform3f(u["uGlow"]!!, rgb[0], rgb[1], rgb[2]); GLES30.glUniform1f(u["uGlowK"]!!, glow); GLES30.glUniform1f(u["uRough"]!!, rough); GLES30.glUniform1f(u["uMetal"]!!, metal); GLES30.glUniform1f(u["uPearl"]!!, pearl); GLES30.glUniform1f(u["uBump"]!!, bump); GLES30.glUniform1f(u["uClear"]!!, see); GLES30.glUniform1f(u["uBack"]!!, if (back) 1f else 0f)
+            val skin = z != null && z.ordinal < 4; lin(if (skin) s.second(z!!) else col, rgb); GLES30.glUniform3f(u["uSecond"]!!, rgb[0], rgb[1], rgb[2]); GLES30.glUniform1i(u["uStyle"]!!, if (skin && k < 0.3f) s.coat(z!!).ordinal else 0); if (z == Zone.TRIGGERS) GLES30.glUniform4f(u["uSpan"]!!, 0f, 0.42f, 0.60f, 0.16f) else GLES30.glUniform4f(u["uSpan"]!!, 0f, -0.02f, 0.85f, 0.60f)
+            GLES30.glUniform1f(u["uHue"]!!, if (z != null && z.ordinal < 5 && k < 0.3f) hue else 0f); GLES30.glUniform1f(u["uNeon"]!!, neon); GLES30.glUniform1f(u["uSpark"]!!, spark); GLES30.glUniform1f(u["uShift"]!!, shift); GLES30.glUniform1f(u["uMist"]!!, mist); GLES30.glUniform1f(u["uSoft"]!!, soft); GLES30.glUniform2f(u["uArtOn"]!!, if (skin && front != 0) 1f else 0f, if (skin && rear != 0) 1f else 0f)
             place(p.part, p.pivot, f, part); GLES30.glUniformMatrix4fv(u["uPart"]!!, 1, false, part, 0); GLES30.glBindVertexArray(l.vao[i]); GLES30.glDrawElements(GLES30.GL_TRIANGLES, p.indices, GLES30.GL_UNSIGNED_SHORT, p.iAt)
         }
         GLES30.glCullFace(GLES30.GL_BACK); for ((i, p) in l.m.parts.withIndex()) if (!clear(p.mat) && (show || !p.part.inner)) one(i, false)
@@ -176,7 +200,7 @@ object PadGl {
     private fun mix(a: Int, b: Int, t: Float) = com.lalocf.padcursor.ui.mix(a, b, t)
 
     // ---- Pantallas donde se dibuja
-    class Screen(st: SurfaceTexture, private val onFail: () -> Unit) {
+    class Screen(st: Any, private val onFail: () -> Unit) {
         private var egl: EGLSurface = EGL14.EGL_NO_SURFACE; @Volatile private var open = true; @Volatile private var pending: Triple<PadFrame, Int, Int>? = null; private var told = false
         init { h.post { if (!PadGl.start()) { tell(); return@post }; egl = runCatching { EGL14.eglCreateWindowSurface(display, config, st, intArrayOf(EGL14.EGL_NONE), 0) }.getOrDefault(EGL14.EGL_NO_SURFACE); if (egl == EGL14.EGL_NO_SURFACE) { Report.note("Dibujo 3D: sin superficie"); tell() } } }
         private fun tell() { if (!told) { told = true; onFail() } }
