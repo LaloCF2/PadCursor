@@ -173,6 +173,7 @@ def service(on):
     sh('settings', 'put', 'secure', 'enabled_accessibility_services', f'{PKG}/{PKG}.service.PadService' if on else '""'); sh('settings', 'put', 'secure', 'accessibility_enabled', '1' if on else '0'); time.sleep(2)
 def prefs(text):
     """Escribe ajustes directamente, con la app cerrada."""
+    if 'pad3d' not in text: text += B('pad3d', False)   # El emulador dibuja el 3D sin tarjeta de video: solo se usa donde se prueba.
     service(False); sh('am', 'force-stop', PKG); d = f'/data/data/{PKG}/shared_prefs'
     open('/tmp/p.xml', 'w').write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>" + text + '</map>')
     subprocess.run(['adb', 'push', '/tmp/p.xml', '/data/local/tmp/p.xml'], capture_output=True)
@@ -860,6 +861,25 @@ def sentir():
     prefs(S('punch_com.android.settings', '0|0.4|0.9|0.5|0|DIG|1|PAD')); time.sleep(5); ajustes(); k = len(pad.lights()); tiro(1.6); time.sleep(.5); l = motores(k); n = sum(max(b) > 0 and max(a) == 0 for a, b in zip([(0, 0)] + l, l)); say('golpecitos', n, l[:16]); check(f'dejarlo da golpecitos ({n})', 3 <= n <= 9)
     prefs(S('punch_com.android.chrome', '1|0.35|0.95|0.55|0|OFF|1|PAD')); time.sleep(5); page(extra='#golpes'); pad.tap('R3'); pad.tap('A'); time.sleep(4); k = len(pad.lights()); time.sleep(8); l = motores(k); f = [max(m) for m in l]; say('oír', [x for x in notes().splitlines() if 'Oír lo que' in x][-2:], 'fuertes', sum(x > 150 for x in f), 'suaves', sum(0 < x < 110 for x in f), l[:30]); check('un golpe fuerte vibra fuerte', any(x > 150 for x in f)); check('uno suave vibra suave', any(0 < x < 110 for x in f)); check('entre golpes no vibra', f and f.count(0) > len(f) * .2)
     start(0, 0, 'herramienta --ei at 28'); time.sleep(1); shot('sentir_hoja'); start(0, 0, 'sentir --es app com.android.chrome'); time.sleep(1); shot('sentir_juego'); pad.tap('R3'); pad.stick('l', 0, .9, .8); time.sleep(.5); shot('sentir_juego2'); pad.stick('l', 0, .9, 1.6); time.sleep(.5); shot('sentir_juego3'); prefs(''); time.sleep(4)
+PIEL = {'uva': '7a3cf0,CLEAR;7a3cf0,CLEAR;7a3cf0,CLEAR;6a30d8,CLEAR;f4f0ff,GLOSS;2c1a52,MATTE;1', 'mitad': '35c2ff,CLEAR;17204a,MATTE;17204a,MATTE;35c2ff,CLEAR;ffffff,GLOSS;26306a,MATTE;1', 'cobre': 'e07a3a,METAL;23262f,MATTE;15171d,MATTE;e07a3a,METAL;f6f2ee,GLOSS;2b2f3a,MATTE;1'}
+def solido():
+    """El control en 3D: Inicio, el taller de colores, girarlo, abrirlo y guardar la foto."""
+    prefs(B('pad3d', True)); start(0); time.sleep(6); shot('solido_inicio'); fallo = [l for l in notes().splitlines() if '3D' in l]; say('3D', fallo[-4:]); check('el 3D arranca', not fallo)
+    pad.axis(rx=.8, ry=-.6, lx=-.8); pad.down('A'); time.sleep(1.5); shot('solido_mueve'); pad.up('A'); pad.axis(rx=0, ry=0, lx=0)
+    start(1, 0); time.sleep(4); shot('solido_botones')
+    prefs(B('pad3d', True) + S('skin', PIEL['uva'])); start(0, 0, 'herramienta --ei at 29'); time.sleep(5); shot('taller'); sh('input', 'swipe', '300', '700', '800', '620', '300'); time.sleep(1.2); shot('taller_girado')
+    for d, t in (('Ver los gatillos', 'arriba'), ('Ver el otro lado', 'atras'), ('Ver el otro lado', 'frente'), ('Desarmarlo', 'abierto')): toca(d); time.sleep(2.5); shot('taller_' + t)
+    toca('Guardar una foto'); time.sleep(5); f = root('ls /sdcard/Pictures/PadCursor'); say('fotos', f); check('guarda la foto', '.png' in f)
+    prefs(B('pad3d', True) + S('skin', PIEL['mitad'])); start(0, 0, 'taller --ei at 1'); time.sleep(5); shot('taller_partes'); start(0, 0, 'taller --ei at 2'); time.sleep(4)
+    for n in ('PlayStation 3', 'PlayStation 4', 'PlayStation 5', 'Nintendo Switch', 'Stadia'): toca(n, True); time.sleep(2.5); shot('taller_' + n.split()[-1].lower())
+    prefs('')
+def toca(t, texto=False):
+    """Toca lo que tenga ese nombre, buscándolo en la pantalla."""
+    for _ in range(3):
+        sh('uiautomator', 'dump', '/sdcard/v.xml'); x = sh('cat', '/sdcard/v.xml'); m = re.search(r'(?:text|content-desc)="' + re.escape(t) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+        if m: a = list(map(int, m.groups())); sh('input', 'tap', str((a[0] + a[2]) // 2), str((a[1] + a[3]) // 2)); return True
+        time.sleep(1)
+    say('no encontré', t); return False
 def tiro(t): pad.r[9] = 255; pad.down('RT'); time.sleep(t); pad.r[9] = 0; pad.up('RT')
 
 

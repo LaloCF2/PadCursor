@@ -134,6 +134,11 @@ object Prefs {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = v ?: sp.getInt(property.name, def).also { v = it }
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) { v = value; put { putInt(property.name, value) } }
     }
+    private class T(val def: String) : ReadWriteProperty<Any?, String> {
+        private var v: String? = null; init { forget.add { v = null } }
+        override fun getValue(thisRef: Any?, property: KProperty<*>) = v ?: sp.getString(property.name, def).orEmpty().also { v = it }
+        override fun setValue(thisRef: Any?, property: KProperty<*>, value: String) { v = value; put { putString(property.name, value) } }
+    }
     private class E<T : Enum<T>>(val values: Array<T>, val def: T) : ReadWriteProperty<Any?, T> {
         private var v: T? = null; init { forget.add { v = null } }
         override fun getValue(thisRef: Any?, property: KProperty<*>): T = v ?: (values.firstOrNull { it.name == sp.getString(property.name, null) } ?: def).also { v = it }
@@ -148,6 +153,33 @@ object Prefs {
         override fun getValue(thisRef: Any?, property: KProperty<*>) = sp.getString("list_${property.name}", null)?.let { if (it.isEmpty()) emptyList() else it.split('\n') } ?: def
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: List<String>) { val v = value.joinToString("\n") { it.replace('\n', ' ') }; if (quiet) sp.edit().putString("list_${property.name}", v).apply() else put { putString("list_${property.name}", v) } }
     }
+
+    // ---- Dibujo del control
+    var pad3d by B(true)
+    /** Colores y acabados, uno por control. */
+    var skin by T("")
+    /** Aparece con su dibujo al conectarse. */
+    var entrance by B(true)
+    var entranceGame by B(false)
+
+    // ---- Modo consola
+    var consoleAuto by B(false)
+    var consoleSound by B(true)
+    var consoleFeel by B(true)
+    var consoleRest by B(true)
+    /** Apps que no se enseñan, favoritas y las que el usuario dice que sí son juegos. */
+    var consoleHide by S()
+    var consoleStar by S()
+    var consoleGames by S()
+
+    // ---- Lo copiado, el dictado y otro equipo
+    var copyMenu by B(true)
+    var talkLang by T("")
+    var farSpeed by F(1f)
+    var farScroll by F(1f)
+
+    // ---- Fuerza real de cada motor, medida con el usuario
+    var motorCal by T("")
 
     // ---- Cursor
     var style by E(CursorStyle.values(), CursorStyle.CIRCLE)

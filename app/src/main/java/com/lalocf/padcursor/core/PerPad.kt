@@ -23,7 +23,7 @@ object PerPad {
     fun saved(id: String) = id == now || sp.contains("c_$id")
 
     private val EXACT = setOf("deadzone", "curve", "smooth", "smoothing", "accel", "magnet", "ratioY", "outer", "slowPower", "fastPower", "trigger", "holdMs", "twiceMs", "menuSpeed", "swapSticks", "dpad", "scrollSpeed", "scrollSide", "invertScroll", "glideScroll",
-        "dragOther", "dragMs", "dragSpeed", "look", "vibrate", "vibPower", "vibLength", "vibStyle", "vibMotor", "player", "offMinutes", "offWithScreen", "saver", "batteryAlert", "padUse", "padSpeed", "list_comboLines", "combosV", "wheelRange", "wheelFlip", "aimSpeed", "gameGyro")
+        "dragOther", "dragMs", "dragSpeed", "look", "vibrate", "vibPower", "vibLength", "vibStyle", "vibMotor", "player", "offMinutes", "offWithScreen", "saver", "batteryAlert", "padUse", "padSpeed", "list_comboLines", "combosV", "wheelRange", "wheelFlip", "aimSpeed", "gameGyro", "skin", "motorCal")
     private val START = listOf("btn_", "hold_", "twice_", "dir_", "feel_", "light", "led", "xbox", "gyro", "glow")
     fun mine(k: String) = k in EXACT || (START.any { k.startsWith(it) } && !k.startsWith("led_"))
 

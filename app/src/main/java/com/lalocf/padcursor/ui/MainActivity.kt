@@ -52,6 +52,8 @@ class MainActivity : Activity() {
     val sideBySide get() = widthDp >= 900 || (widthDp >= 560 && resources.configuration.screenHeightDp < 560)
     var pageScroll: ScrollView? = null
     private var shownKey = ""
+    fun root() = root
+    fun tabNow() = tab
 
     /** Apartado abierto dentro de Control. */
     var padSection = PadSection.BUTTONS
@@ -97,7 +99,7 @@ class MainActivity : Activity() {
         window.setDecorFitsSystemWindows(false)
         build()
         // Abrir directo una hoja, por ejemplo desde un aviso.
-        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "perfiles" -> profileSheet(); "combinacion" -> newCombo { show(Tab.PAD) }; "calibrar" -> StickCheck(this).start(); "focos" -> ledTest(); "joysticks" -> tuneSheet(intent.getStringExtra("app").orEmpty()); "listos" -> readyCombos { show(Tab.PAD) }; "aviso" -> alertSheet(intent.getStringExtra("app").orEmpty()); "secciones" -> sectionMenu(); "sentir" -> thrillSheet(intent.getStringExtra("app")); "canciones" -> java.io.File(getExternalFilesDir(null), java.io.File(intent.getStringExtra("archivo").orEmpty()).name).let { f -> if (f.isFile) findSongs(com.lalocf.padcursor.core.Songs.Zip { f.inputStream() }) else tool(Tool.SONGS) }; "cancion" -> com.lalocf.padcursor.core.Songs.all.getOrNull(intent.getIntExtra("at", 0))?.let { train(Drill.SONG, song = it.id) }; "herramienta" -> tool(Tool.values()[intent.getIntExtra("at", 0).coerceIn(0, Tool.values().size - 1)]); "botones" -> appKeys(intent.getStringExtra("app").orEmpty()); "cambios" -> swapSheet(intent.getStringExtra("app").orEmpty()); "teclas" -> pickKeys("Teclas de computadora", null) {}; "colores" -> matchColors(intent.getIntExtra("at", 0)); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
+        if (b == null) root.post { when (intent.getStringExtra("sheet")) { "motor" -> motorSheet(); "perfiles" -> profileSheet(); "combinacion" -> newCombo { show(Tab.PAD) }; "calibrar" -> StickCheck(this).start(); "focos" -> ledTest(); "joysticks" -> tuneSheet(intent.getStringExtra("app").orEmpty()); "listos" -> readyCombos { show(Tab.PAD) }; "aviso" -> alertSheet(intent.getStringExtra("app").orEmpty()); "secciones" -> sectionMenu(); "sentir" -> thrillSheet(intent.getStringExtra("app")); "canciones" -> java.io.File(getExternalFilesDir(null), java.io.File(intent.getStringExtra("archivo").orEmpty()).name).let { f -> if (f.isFile) findSongs(com.lalocf.padcursor.core.Songs.Zip { f.inputStream() }) else tool(Tool.SONGS) }; "cancion" -> com.lalocf.padcursor.core.Songs.all.getOrNull(intent.getIntExtra("at", 0))?.let { train(Drill.SONG, song = it.id) }; "herramienta" -> tool(Tool.values()[intent.getIntExtra("at", 0).coerceIn(0, Tool.values().size - 1)]); "taller" -> studio(intent.getIntExtra("at", 0)); "botones" -> appKeys(intent.getStringExtra("app").orEmpty()); "cambios" -> swapSheet(intent.getStringExtra("app").orEmpty()); "teclas" -> pickKeys("Teclas de computadora", null) {}; "colores" -> matchColors(intent.getIntExtra("at", 0)); "gear" -> Gear.all.lastOrNull()?.let { gearSheet(it) { show(tab) } } } }
     }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("tab", tab.ordinal) }
 

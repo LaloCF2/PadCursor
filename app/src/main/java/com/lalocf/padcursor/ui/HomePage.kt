@@ -64,7 +64,7 @@ class HomePage(private val a: MainActivity) {
         val r = k.dp(34).toFloat()
         val box = Waves(a, pal.accent, ink, if (a.wide) FloatArray(8) { r } else floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r), if (a.wide) 0.73f else 0.5f, if (a.wide) 0.5f else 0.4f)
         val dark = Pal(true, pal.accent, Prefs.backdrop); a.mouseArt = null
-        val pad: View = when { !other -> ControllerView(a, dark); g!!.type == GearType.KEYBOARD -> KeyboardArt(a, dark); else -> MouseArt(a, dark).also { a.mouseArt = it } }.apply { contentDescription = "Dibujo en vivo" }
+        val pad: View = when { !other -> PadPicture(a, dark).apply { solid?.apply { turns = true; soft = true; sway = true; onTap = { a.studio() } } ?: setOnClickListener { a.studio() } }; g!!.type == GearType.KEYBOARD -> KeyboardArt(a, dark); else -> MouseArt(a, dark).also { a.mouseArt = it } }.apply { contentDescription = "Dibujo en vivo" }
 
         val chip = if (gears.size > 1) Flow(a, k.dp(8), !a.wide).apply {
             gears.forEach { x ->

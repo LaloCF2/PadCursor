@@ -25,7 +25,7 @@ import com.lalocf.padcursor.overlay.LensView
 import com.lalocf.padcursor.overlay.TagsView
 import com.lalocf.padcursor.overlay.TouchEditor
 import com.lalocf.padcursor.overlay.TouchHints
-import com.lalocf.padcursor.ui.ControllerView
+import com.lalocf.padcursor.ui.PadPicture
 import com.lalocf.padcursor.ui.Fonts
 import com.lalocf.padcursor.ui.Pal
 import com.lalocf.padcursor.overlay.CursorLayer
@@ -192,14 +192,14 @@ class Stage(private val service: PadService, val display: Display) {
     /** La app de enfrente escondió la barra de estado: está a toda la pantalla. */
     fun immersed() = runCatching { !wm.currentWindowMetrics.windowInsets.isVisible(android.view.WindowInsets.Type.statusBars()) }.getOrDefault(false)
 
-    private var viewer: ControllerView? = null; private var viewerLook = ""
+    private var viewer: PadPicture? = null; private var viewerLook = ""
     /** El control dibujado en una esquina, para que se vea en los videos. */
     fun padView(on: Boolean) {
         val look = "${Prefs.padViewSize}${Prefs.padViewAlpha}${Prefs.padViewPlace}${Prefs.padViewStyle}${Prefs.color}${Prefs.backdrop}$w"
         if (on && viewer != null && look == viewerLook) return
         drop(viewer); viewer = null; if (!on) return
         Fonts.load(ctx); viewerLook = look; val s = (minOf(w, h) * Prefs.padViewSize).toInt().coerceAtLeast(120); val hh = s * 272 / 400; val m = (24f * unit).toInt(); val a = area(); val at = Prefs.padViewPlace
-        val v = ControllerView(ctx, Pal(true, Prefs.color, Prefs.backdrop), Prefs.padViewStyle).apply { alpha = Prefs.padViewAlpha }
+        val v = PadPicture(ctx, Pal(true, Prefs.color, Prefs.backdrop), Prefs.padViewStyle).apply { alpha = Prefs.padViewAlpha }
         val lp = layerParams("PadCursor control", false).apply { width = s; height = hh; x = a.left - origin[0] + m + ((a.width() - s - m * 2) * at.x).toInt(); y = a.top - origin[1] + m + ((a.height() - hh - m * 2) * at.y).toInt() }
         viewer = v; runCatching { wm.addView(v, lp) }.onFailure { viewer = null }
     }

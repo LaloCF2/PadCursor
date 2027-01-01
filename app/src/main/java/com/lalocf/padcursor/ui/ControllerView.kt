@@ -25,10 +25,13 @@ import com.lalocf.padcursor.overlay.Ripples
 
 /** El control en vivo, con la forma y los símbolos del que esté conectado: lo que mueves en la mano se mueve aquí. */
 @SuppressLint("ViewConstructor")
-class ControllerView(ctx: Context, private val pal: Pal, private val look: PadViewStyle = PadViewStyle.FULL) : View(ctx) {
-    var onPick: ((PadButton) -> Unit)? = null
-    var onDpad: (() -> Unit)? = null
-    var selected: PadButton? = null; set(v) { field = v; invalidate() }
+class ControllerView(ctx: Context, private val pal: Pal, private val look: PadViewStyle = PadViewStyle.FULL) : View(ctx), PadArt {
+    override var onPick: ((PadButton) -> Unit)? = null
+    override var onDpad: (() -> Unit)? = null
+    override var selected: PadButton? = null; set(v) { field = v; invalidate() }
+    // Los mismos colores que tiene el de 3D, si se eligieron.
+    private val own = com.lalocf.padcursor.core.PadSkin.parse(Prefs.skin); private fun zone(z: com.lalocf.padcursor.core.Zone, def: Int) = own?.let { withAlpha(it.color(z), if (it.finish(z) == com.lalocf.padcursor.core.Finish.CLEAR) 0.55f else 1f) } ?: def
+    private val cShell = zone(com.lalocf.padcursor.core.Zone.FRONT, pal.shell); private val cPart = zone(com.lalocf.padcursor.core.Zone.STICKS, pal.part); private val cTrig = own?.let { zone(com.lalocf.padcursor.core.Zone.TRIGGERS, 0) }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Fonts.bold }
@@ -82,7 +85,7 @@ class ControllerView(ctx: Context, private val pal: Pal, private val look: PadVi
             else { put(PadButton.SELECT, box(173f, 112f, 20f)); put(PadButton.START, box(227f, 112f, 20f)); put(PadButton.MODE, box(200f, 82f, 24f)); if (kind.has(PadButton.SHARE)) put(PadButton.SHARE, box(200f, 134f, 18f, 11f)) }
             if (kind.pad) put(PadButton.PAD, RectF(150f, 60f, 250f, 124f))
         }
-        skin = LinearGradient(0f, 46f, 0f, 260f, intArrayOf(mix(pal.shell, -1, 0.10f), pal.shell, mix(pal.shell, 0xFF000000.toInt(), if (pal.dark) 0.30f else 0.08f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
+        skin = LinearGradient(0f, 46f, 0f, 260f, intArrayOf(mix(cShell, -1, 0.10f), cShell, mix(cShell, 0xFF000000.toInt(), if (pal.dark) 0.30f else 0.08f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
     }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); Pad.listen(listener) }
@@ -113,13 +116,13 @@ class ControllerView(ctx: Context, private val pal: Pal, private val look: PadVi
         // Gatillos y botones superiores, por detrás de la carcasa
         for ((b, v) in listOf(PadButton.LT to lt, PadButton.RT to rt)) {
             val r = spots.getValue(b); val push = maxOf(v, heat[b.ordinal])
-            fill(mix(mix(pal.part, pal.shell, 0.45f), pal.accent, push)); c.drawRoundRect(r.left, r.top + push * 7f, r.right, r.bottom + 16f, 15f, 15f, p)
+            fill(mix(cTrig ?: mix(pal.part, pal.shell, 0.45f), pal.accent, push)); c.drawRoundRect(r.left, r.top + push * 7f, r.right, r.bottom + 16f, 15f, 15f, p)
             ring(b, r, 14f, c)
             label(c, kind.label(b), r.centerX(), r.centerY() + 4f + push * 7f, 11.5f, mix(pal.ink, pal.onAccent, push))
         }
         for (b in listOf(PadButton.LB, PadButton.RB)) {
             val r = spots.getValue(b); val push = heat[b.ordinal]
-            fill(mix(mix(pal.part, pal.shell, 0.72f), pal.accent, push)); c.drawRoundRect(r.left, r.top + push * 2f, r.right, r.bottom + 14f, 11f, 11f, p)
+            fill(mix(cTrig?.let { mix(it, -1, 0.12f) } ?: mix(pal.part, pal.shell, 0.72f), pal.accent, push)); c.drawRoundRect(r.left, r.top + push * 2f, r.right, r.bottom + 14f, 11f, 11f, p)
             ring(b, r, 9f, c)
             label(c, kind.label(b), r.centerX(), r.centerY() + 4f + push * 2f, 10.5f, mix(pal.ink, pal.onAccent, push))
         }
@@ -148,14 +151,14 @@ class ControllerView(ctx: Context, private val pal: Pal, private val look: PadVi
             val r = spots.getValue(PadButton.PAD); val h = heat[PadButton.PAD.ordinal]
             if (on > 0.01f && lit > 0.02f) { fill(withAlpha(lamp, 0.30f * on)); c.drawRoundRect(r.left - 5f, r.top - 5f, r.right + 5f, r.bottom + 5f, 14f, 14f, p) }
             fill(mix(pal.well, lamp, on * 0.95f)); c.drawRoundRect(r.left - 1.5f, r.top - 1.5f, r.right + 1.5f, r.bottom + 1.5f, 10.5f, 10.5f, p)
-            fill(mix(mix(pal.shell, pal.well, 0.55f), pal.accent, maxOf(h, touch * 0.35f))); c.drawRoundRect(r, 9f, 9f, p); ring(PadButton.PAD, r, 9f, c)
+            fill(mix(mix(cShell, pal.well, 0.55f), pal.accent, maxOf(h, touch * 0.35f))); c.drawRoundRect(r, 9f, 9f, p); ring(PadButton.PAD, r, 9f, c)
         } else { fill(mix(pal.well, lamp, on * lit)); if (kind == PadKind.PS3) for (i in 0..3) { p.color = if (i + 1 == Prefs.player && Pad.hasPlayers) lamp else pal.well; c.drawRoundRect(178f + i * 12f, 66f, 186f + i * 12f, 69f, 1.5f, 1.5f, p) } }
 
         stick(c, spots.getValue(PadButton.L3), lx, ly, PadButton.L3); stick(c, spots.getValue(PadButton.R3), rx, ry, PadButton.R3)
 
         // Cruceta
         fill(pal.well); c.drawCircle(dx, dy, 28f, p)
-        fill(pal.part); c.drawRoundRect(dx - 7.5f, dy - 22f, dx + 7.5f, dy + 22f, 4f, 4f, p); c.drawRoundRect(dx - 22f, dy - 7.5f, dx + 22f, dy + 7.5f, 4f, 4f, p)
+        fill(cPart); c.drawRoundRect(dx - 7.5f, dy - 22f, dx + 7.5f, dy + 22f, 4f, 4f, p); c.drawRoundRect(dx - 22f, dy - 7.5f, dx + 22f, dy + 7.5f, 4f, 4f, p)
         fill(pal.accent)
         if (Pad.hatX < 0) c.drawRoundRect(dx - 22f, dy - 7.5f, dx - 7f, dy + 7.5f, 4f, 4f, p)
         if (Pad.hatX > 0) c.drawRoundRect(dx + 7f, dy - 7.5f, dx + 22f, dy + 7.5f, 4f, 4f, p)
@@ -170,7 +173,7 @@ class ControllerView(ctx: Context, private val pal: Pal, private val look: PadVi
         for (b in listOf(PadButton.SELECT, PadButton.START, PadButton.MODE, PadButton.SHARE)) {
             val r = spots[b] ?: continue; val h = heat[b.ordinal]; val cx = r.centerX(); val cy = r.centerY(); val rr = minOf(r.width(), r.height()) / 2
             val mode = b == PadButton.MODE
-            fill(mix(if (mode && !kind.pad) mix(pal.well, lamp, on * lit) else mix(pal.shell, pal.ink, 0.16f), pal.accent, h)); c.drawRoundRect(r, rr, rr, p); ring(b, r, rr, c)
+            fill(mix(if (mode && !kind.pad) mix(pal.well, lamp, on * lit) else mix(cShell, pal.ink, 0.16f), pal.accent, h)); c.drawRoundRect(r, rr, rr, p); ring(b, r, rr, c)
             p.style = Paint.Style.STROKE; p.strokeWidth = 1.6f; p.color = mix(if (mode && !kind.pad && on > 0.5f) Pal.onColor(lamp) else pal.ink, pal.onAccent, h)
             if (kind.evenSticks) { if (mode) c.drawCircle(cx, cy, 4f, p); continue }
             when {
@@ -192,8 +195,8 @@ class ControllerView(ctx: Context, private val pal: Pal, private val look: PadVi
         val pointer = (b == PadButton.R3) != Prefs.swapSticks
         val ox = cx + x * 8f; val oy = cy + y * 8f
         fill(withAlpha(0xFF000000.toInt(), 0.25f)); c.drawCircle(cx + x * 5f, cy + y * 5f + 2.5f, 19f, p)
-        fill(pal.part); c.drawCircle(ox, oy, 19f - h * 1.5f, p)
-        fill(mix(pal.part, pal.shell, 0.35f)); c.drawCircle(ox, oy, 13f - h * 1.5f, p)
+        fill(cPart); c.drawCircle(ox, oy, 19f - h * 1.5f, p)
+        fill(mix(cPart, 0xFF000000.toInt(), 0.18f)); c.drawCircle(ox, oy, 13f - h * 1.5f, p)
         // El joystick que mueve el cursor lleva su color
         p.style = Paint.Style.STROKE; p.strokeWidth = 3f
         p.color = if (pointer) mix(withAlpha(pal.accent, 0.8f), pal.accent, far) else mix(pal.shellEdge, pal.accent, far)

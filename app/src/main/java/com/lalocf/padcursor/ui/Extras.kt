@@ -81,7 +81,7 @@ fun MainActivity.gearPanel(redo: () -> Unit): View {
 fun MainActivity.gearSheet(g: Gear, redo: () -> Unit) {
     val k = kit; val dark = Pal(true, pal.accent, Prefs.backdrop); val rad = k.dp(26).toFloat()
     val body = k.col().apply { setPadding(0, 0, 0, k.dp(12)) }
-    val art: View = when (g.type) { GearType.PAD -> ControllerView(this, dark); GearType.KEYBOARD -> KeyboardArt(this, dark); GearType.MOUSE -> MouseArt(this, dark).also { mouseArt = it } }
+    val art: View = when (g.type) { GearType.PAD -> PadPicture(this, dark); GearType.KEYBOARD -> KeyboardArt(this, dark); GearType.MOUSE -> MouseArt(this, dark).also { mouseArt = it } }
     val pin = (Waves(this, pal.deep, pal.accent, FloatArray(8) { rad }).apply { val m = k.dp(18); addView(art, FrameLayout.LayoutParams(-1, k.dp(160)).apply { setMargins(m, m, m, m) }) })
     val rows = ArrayList<View>()
     g.batteryText?.let { b0 -> rows.add(k.padded(k.row(BatteryView(this, pal.ink, pal.panel).apply { layoutParams = LinearLayout.LayoutParams(k.dp(40), k.dp(20)) }, k.live(16.5, face = Fonts.medium) { "Batería ${g.batteryText ?: b0}" }.apply { setPadding(k.dp(14), 0, 0, 0) }))) }

@@ -44,10 +44,10 @@ enum class PadSection(val title: String, val icon: Int) {
 /** Todo lo del mando en la mano. */
 class PadPage(private val a: MainActivity) {
     private val k = a.kit; private val pal = a.pal
-    private lateinit var pad: ControllerView
+    private lateinit var pad: PadPicture
 
     fun build(): View {
-        pad = ControllerView(a, Pal(true, pal.accent, Prefs.backdrop)).apply {
+        pad = PadPicture(a, Pal(true, pal.accent, Prefs.backdrop)).apply {
             onPick = { b -> if (a.padSection == PadSection.BUTTONS) edit(b) else { a.padSection = PadSection.BUTTONS; a.show(Tab.PAD) } }
             onDpad = { a.padSection = PadSection.STICKS; a.show(Tab.PAD) }; contentDescription = "Toca un botón del control para cambiarlo"
         }

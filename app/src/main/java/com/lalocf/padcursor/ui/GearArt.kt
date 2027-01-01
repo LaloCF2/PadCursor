@@ -130,25 +130,25 @@ class KbThumb(ctx: Context, private val style: KbStyle) : View(ctx) {
 
 /** Barra con todos los tonos para elegir un color exacto. */
 @SuppressLint("ViewConstructor")
-class HueBar(ctx: Context, private val pal: Pal, private var color: Int, private val onPick: (Int, Boolean) -> Unit) : View(ctx) {
+class HueBar(ctx: Context, private val pal: Pal, private var color: Int, private val tone: Boolean = false, private val onPick: (Int, Boolean) -> Unit) : View(ctx) {
     private val d = resources.displayMetrics.density; private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val hsv = FloatArray(3).also { Color.colorToHSV(color, it) }
     init { isFocusable = true; contentDescription = "Tono" }
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (112 * d).toInt())
-    private fun shade(y: Float, h: Float) = LinearGradient(13 * d, 0f, width - 13 * d, 0f, if (y == 0f) IntArray(13) { Color.HSVToColor(floatArrayOf(it * 30f % 360f, 1f, 1f)) } else intArrayOf(-1, Color.HSVToColor(floatArrayOf(hsv[0], 1f, 1f))), null, Shader.TileMode.CLAMP)
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), ((if (tone) 166 else 112) * d).toInt())
+    private fun shade(y: Float, h: Float) = LinearGradient(13 * d, 0f, width - 13 * d, 0f, if (y == 0f) IntArray(13) { Color.HSVToColor(floatArrayOf(it * 30f % 360f, 1f, 1f)) } else if (y == 2f) intArrayOf(0xFF000000.toInt(), Color.HSVToColor(floatArrayOf(hsv[0], hsv[1], 1f))) else intArrayOf(-1, Color.HSVToColor(floatArrayOf(hsv[0], 1f, 1f))), null, Shader.TileMode.CLAMP)
     override fun onDraw(c: Canvas) {
         val r = 15 * d; val x0 = 13 * d; val x1 = width - 13 * d
-        for ((i, y) in listOf(28 * d, 82 * d).withIndex()) {
+        for ((i, y) in (if (tone) listOf(28 * d, 82 * d, 136 * d) else listOf(28 * d, 82 * d)).withIndex()) {
             p.style = Paint.Style.FILL; p.shader = shade(i.toFloat(), y); c.drawRoundRect(x0 - r / 2, y - r, x1 + r / 2, y + r, r, r, p); p.shader = null
-            val x = x0 + (x1 - x0) * (if (i == 0) hsv[0] / 360f else hsv[1])
-            p.color = 0xFF10163A.toInt(); c.drawCircle(x, y, 13 * d, p); p.color = -1; c.drawCircle(x, y, 10.5f * d, p); p.color = Color.HSVToColor(floatArrayOf(hsv[0], if (i == 0) 1f else hsv[1], 1f)); c.drawCircle(x, y, 8 * d, p)
+            val x = x0 + (x1 - x0) * (if (i == 0) hsv[0] / 360f else if (i == 1) hsv[1] else hsv[2])
+            p.color = 0xFF10163A.toInt(); c.drawCircle(x, y, 13 * d, p); p.color = -1; c.drawCircle(x, y, 10.5f * d, p); p.color = Color.HSVToColor(floatArrayOf(hsv[0], if (i == 0) 1f else hsv[1], if (i == 2) hsv[2] else 1f)); c.drawCircle(x, y, 8 * d, p)
         }
     }
     private var line = 0
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) { line = if (e.y < 55 * d) 0 else 1; parent.requestDisallowInterceptTouchEvent(true) }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { line = (e.y / (55 * d)).toInt().coerceIn(0, if (tone) 2 else 1); parent.requestDisallowInterceptTouchEvent(true) }
         val f = ((e.x - 13 * d) / (width - 26 * d)).coerceIn(0f, 1f)
-        if (line == 0) { hsv[0] = f * 359.9f; if (hsv[1] < 0.05f) hsv[1] = 1f } else hsv[1] = f
-        hsv[2] = 1f; color = Color.HSVToColor(hsv); invalidate(); onPick(color, e.actionMasked == MotionEvent.ACTION_UP); return true
+        if (line == 0) { hsv[0] = f * 359.9f; if (hsv[1] < 0.05f) hsv[1] = 1f } else if (line == 1) hsv[1] = f else hsv[2] = f
+        if (!tone) hsv[2] = 1f else if (line < 2 && hsv[2] < 0.15f) hsv[2] = 0.8f; color = Color.HSVToColor(hsv); invalidate(); onPick(color, e.actionMasked == MotionEvent.ACTION_UP); return true
     }
 }

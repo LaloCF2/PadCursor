@@ -24,6 +24,7 @@ import com.lalocf.padcursor.core.Macros
 import com.lalocf.padcursor.core.Pad
 import com.lalocf.padcursor.core.PadAction
 import com.lalocf.padcursor.core.PadButton
+import com.lalocf.padcursor.core.PadSkin
 import com.lalocf.padcursor.core.PadViewPlace
 import com.lalocf.padcursor.core.PadViewStyle
 import com.lalocf.padcursor.core.Prefs
@@ -66,6 +67,7 @@ enum class Tool(val title: String, val icon: Int, val group: ToolGroup, val stat
     SONGS("Tus canciones de FNF", R.drawable.ic_music, ToolGroup.GAMES, { com.lalocf.padcursor.core.Songs.all.size.let { if (it == 0) "Agrega la primera" else if (it == 1) "1 canción" else "$it canciones" } }),
     DUEL("Reto de dos", R.drawable.ic_versus, ToolGroup.GAMES, { "Con dos controles" }),
     THRILL("Sentir el juego", R.drawable.ic_vibrate, ToolGroup.GAMES, { Prefs.punchList().size.let { n -> if (Prefs.punchGames) "En todos los juegos" else if (n == 0) "Apagado" else if (n == 1) "En 1 juego" else "En $n juegos" } }),
+    STUDIO("Tu control en 3D", R.drawable.ic_cube, ToolGroup.DAILY, { PadSkin.ready.firstOrNull { it.second == PadSkin.now }?.first ?: "Con tus colores" }),
 }
 
 fun MainActivity.toolTiles(): View {
@@ -83,6 +85,7 @@ fun MainActivity.toolTiles(): View {
 private fun MainActivity.say(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
 fun MainActivity.tool(t: Tool) {
+    if (t == Tool.STUDIO) { studio(); return }
     val k = kit; val body = k.col().apply { setPadding(0, 0, 0, k.dp(12)) }
     fun add(v: View, top: Int = 14) = body.addView(v, k.lp(top = if (body.childCount == 0) 0 else top))
     fun head(s: String) = add(k.text(s, 17, face = Fonts.bold), 22)
@@ -152,14 +155,14 @@ fun MainActivity.tool(t: Tool) {
         }
         Tool.PAD_VIEW -> {
             val art = FrameLayout(this).apply { background = k.shape(pal.deep, 24); setPadding(k.dp(20), k.dp(16), k.dp(20), k.dp(16)) }
-            fun draw() { art.removeAllViews(); art.addView(ControllerView(this, Pal(true, Prefs.color, Prefs.backdrop), Prefs.padViewStyle).apply { alpha = Prefs.padViewAlpha }, FrameLayout.LayoutParams(k.dp(230), k.dp(157), Gravity.CENTER)) }; draw()
+            fun draw() { art.removeAllViews(); art.addView(PadPicture(this, Pal(true, Prefs.color, Prefs.backdrop), Prefs.padViewStyle).apply { alpha = Prefs.padViewAlpha }, FrameLayout.LayoutParams(k.dp(230), k.dp(157), Gravity.CENTER)) }; draw()
             pin = art; add(k.note("Enseña en una esquina lo que presionas. Sale en las grabaciones de pantalla."))
             add(k.panel(k.toggle("Mostrarlo", null, Prefs.padView) { Prefs.padView = it }, k.pick("Estilo", PadViewStyle.values().toList(), Prefs.padViewStyle, { it.title }) { Prefs.padViewStyle = it; draw() }, k.pick("Dónde", PadViewPlace.values().toList(), Prefs.padViewPlace, { it.title }) { Prefs.padViewPlace = it },
                 k.slider("Tamaño", 0.2f, 0.8f, Prefs.padViewSize, ::pct) { Prefs.padViewSize = it }, k.pick("Ondas al presionar", com.lalocf.padcursor.core.Waves.values().toList(), Prefs.waves, { it.title }, "También en el teclado.") { Prefs.waves = it; draw() }, k.slider("Opacidad", 0.3f, 1f, Prefs.padViewAlpha, ::pct) { Prefs.padViewAlpha = it; draw() }))
             add(shortcut(PadAction.PAD_VIEW, "Mostrarlo y esconderlo", again))
             if (!Motor.ready) add(k.panel(k.missing("Dentro de un juego que usa el mando, sin el modo avanzado solo se ven los botones: los joysticks y los gatillos no."), motorRow()), 12)
         }
-        Tool.TUNE, Tool.PANEL, Tool.FILM, Tool.AUTO, Tool.ALERTS, Tool.FIND, Tool.NUMBERS, Tool.GLOW, Tool.NIGHT, Tool.COPY, Tool.PROGRESS, Tool.SONGS, Tool.THRILL -> pin = newTool(t, body, again)
+        Tool.TUNE, Tool.PANEL, Tool.FILM, Tool.AUTO, Tool.ALERTS, Tool.FIND, Tool.NUMBERS, Tool.GLOW, Tool.NIGHT, Tool.COPY, Tool.PROGRESS, Tool.SONGS, Tool.THRILL, Tool.STUDIO -> pin = newTool(t, body, again)
         else -> { moreTool(t, body, again); if (t == Tool.RHYTHM || t == Tool.AIM || t == Tool.DUEL) return }
     }
     openSheet(t.title, body, pin)

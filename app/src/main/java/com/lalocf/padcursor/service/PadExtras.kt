@@ -47,6 +47,9 @@ import kotlin.math.sin
 
 /** Vibración del mando, con la fuerza, el estilo y el motor que se elijan. */
 object Rumble {
+    /** Hasta cuándo sigue vibrando lo último que se mandó; lo usa el dibujo para girar sus motores. */
+    @Volatile var until = 0L
+    private fun mark(ms: Long) { until = SystemClock.uptimeMillis() + ms.coerceAtMost(4000) }
     private var lastError = 0L
     fun play(ctx: Context, f: Feel, force: Boolean = false) {
         if (!force && (!Prefs.vibrate || !Prefs.feel(f) || Pad.saving)) return
@@ -61,6 +64,7 @@ object Rumble {
         runCatching {
             val m = Pad.device?.vibratorManager; val ids = m?.vibratorIds ?: IntArray(0)
             if (m != null && ids.isNotEmpty()) {
+                mark(base + 60)
                 // El primer motor es el pesado (grave) y el segundo el ligero (agudo).
                 if (ids.size > 1 && Prefs.vibMotor != VibMotor.BOTH) m.vibrate(CombinedVibration.startParallel().addVibrator(if (Prefs.vibMotor == VibMotor.HEAVY) ids[0] else ids[1], effect).combine())
                 else m.vibrate(CombinedVibration.createParallel(effect))
@@ -79,7 +83,7 @@ object Rumble {
             if (strong == 0 && weak == 0) { m.cancel(); return }
             fun e(v: Int) = VibrationEffect.createOneShot(ms.coerceIn(20, 2500).toLong(), (v * 255 / 100).coerceIn(1, 255))
             val c = CombinedVibration.startParallel(); if (ids.size > 1) { if (strong > 0) c.addVibrator(ids[0], e(strong)); if (weak > 0) c.addVibrator(ids[1], e(weak)) } else c.addVibrator(ids[0], e(maxOf(strong, weak)))
-            m.vibrate(c.combine())
+            m.vibrate(c.combine()); mark(ms.toLong())
         }
     }
     private fun phone(ctx: Context): Vibrator? = ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
