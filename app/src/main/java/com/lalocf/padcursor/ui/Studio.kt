@@ -97,7 +97,11 @@ fun MainActivity.studio(start: Int = 0, model: PadKind? = null) {
                 add(k.choices(listOf(PadKind.XBOX, PadKind.PS3, PadKind.PS4, PadKind.PS5, PadKind.SWITCH, PadKind.STADIA), pad.kind ?: Pad.kind, { it.title }) { pad.kind = it })
             }
         }
-        if (tab != 2) add(k.panel(k.toggle("Dibujo en 3D en toda la app", "Apagado se usa el dibujo plano de antes, que gasta menos.", Prefs.pad3d) { Prefs.pad3d = it }))
+        if (tab != 2) {
+            add(k.text("Al conectarlo", 17, face = Fonts.bold), 22)
+            add(k.panel(k.toggle("Entrada animada", "Llega tu control con su luz, su nombre y su batería.", Prefs.entrance) { Prefs.entrance = it }, k.toggle("También dentro de un juego", "Apagado, ahí solo sale un aviso chico.", Prefs.entranceGame) { Prefs.entranceGame = it }, k.link("Verla ahora", null, R.drawable.ic_play) { com.lalocf.padcursor.service.PadService.instance?.let { s -> s.stage?.arrive(com.lalocf.padcursor.core.PerPad.nameOf(Pad.device) ?: Pad.kind.title) } ?: Toast.makeText(this, "Activa PadCursor primero", Toast.LENGTH_SHORT).show() }), 10)
+            add(k.panel(k.toggle("Dibujo en 3D en toda la app", "Apagado se usa el dibujo plano de antes, que gasta menos.", Prefs.pad3d) { Prefs.pad3d = it }))
+        }
         add(k.note("Gíralo con un dedo, acércalo con dos. Lo que presionas en tu control se mueve aquí."), 12)
     }
     fill(); openSheet("Tu control en 3D", body, stage); onSheetClosed = { if (isDestroyed.not()) root().post { show(tabNow()) } }

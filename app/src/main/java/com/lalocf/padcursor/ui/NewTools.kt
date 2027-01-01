@@ -162,13 +162,21 @@ fun MainActivity.newTool(t: Tool, body: LinearLayout, again: () -> Unit): View? 
         Tool.GLOW -> return glowTool(body)
         Tool.THRILL -> thrillTool(body, again)
         Tool.BUZZ -> buzzTool(body, again)
+        Tool.CONSOLE -> {
+            add(k.note("Tus juegos a pantalla completa, con sus portadas, cuánto los has jugado y todo manejado con el control."))
+            add(wrap(k.button("Abrir", R.drawable.ic_console, Kit.Btn.MAIN) { closeSheet(false); PadService.instance?.let { Console.open(it) } ?: startActivity(android.content.Intent(this, Console::class.java)) }))
+            add(k.panel(k.toggle("Abrirlo al prender el control", "Solo si estás en la pantalla de inicio. No interrumpe lo que estés haciendo.", Prefs.consoleAuto) { Prefs.consoleAuto = it }, k.toggle("Sonidos", null, Prefs.consoleSound) { Prefs.consoleSound = it }, k.toggle("Vibrar al moverte", null, Prefs.consoleFeel) { Prefs.consoleFeel = it }, k.toggle("Descanso", "Tras un rato sin tocarlo, sale tu control girando con la hora.", Prefs.consoleRest) { Prefs.consoleRest = it }))
+            add(shortcut(PadAction.CONSOLE, "Abrirlo desde cualquier app", again))
+            val hid = Prefs.consoleHide; if (hid.isNotEmpty()) { head("Escondidas"); add(k.panel(*hid.map { p -> k.link(Apps.name(this, p), "Volver a mostrar", R.drawable.ic_hide) { Prefs.consoleHide = Prefs.consoleHide - p; again() } }.toTypedArray()), 10) }
+            add(k.note("Con ${Pad.kind.name(PadButton.X)} sobre un juego puedes ponerle la portada que quieras, hacerlo favorito o esconderlo. El joystick derecho inclina la portada."), 12)
+        }
         Tool.TEACH -> teachTool(body, again)
         Tool.NIGHT -> nightTool(body, again)
         Tool.PROGRESS -> progressTool(body, again)
         Tool.SONGS -> songsTool(body, again)
         Tool.COPY -> {
             add(k.note("Pon el cursor sobre un texto, aunque la app no deje seleccionarlo, y usa el atajo. Queda copiado, listo para pegar."))
-            add(shortcut(PadAction.COPY_ANY, "Copiar lo que señalo", again))
+            add(shortcut(PadAction.COPY_ANY, "Copiar lo que señalo", again)); add(k.panel(k.toggle("Qué hacer con lo copiado", "Al copiar sale una barrita para traducir, buscar, abrir enlaces o compartir. Se usa con el cursor, o con la cruceta y ${Pad.kind.name(PadButton.A)}.", Prefs.copyMenu) { Prefs.copyMenu = it }))
             Prefs.combos.firstOrNull { it.bind.action == PadAction.COPY }?.let { c -> add(k.note("También lo hace tu atajo de copiar, ${c.keys.joinToString(" + ") { n -> Combo.button(n)?.let { Pad.kind.label(it) } ?: "cruceta" }}, cuando no hay nada seleccionado."), 10) }
             head("Repítelo para copiar más"); fun way(n: String, s: String) = k.row(k.text(n, 17, pal.accentText, Fonts.head).apply { layoutParams = LinearLayout.LayoutParams(k.dp(74), -2) }, k.text(s, 15.5).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }).apply { setPadding(k.dp(18), k.dp(12), k.dp(18), k.dp(12)) }
             add(k.panel(way("1 vez", "Lo que señalas"), way("2 veces", "El bloque donde está"), way("3 veces", "Todo lo que se ve en la pantalla")), 10)
@@ -285,8 +293,9 @@ fun MainActivity.alertSheet(pkg: String) {
     val k = kit; var a = AlertStyle.of(pkg) ?: AlertStyle(Knock.TWO, 0); fun put(n: AlertStyle) { a = n; Prefs.setAlertLine(pkg, n.line); PadService.instance?.alerts?.show(n) }
     val on = Prefs.alertLine(pkg) != null; val rows = arrayListOf<View>(k.toggle("Avisar en el control", null, on) { if (it) { Prefs.alerts = true; put(a) } else Prefs.setAlertLine(pkg, null); alertSheet(pkg) })
     if (on) {
-        rows.add(k.pick("Cómo vibra", Knock.values().toList(), a.knock, { it.title }) { put(AlertStyle(it, a.color)) })
-        rows.add(k.padded(k.col(k.text("De qué color destella", 16.5, face = Fonts.medium)).apply { addView(k.note(if (Pad.connected && !Pad.hasLight) "Solo en controles con luz de color, como el de PlayStation 4." else "La luz parpadea un momento y regresa."), k.lp(top = 3)); addView(k.swatches(PadExtras.COLORS, a.color) { put(AlertStyle(a.knock, it)); alertSheet(pkg) }, k.lp(top = 12)); if (a.color != 0) addView(k.button("Que solo vibre", R.drawable.ic_vibrate) { put(AlertStyle(a.knock, 0)); alertSheet(pkg) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(12) }) }))
+        rows.add(k.pick("Cómo vibra", Knock.values().toList(), a.knock, { it.title }) { put(AlertStyle(it, a.color)); alertSheet(pkg) })
+        rows.add(k.padded(k.col(k.text("O una de tus vibraciones", 16.5, face = Fonts.medium)).apply { addView(buzzRow(a.buzz, "Ninguna") { put(AlertStyle(a.knock, a.color, it)) }, k.lp(top = 10)) }))
+        rows.add(k.padded(k.col(k.text("De qué color destella", 16.5, face = Fonts.medium)).apply { addView(k.note(if (Pad.connected && !Pad.hasLight) "Solo en controles con luz de color, como el de PlayStation 4." else "La luz parpadea un momento y regresa."), k.lp(top = 3)); addView(k.swatches(PadExtras.COLORS, a.color) { put(AlertStyle(a.knock, it, a.buzz)); alertSheet(pkg) }, k.lp(top = 12)); if (a.color != 0) addView(k.button("Que solo vibre", R.drawable.ic_vibrate) { put(AlertStyle(a.knock, 0, a.buzz)); alertSheet(pkg) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = k.dp(12) }) }))
         rows.add(k.link("Probar", "Así se va a sentir.", R.drawable.ic_ring) { PadService.instance?.alerts?.show(a) ?: say("Activa PadCursor primero") })
     }
     openSheet(Apps.name(this, pkg), k.col(k.panel(*rows.toTypedArray())).apply { setPadding(0, 0, 0, k.dp(12)) })

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="consola" android:enabled="true" android:icon="@drawable/ic_short_console" android:shortcutShortLabel="@string/short_console">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.lalocf.padcursor" android:targetClass="com.lalocf.padcursor.ui.Console" />
+    </shortcut>
+    <shortcut android:shortcutId="lejos" android:enabled="true" android:icon="@drawable/ic_short_far" android:shortcutShortLabel="@string/short_far">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.lalocf.padcursor" android:targetClass="com.lalocf.padcursor.ui.FarPad" />
+    </shortcut>
+</shortcuts>

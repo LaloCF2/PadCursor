@@ -13,9 +13,9 @@ import com.lalocf.padcursor.core.Prefs
 import com.lalocf.padcursor.core.Report
 
 /** Cómo avisa una app en el control: qué vibra y de qué color destella (0 = del color de la app no se toca la luz). */
-class AlertStyle(val knock: Knock, val color: Int) {
-    val line get() = "${knock.name}|$color"
-    companion object { fun of(pkg: String): AlertStyle? { val p = Prefs.alertLine(pkg)?.split('|') ?: return null; return AlertStyle(Knock.values().firstOrNull { it.name == p[0] } ?: Knock.TWO, p.getOrNull(1)?.toIntOrNull() ?: 0) } }
+class AlertStyle(val knock: Knock, val color: Int, val buzz: String = "") {
+    val line get() = "${knock.name}|$color|$buzz"
+    companion object { fun of(pkg: String): AlertStyle? { val p = Prefs.alertLine(pkg)?.split('|') ?: return null; return AlertStyle(Knock.values().firstOrNull { it.name == p[0] } ?: Knock.TWO, p.getOrNull(1)?.toIntOrNull() ?: 0, p.getOrNull(2).orEmpty()) } }
 }
 
 /** Avisos de las apps en el control, y la búsqueda del control perdido. Nunca se lee ni se guarda lo que dice un aviso. */
@@ -30,7 +30,7 @@ class Alerts(private val sv: PadService) {
         val now = SystemClock.uptimeMillis(); if (now - (last[pkg] ?: -9999L) < 2500) return; last[pkg] = now
         Report.note("Aviso en el control: $pkg, ${a.knock}"); show(a)
     }
-    fun show(a: AlertStyle) { Rumble.beat(sv, a.knock.beat); if (a.color != 0) sv.extras.alarm(a.color, 1700) }
+    fun show(a: AlertStyle) { val w = com.lalocf.padcursor.core.Buzz.of(a.buzz); if (w != null) sv.extras.thrill.play(w, 1f) else Rumble.beat(sv, a.knock.beat); if (a.color != 0) sv.extras.alarm(a.color, 1700) }
 
     // ---- Encontrar mi control
     private var until = 0L

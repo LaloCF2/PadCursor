@@ -451,7 +451,7 @@ let q=[],k=devicePixelRatio;const put=e=>{q.push(e)};setInterval(()=>{if(q.lengt
 for(const n of ['touchstart','touchmove','touchend','touchcancel'])addEventListener(n,e=>{if(e.target.id=='t')return;put({n,t:Math.round(e.timeStamp),c:e.touches.length,p:[...e.changedTouches].map(a=>[a.identifier,Math.round(a.clientX*k),Math.round(a.clientY*k)])});e.preventDefault();o.innerHTML=[...e.touches].map(a=>`<i style="left:${a.clientX}px;top:${a.clientY}px"></i>`).join('')},{passive:false});
 addEventListener('keydown',e=>{if(!['Control','Shift','Alt','Meta'].includes(e.key))put({n:'tecla',v:(e.ctrlKey?'C':'')+(e.shiftKey?'S':'')+(e.altKey?'A':'')+e.key.toLowerCase()})});document.onvisibilitychange=()=>put({n:'vista',v:document.visibilityState});
 if(location.hash=='#rojo'){document.body.style.background='#d01010';t.style.display='none'}
-if(['#son','#cine','#golpes'].includes(location.hash)){const s=8000*120,b=new DataView(new ArrayBuffer(44+s)),w=(o,x)=>[...x].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));w(0,'RIFF');b.setUint32(4,36+s,1);w(8,'WAVEfmt ');b.setUint32(16,16,1);b.setUint16(20,1,1);b.setUint16(22,1,1);b.setUint32(24,8000,1);b.setUint32(28,8000,1);b.setUint16(32,1,1);b.setUint16(34,8,1);w(36,'data');b.setUint32(40,s,1);for(let i=0;i<s;i++)b.setUint8(44+i,128+(location.hash=='#golpes'?(i%6400<700?(Math.random()*2-1)*(Math.floor(i/6400)%3==0?110:22)*(1-(i%6400)/700):0):(i%40<20?6:-6)));
+if(['#son','#cine','#golpes','#sonido'].includes(location.hash)){const s=8000*120,b=new DataView(new ArrayBuffer(44+s)),w=(o,x)=>[...x].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt()));w(0,'RIFF');b.setUint32(4,36+s,1);w(8,'WAVEfmt ');b.setUint32(16,16,1);b.setUint16(20,1,1);b.setUint16(22,1,1);b.setUint32(24,8000,1);b.setUint32(28,8000,1);b.setUint16(32,1,1);b.setUint16(34,8,1);w(36,'data');b.setUint32(40,s,1);for(let i=0;i<s;i++)b.setUint8(44+i,128+(location.hash=='#sonido'?(q=>q<4000?(Math.random()*2-1)*(20+70*q/4000):q>=12800&&q<16000?60*Math.exp(-(q-12800)/900)*(Math.sin(i*.691)+.5*Math.sin(i*1.9)):0)(i%25600):location.hash=='#golpes'?(i%6400<700?(Math.random()*2-1)*(Math.floor(i/6400)%3==0?110:22)*(1-(i%6400)/700):0):(i%40<20?6:-6)));
 const a=new Audio(URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'})));addEventListener('touchend',()=>{a.play();const m=navigator.mediaSession;m.metadata=new MediaMetadata({title:'Prueba'});m.setActionHandler('seekto',e=>{a.currentTime=e.seekTime;put({n:'seekto',v:e.seekTime})});m.setActionHandler('seekforward',()=>put({n:'mas'}));for(const n of ['play','pause'])a.addEventListener(n,()=>put({n}));setInterval(()=>{if(a.duration)m.setPositionState({duration:a.duration,position:a.currentTime});put({n:'pos',v:a.currentTime})},500)},{once:true})}
 if(location.hash=='#cine'){addEventListener('touchend',()=>{document.documentElement.requestFullscreen()},{once:true})}
 t.oninput=()=>put({n:'texto',v:t.value});const di=()=>{if(innerWidth)put({n:'lista',w:innerWidth*k,h:innerHeight*k,y:Math.round((screen.height-innerHeight)*k)})};di();setTimeout(di,900)</script>"""
@@ -873,6 +873,51 @@ def solido():
     prefs(B('pad3d', True) + S('skin', PIEL['mitad'])); start(0, 0, 'taller --ei at 1'); time.sleep(5); shot('taller_partes'); start(0, 0, 'taller --ei at 2'); time.sleep(4)
     for n in ('PlayStation 3', 'PlayStation 4', 'PlayStation 5', 'Nintendo Switch', 'Stadia'): toca(n, True); time.sleep(2.5); shot('taller_' + n.split()[-1].lower())
     prefs('')
+def llegada():
+    """El control llega con su dibujo, su luz y su batería."""
+    global pad
+    for d in (True, False):
+        if pad: pad.off(); pad = None
+        prefs(B('pad3d', d)); time.sleep(3); ajustes0(); pad = Ds4(); time.sleep(1.2)
+        for i in range(4): shot(f'llegada_{"3d" if d else "plano"}_{i}'); time.sleep(.1)
+        n = notes(); check('el control se presenta' + (' en 3D' if d else ''), 'Llegada de' in n); time.sleep(4); check('y se quita solo', 'PadCursor llegada' not in sh('dumpsys', 'window', 'windows'))
+def ajustes0(): sh('am', 'start', '-f', '0x10008000', '-a', 'android.settings.SETTINGS'); time.sleep(2)
+def consola():
+    """Modo consola: se abre, se recorre, menú, buscar, descanso y abrir una app."""
+    prefs(B('pad3d', True) + B('consoleRest', False)); start(0, 0, 'herramienta --ei at 32'); time.sleep(1.5); shot('consola_hoja'); toca('Abrir'); time.sleep(1.2); shot('consola_llegada'); time.sleep(2.5); check('se abre el modo consola', '.ui.Console' in act()); time.sleep(4); shot('consola')
+    pad.dpad(1, 0); pad.dpad(1, 0); pad.dpad(1, 0); time.sleep(1.5); shot('consola_2'); pad.axis(rx=.9, ry=-.5); time.sleep(1); shot('consola_inclinada'); pad.axis(rx=0, ry=0); pad.tap('X'); time.sleep(1); shot('consola_opciones'); pad.dpad(0, 1); pad.tap('A'); time.sleep(1.5); shot('consola_favorito'); k = root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'); check('guarda el favorito', 'consoleStar' in k)
+    pad.tap('START'); time.sleep(1); shot('consola_menu'); pad.tap('B'); time.sleep(.5); pad.tap('Y'); time.sleep(2.5); shot('consola_buscar'); pad.tap('B'); time.sleep(1); pad.tap('B'); time.sleep(1); pad.tap('R3'); time.sleep(3.5); shot('consola_descanso'); pad.tap('B'); time.sleep(1)
+    a = act(); pad.tap('A'); time.sleep(.25); shot('consola_abre'); time.sleep(3.5); say(a, '|', act()); check('abre lo elegido', act() != a and 'Console' not in act()); shot('consola_abierta')
+def vibras():
+    """Vibraciones dibujadas: lista, editor, calibrar, y que el control las reciba completas."""
+    global pad
+    if not isinstance(pad, Ds4): quita(); pad = Ds4()
+    motores = lambda k: [m for _, m in pad.lights()[k:]]
+    prefs(''); start(0, 0, 'herramienta --ei at 30'); time.sleep(1.5); shot('vibras'); k = len(pad.lights()); toca('Explosión'); time.sleep(1.8); l = motores(k); f = [max(m) for m in l]; say('explosión', l); check('la vibración dibujada sube y baja', len(set(f)) >= 6 and max(f) > 150 and f[-1] == 0)
+    start(0, 0, 'vibracion --ei at 4'); time.sleep(1.5); sh('input', 'swipe', '200', '800', '900', '560', '500'); time.sleep(1.5); shot('vibras_editor'); toca('Grabar con los gatillos'); time.sleep(1); k = len(pad.lights())
+    for i in range(0, 256, 32): pad.r[8] = i; pad.r[9] = 255 - i; time.sleep(.09)
+    pad.r[8] = pad.r[9] = 0; time.sleep(2); l = motores(k); say('grabar', l[:20]); check('se siente mientras se graba', any(max(m) > 120 for m in l)); shot('vibras_grabada'); toca('Guardar'); time.sleep(1); check('queda guardada', 'bprueba' in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'))
+    start(0, 0, 'motores'); time.sleep(4); shot('motores'); pad.tap('A'); time.sleep(4); pad.tap('A'); time.sleep(1.5); shot('motores_listos'); c = [x for x in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml').splitlines() if 'motorCal' in x]; say(c); check('guarda la medida', c)
+def ensenar():
+    """Aprende un sonido de una página y luego vibra solo con ese."""
+    global pad
+    if not isinstance(pad, Ds4): quita(); pad = Ds4()
+    prefs(''); time.sleep(5); page(extra='#sonido'); pad.tap('R3'); pad.tap('A'); time.sleep(2); start(0, 0, f'ensenar --es app {CH}'); time.sleep(1.5); shot('ensenar'); toca('Abrir el juego y oír'); time.sleep(3)
+    if CH not in act(): sh('am', 'start', '-a', 'android.intent.action.VIEW', '-p', CH); time.sleep(2)
+    time.sleep(7); pad.down('L3'); pad.down('R3'); time.sleep(.15); pad.up('L3'); pad.up('R3'); time.sleep(4); shot('ensenar_cual'); n = [x for x in notes().splitlines() if 'Sonido marcado' in x]; say(n); check('encuentra los sonidos', n and int(n[-1].split(',')[1].split()[0]) >= 3)
+    toca('Es este'); time.sleep(1.5); toca('Creeper'); time.sleep(.5); shot('ensenar_como'); sh('input', 'swipe', '540', '1900', '540', '500', '300'); time.sleep(1); shot('ensenar_como2'); toca('Guardar'); time.sleep(1.5); shot('ensenar_lista'); check('se guarda el sonido', 'Creeper' in root(f'cat /data/data/{PKG}/files/sonidos/lista.json'))
+    page(extra='#sonido'); k = len([x for x in notes().splitlines() if 'Reconocido' in x]); pad.tap('R3'); pad.tap('A'); time.sleep(20); r = [x.split('Reconocido')[1] for x in notes().splitlines() if 'Reconocido' in x][k:]; say('reconocidos en 20 s', r); check(f'reconoce solo el enseñado ({len(r)} de 6)', 4 <= len(r) <= 8)
+def copiado():
+    """Qué hacer con lo copiado, y el micrófono del teclado."""
+    sh('pm', 'revoke', PKG, 'android.permission.RECORD_AUDIO'); prefs(B('motor', False) + S('list_comboLines', 'START+X||COPY&#10;START+Y||DICTATE') + IN('combosV', 7)); time.sleep(4); ajustes()
+    for _ in range(3): pad.dpad(0, 1)
+    combo2('START', 'X'); time.sleep(1); shot('copiado'); check('salen las opciones', 'PadCursor copiado' in sh('dumpsys', 'window', 'windows')); a = act(); pad.dpad(1, 0); shot('copiado_elige'); pad.tap('A'); time.sleep(4); say(a, '|', act()); shot('copiado_abre'); n = [x for x in notes().splitlines() if 'Lo copiado' in x]; say(n); check('le pasa el texto a otra app', n)
+    combo2('START', 'X'); time.sleep(7); check('si no se toca se va sola', 'PadCursor copiado' not in sh('dumpsys', 'window', 'windows'))
+    texto(); pad.tap('Y'); time.sleep(1.5); shot('teclado_microfono'); check('no pide el micrófono hasta que se usa', 'permission' not in act().lower()); combo2('START', 'Y'); time.sleep(2.5); shot('dictar_permiso'); say(act()); check('al dictar pregunta por el micrófono', 'permission' in act().lower() or 'AskMic' in act() or 'speech' in act().lower()); sh('input', 'keyevent', 'BACK'); time.sleep(1)
+def lejos():
+    """Pantalla para manejar otro equipo. El emulador no tiene con quién conectarse."""
+    for p in ('BLUETOOTH_CONNECT', 'BLUETOOTH_ADVERTISE'): sh('pm', 'grant', PKG, 'android.permission.' + p)
+    start(0, 0, 'herramienta --ei at 33'); time.sleep(4); shot('lejos'); say([x for x in notes().splitlines() if 'Otro equipo' in x][-4:]); check('se abre la pantalla de otro equipo', 'FarPad' in act())
 def toca(t, texto=False):
     """Toca lo que tenga ese nombre, buscándolo en la pantalla."""
     for _ in range(3):

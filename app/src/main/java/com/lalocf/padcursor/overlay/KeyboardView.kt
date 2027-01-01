@@ -26,7 +26,7 @@ import com.lalocf.padcursor.ui.mix
 import com.lalocf.padcursor.ui.withAlpha
 import kotlin.math.abs
 
-enum class KeyFn { TEXT, SHIFT, PAGE, EMOJI, EDIT, LEFT, RIGHT, SPACE, DELETE, ENTER, CLOSE, SELECT_ALL, COPY, CUT, PASTE, UNDO, DELETE_WORD, LINE_START, LINE_END, SUGGESTION }
+enum class KeyFn { TEXT, SHIFT, PAGE, EMOJI, EDIT, LEFT, RIGHT, SPACE, DELETE, ENTER, CLOSE, SELECT_ALL, COPY, CUT, PASTE, UNDO, DELETE_WORD, LINE_START, LINE_END, SUGGESTION, MIC }
 
 class Key(val label: String, val fn: KeyFn = KeyFn.TEXT, val span: Float = 1f, val icon: Int = 0, val hint: PadButton? = null, val out: String = label) {
     val rect = RectF()
@@ -69,6 +69,9 @@ class KeyboardView(ctx: Context) : View(ctx) {
     var listener: Listener? = null
     var page = Page.LETTERS; private set
     var shift = false; set(v) { field = v; if (!v) caps = false; invalidate() }
+    /** Qué tan fuerte se oye la voz mientras se dicta; -1 si no se está dictando. */
+    var talk = -1f; set(v) { field = v; invalidate() }
+    var heard = ""; set(v) { field = v; invalidate() }
     var caps = false; set(v) { field = v; invalidate() }
     var preview = "" to ""; set(v) { field = v; invalidate() }
     var password = false; set(v) { field = v; invalidate() }
@@ -96,7 +99,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
     /** Sin ondas: equipo tibio o poca batería. */
     var calm = false
     private val ripples = Ripples()
-    private val box = RectF(); private val grip = RectF(); private val close = RectF()
+    private val mic = RectF(); private val box = RectF(); private val grip = RectF(); private val close = RectF()
 
     init { Fonts.load(ctx); build() }
 
@@ -195,7 +198,8 @@ class KeyboardView(ctx: Context) : View(ctx) {
         val w = width.toFloat(); if (w == 0f) return
         val side = w * 0.018f; val t = headH * 0.16f; val b = headH * 0.84f; val s = b - t
         close.set(w - side - s, t, w - side, b); grip.set(close.left - gap - s, t, close.left - gap, b)
-        val end = grip.left - gap
+        if (Prefs.kbMic && !password) mic.set(grip.left - gap - s, t, grip.left - gap, b) else mic.setEmpty()
+        val end = (if (mic.isEmpty) grip.left else mic.left) - gap
         val showSug = Prefs.suggestions && !password && suggestions.isNotEmpty()
         val x0 = if (!Prefs.kbPreview) side else if (showSug) side + (end - side) * 0.46f + gap else end
         box.set(side, t, if (Prefs.kbPreview) (if (showSug) x0 - gap else end) else side, b)
@@ -316,6 +320,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
             MotionEvent.ACTION_DOWN -> {
                 if (altKey != null) { cancelAlts(); return true }
                 if (close.contains(e.x, e.y)) { listener?.onKey(Key("Cerrar", KeyFn.CLOSE), ""); return true }
+                if (mic.contains(e.x, e.y)) { listener?.onKey(Key("Dictar", KeyFn.MIC), ""); return true }
                 if (grip.contains(e.x, e.y)) { dragging = true; lastX = e.rawX; lastY = e.rawY; invalidate(); return true }
                 if (flower && e.y > headH) { petalTouch(e.x, e.y); return true }
                 select(e.x, e.y); touchKey = current()?.takeIf { it.rect.contains(e.x, e.y) }; if (touchKey != null) postDelayed(longTouch, 380)
@@ -392,7 +397,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
             cell(c, box, hr, mix(skin.bg or 0xFF000000.toInt(), if (Pal.onColor(skin.ink) == -1) -1 else 0xFF000000.toInt(), 0.35f), plain = true)
             tp.typeface = Fonts.medium; tp.textSize = headH * 0.31f; tp.textAlign = Paint.Align.LEFT
             fun show(s: String) = (if (password) "•".repeat(s.length) else s).replace('\n', ' ')
-            val before = show(preview.first); val after = show(preview.second)
+            val before = if (talk >= 0) show(heard).ifEmpty { "Te escucho…" } else show(preview.first); val after = if (talk >= 0) "" else show(preview.second)
             val x = box.left + headH * 0.22f; val inner = box.width() - headH * 0.44f; val base = cy + tp.textSize * 0.35f; val cw = headH * 0.035f
             if (before.isEmpty() && after.isEmpty()) {
                 tp.color = skin.soft; c.drawText(TextUtils.ellipsize("Escribe con el control", tp, inner, TextUtils.TruncateAt.END).toString(), x + headH * 0.06f, base, tp)
@@ -407,6 +412,7 @@ class KeyboardView(ctx: Context) : View(ctx) {
                 c.drawText(TextUtils.ellipsize(after, tp, (x + inner - cx - headH * 0.08f).coerceAtLeast(0f), TextUtils.TruncateAt.END).toString(), cx + headH * 0.07f, base, tp)
             }
         }
+        if (!mic.isEmpty) { cell(c, mic, hr, skin.fn); if (talk >= 0) { p.color = pal.accent; c.drawRoundRect(mic, hr, hr, p); p.color = withAlpha(pal.accent, 0.35f); val g = mic.height() * (0.08f + 0.22f * talk); c.drawRoundRect(mic.left - g, mic.top - g, mic.right + g, mic.bottom + g, hr + g, hr + g, p) }; icon(c, R.drawable.ic_mic, mic.centerX(), mic.centerY(), mic.height() * 0.27f, if (talk >= 0) pal.onAccent else skin.ink) }
         cell(c, grip, hr, skin.fn)
         if (dragging) { p.color = pal.accent; c.drawRoundRect(grip, hr, hr, p) }
         icon(c, R.drawable.ic_move, grip.centerX(), grip.centerY(), grip.height() * 0.26f, if (dragging) pal.onAccent else skin.ink)

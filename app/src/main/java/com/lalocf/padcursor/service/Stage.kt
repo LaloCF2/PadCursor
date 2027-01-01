@@ -111,7 +111,7 @@ class Stage(private val service: PadService, val display: Display) {
     }
 
     fun detach() {
-        hideKeyboard(false); closeEditor(); hints(null); padView(false); gamePanel(false) { 0L }
+        hideKeyboard(false); closeEditor(); closeCopy(); endArrival(); hints(null); padView(false); gamePanel(false) { 0L }
         if (::cursor.isInitialized) cursor.close()
         ctx.unregisterComponentCallbacks(configs)
         if (attached) { runCatching { wm.removeViewImmediate(root) }; runCatching { wm.removeViewImmediate(awake) } }
@@ -167,6 +167,22 @@ class Stage(private val service: PadService, val display: Display) {
     // --- Capas aparte: se quitan por completo cuando no se usan ---
     private fun layerParams(name: String, touch: Boolean) = LayoutParams().apply { copyFrom(params); title = name; if (touch) flags = flags and LayoutParams.FLAG_NOT_TOUCHABLE.inv() }
     private fun drop(v: View?) { v?.let { runCatching { wm.removeViewImmediate(it) } } }
+
+    private var arrival: com.lalocf.padcursor.ui.Arrival? = null
+    /** El control llegando, arriba y al centro. */
+    fun arrive(name: String): Boolean {
+        endArrival(); val u = unit * if (kind == ScreenKind.PHONE) 1.5f else 1f; val a = area(); val v = com.lalocf.padcursor.ui.Arrival(ctx, u, name) { endArrival() }; val ww = (com.lalocf.padcursor.ui.Arrival.WIDE * u).toInt()
+        val lp = layerParams("PadCursor llegada", false).apply { width = ww; height = (com.lalocf.padcursor.ui.Arrival.HIGH * u).toInt(); x = a.left - origin[0] + (a.width() - ww) / 2; y = a.top - origin[1] + (if (h > w) a.height() * 0.06f else 0f).toInt() }
+        arrival = v; return runCatching { wm.addView(v, lp) }.onFailure { arrival = null; Report.note("Llegada: $it") }.isSuccess
+    }
+    fun endArrival() { drop(arrival); arrival = null }
+    var copyBar: com.lalocf.padcursor.overlay.CopyBar? = null; private set
+    /** Opciones para lo que se acaba de copiar, abajo y al centro. */
+    fun offer(text: String, pick: (com.lalocf.padcursor.overlay.Use?) -> Unit) {
+        closeCopy(); val u = unit * if (kind == ScreenKind.PHONE) 1f else 0.72f; val a = area(); val v = com.lalocf.padcursor.overlay.CopyBar(ctx, text, u, a.width() - 48f * unit) { closeCopy(); pick(it) }
+        val lp = layerParams("PadCursor copiado", true).apply { width = v.wide; height = v.high; x = a.left - origin[0] + (a.width() - v.wide) / 2; y = a.bottom - origin[1] - v.high - (34f * unit).toInt() }; copyBar = v; runCatching { wm.addView(v, lp) }.onFailure { copyBar = null; Report.note("Opciones de copiado: $it") }
+    }
+    fun closeCopy() { drop(copyBar); copyBar = null }
 
     private var hints: View? = null
     /** Dónde está cada botón puesto sobre el juego; null los quita. */

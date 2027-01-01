@@ -36,7 +36,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
     fun close() {
         if (view == null) return
         if (moving) moveMode(false)
-        view = null; caret = false; h.removeCallbacks(showCaret); plucked = null; h.removeCallbacks(longPetal); h.removeCallbacks(longFlip); stopRepeat(); h.removeCallbacks(longA); aDown = false
+        talk.cancel(); view = null; caret = false; h.removeCallbacks(showCaret); plucked = null; h.removeCallbacks(longPetal); h.removeCallbacks(longFlip); stopRepeat(); h.removeCallbacks(longA); aDown = false
         suggest.save(); s.stage?.hideKeyboard()
     }
 
@@ -122,6 +122,8 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
 
     fun press(b: PadButton) {
         val v = view ?: return
+        // Mientras se dicta, el botón de cerrar lo cancela y cualquier otro termina.
+        if (talk.on) { s.buzz(Feel.KEY); if (b == PadButton.B) talk.cancel() else talk.finish(); return }
         if (caret && b != PadButton.LT && b != PadButton.RT && b != PadButton.PAD) { caretKey(b); s.buzz(Feel.KEY); return }
         if (b == PadButton.LT && Prefs.kbCaret && !moving && !v.altsOpen) { caretDown(); return }
         if (moving) { arrange(b); s.buzz(Feel.KEY); return }
@@ -130,7 +132,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
             PadButton.A -> { aDown = true; aLong = false; h.postDelayed(longA, 330) }
             PadButton.B -> if (v.altsOpen) { v.cancelAlts(); aLong = false; aDown = false } else s.closeKeyboard()
             PadButton.X -> repeat { v.flash(KeyFn.DELETE); delete() }
-            PadButton.Y -> { v.flash(KeyFn.SPACE); type(" ") }
+            PadButton.Y -> { v.flash(KeyFn.SPACE); type(" "); if (Prefs.kbMic && !text.isPassword) h.postDelayed(longSpace, 480) }
             PadButton.LB -> repeat { move(-1) }
             PadButton.RB -> repeat { move(1) }
             PadButton.LT -> { v.flash(KeyFn.PAGE); v.cyclePage() }
@@ -144,6 +146,17 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
         }
         s.buzz(Feel.KEY)
     }
+
+    // --- Dictado ---
+    private val longSpace = Runnable { text.backspace(); word.clear(); s.buzz(Feel.CLICK); dictate() }
+    private val talk = Dictation(s, object : Dictation.Out {
+        override fun hearing(level: Float, partial: String) { view?.let { it.heard = partial; it.talk = level } }
+        override fun said(text: String) = write(text)
+        override fun ended() { view?.let { it.talk = -1f; it.heard = "" }; updateSuggestions(); refresh() }
+    })
+    fun dictate() { if (text.isPassword) { s.toast("En una contraseña no se dicta", R.drawable.ic_mic); return }; word.clear(); talk.toggle() }
+    /** Pone lo dictado, separado de lo que ya había. */
+    fun write(t: String) = text.read { b, _ -> val gap = b.isNotEmpty() && !b.last().isWhitespace() && t.first().isLetterOrDigit(); val up = text.wantsCaps && (b.isBlank() || Regex("[.!?\\n]\\s*$").containsMatchIn(b)); val x = (if (gap) " " else "") + if (up) t.replaceFirstChar { it.uppercase() } else t; if (!text.insert(x)) s.toast("Primero toca un campo de texto", R.drawable.ic_keyboard); refresh() }
 
     // --- Flor ---
     val flower get() = view?.flower == true
@@ -183,6 +196,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
                 if (aDown && v != null) { if (aLong) v.commitAlt() else v.press() }
                 aDown = false; aLong = false
             }
+            PadButton.Y -> h.removeCallbacks(longSpace)
             PadButton.RT, PadButton.PAD -> { stopRepeat(); s.clickUp() }
             PadButton.X, PadButton.LB, PadButton.RB, PadButton.LT -> stopRepeat()
             PadButton.R3 -> { h.removeCallbacks(longFlip); if (flipDown) { flipDown = false; s.stage?.flipKeyboard() } }
@@ -223,6 +237,7 @@ class KeyboardController(private val s: PadService, private val text: TextBridge
             KeyFn.DELETE_WORD -> { this.text.key(KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON); word.clear(); refresh() }
             KeyFn.LINE_START -> { this.text.key(KeyEvent.KEYCODE_MOVE_HOME); word.clear(); refresh() }
             KeyFn.LINE_END -> { this.text.key(KeyEvent.KEYCODE_MOVE_END); word.clear(); refresh() }
+            KeyFn.MIC -> dictate()
             KeyFn.SUGGESTION -> {}
         }
     }

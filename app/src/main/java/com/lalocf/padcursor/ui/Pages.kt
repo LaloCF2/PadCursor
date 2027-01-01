@@ -209,6 +209,7 @@ class KeyboardPage(private val a: MainActivity) {
         val left = k.col()
         left.addView(k.group("Cómo se escribe", R.drawable.ic_keyboard, Prefs.kbMode.title, true,
             k.pick("Forma de escribir", com.lalocf.padcursor.core.KbMode.values().toList(), Prefs.kbMode, { it.title }, if (Prefs.kbMode == com.lalocf.padcursor.core.KbMode.FLOWER) "Elige un pétalo con el joystick izquierdo y la letra con ${listOf(PadButton.X, PadButton.Y, PadButton.B, PadButton.A).joinToString { shortName(it) }}. Mantén el botón para el acento." else "Flor junta las letras en pétalos. Con práctica es más rápido que ir tecla por tecla.") { Prefs.kbMode = it; a.show(Tab.KEYBOARD) },
+            k.toggle("Dictar con la voz", "Con el botón del micrófono, o dejando ${Pad.kind.name(PadButton.Y)}. Solo escucha cuando se lo pides, y Android pregunta la primera vez.", Prefs.kbMic) { Prefs.kbMic = it; re() },
             k.pick("Ondas al escribir", com.lalocf.padcursor.core.Waves.values().toList(), Prefs.waves, { it.title }) { Prefs.waves = it; re() },
         ), k.lp())
         left.addView(k.section("Estilos listos"), k.lp(top = 22)); left.addView(a.kbStyles { a.show(Tab.KEYBOARD) }, k.lp(top = 12))

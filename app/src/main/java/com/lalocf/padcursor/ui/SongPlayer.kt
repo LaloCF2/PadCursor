@@ -92,7 +92,7 @@ class SongPlayer(private val files: List<File>, private val speed: Float, privat
 
 /** Sonidos cortos hechos aquí mismo: no traen archivos ni piden permisos. */
 class Fx(ctx: android.content.Context) {
-    enum class S { HIT, FINE, MISS, SHOT, BOOM, CENTER, OUCH, TICK, GO, WIN }
+    enum class S { HIT, FINE, MISS, SHOT, BOOM, CENTER, OUCH, TICK, GO, WIN, SLIDE, OPEN, BACK, ARRIVE }
     private val pool = android.media.SoundPool.Builder().setMaxStreams(10).setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build(); private val ids = HashMap<S, Int>()
     var on = true
     init { val dir = File(ctx.cacheDir, "fx3"); val app = pool; Thread { runCatching { dir.mkdirs(); for (s in S.values()) { val f = File(dir, "${s.name}.wav"); if (!f.exists()) f.writeBytes(wav(make(s))); synchronized(ids) { ids[s] = app.load(f.path, 1) } } }.onFailure { Report.note("Sonidos: $it") } }.start() }
@@ -111,6 +111,10 @@ class Fx(ctx: android.content.Context) {
             S.CENTER -> env(260) { t, x -> (w(1318.5, t) * 0.4 * (if (t > 0.05) 0.4 else 1.0) + (if (t > 0.05) w(1975.5, t) * 0.45 else 0.0)) * Math.pow(1 - x, 1.8) }
             S.OUCH -> env(360) { t, x -> (w(240 - 150 * x, t) * 0.7 + w(247 - 150 * x, t) * 0.3 + noise(0.2) * 0.4) * Math.pow(1 - x, 1.5) }
             S.TICK -> env(80) { t, x -> w(880.0, t) * 0.55 * Math.pow(1 - x, 2.0) }
+            S.SLIDE -> env(46) { t, x -> (w(620 + 260 * x, t) * 0.34 + w(1240.0, t) * 0.08) * Math.pow(1 - x, 2.4) }
+            S.BACK -> env(150) { t, x -> w(520 - 210 * x, t) * 0.34 * Math.pow(1 - x, 1.7) }
+            S.OPEN -> env(900) { t, x -> (w(293.7, t) * 0.2 + w(440.0, t) * 0.17 * minOf(1.0, t / 0.06) + w(587.3, t) * 0.16 * minOf(1.0, t / 0.13) + w(880.0, t) * 0.1 * minOf(1.0, t / 0.2) + noise(0.02 + 0.3 * x) * 0.3 * x * (1 - x)) * Math.pow(1 - x, 1.5) * 1.3 }
+            S.ARRIVE -> env(1700) { t, x -> val up = minOf(1.0, t / 0.5); (w(146.8, t) * 0.22 * up + w(220.3, t) * 0.18 * up + w(293.7 + 1.2 * w(4.6, t) * 0.001, t) * 0.16 * up + (if (t > 0.35) w(587.3, t) * 0.13 * Math.exp(-3 * (t - 0.35)) else 0.0) + (if (t > 0.5) w(880.0, t) * 0.12 * Math.exp(-3 * (t - 0.5)) else 0.0) + (if (t > 0.65) w(1174.7, t) * 0.11 * Math.exp(-2.6 * (t - 0.65)) else 0.0)) * (if (x < 0.6) 1.0 else Math.pow((1 - x) / 0.4, 1.3)) * 1.25 }
             S.GO -> env(240) { t, x -> (w(1318.5, t) * 0.45 + w(1760.0, t) * 0.2) * Math.pow(1 - x, 1.6) }
             S.WIN -> env(700) { t, x -> val f = if (t < 0.11) 1046.5 else if (t < 0.22) 1318.5 else if (t < 0.33) 1568.0 else 2093.0; (w(f, t) * 0.4 + w(f * 2, t) * 0.12) * (if (t < 0.33) 1.0 else Math.pow(1 - (t - 0.33) / 0.37, 1.6)) }
         }

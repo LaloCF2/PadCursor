@@ -132,7 +132,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private var dpadMode = DpadMode.JUMP
     private var atHome = false
     private fun appRules() {
-        appSpeed = Prefs.appSpeed(foreground); Rules.enter(if (atHome) "" else foreground); if (::extras.isInitialized) extras.feelings()
+        Stats.front(if (atHome || foreground == packageName) "" else foreground); appSpeed = Prefs.appSpeed(foreground); Rules.enter(if (atHome) "" else foreground); if (::extras.isInitialized) extras.feelings()
         val m = Prefs.appDpad(foreground) ?: Prefs.dpad
         dpadMode = if (m == DpadMode.APPS && atHome) DpadMode.JUMP else m
     }
@@ -371,11 +371,21 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             else if (Pad.connected && !had && active) {
                 wake()
                 // La batería tarda un momento en llegar.
-                h.postDelayed({ if (Pad.connected) { Pad.readBattery(); toast("${Pad.kind.title} conectado" + (Pad.batteryText?.let { ", $it" } ?: ""), R.drawable.ic_gamepad); buzz(Feel.ALERT) } }, 700)
-            } else if (!Pad.connected && had) toast("Control desconectado", R.drawable.ic_gamepad_off)
+                h.postDelayed({ if (Pad.connected) { Pad.readBattery(); arrived() } }, 700)
+            } else if (!Pad.connected && had) { stage?.endArrival(); toast("Control desconectado", R.drawable.ic_gamepad_off) }
         } else { sync(); extras.refresh(false); if (gear) changed() }
         if (gear) h.postDelayed({ extras.readBluetooth() }, 2500)
     }
+    /** El control acaba de llegar: se presenta con su dibujo o, si se prefiere, solo con un aviso. */
+    private fun arrived() {
+        val name = PerPad.nameOf(Pad.device) ?: Pad.kind.title; buzz(Feel.ALERT)
+        if (Prefs.consoleAuto && atHome && !com.lalocf.padcursor.ui.Console.shown) { com.lalocf.padcursor.ui.Console.open(this, true); return }
+        if (com.lalocf.padcursor.ui.Console.shown) return
+        if (Prefs.entrance && (!inGame || Prefs.entranceGame) && !cool && stage?.arrive(name) == true) { Report.note("Llegada de $name"); return }
+        toast("$name conectado" + (Pad.batteryText?.let { ", $it" } ?: ""), R.drawable.ic_gamepad)
+    }
+    /** Se está escribiendo con el teclado de PadCursor. */
+    val typing get() = kb.open
     fun readBattery() = extras.readBluetooth()
     /** La app está a la vista: todo lo del control se lee seguido. */
     fun watched(on: Boolean) { extras.eager = on }
@@ -413,7 +423,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
         }
     }
     private val screenOff = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) { val lit = i.action == Intent.ACTION_SCREEN_ON; extras.awake(lit || stage?.display?.displayId != Display.DEFAULT_DISPLAY); if (lit) { comeback.awake(); return }; if (Prefs.offWithScreen && active && Pad.connected && Motor.ready && stage?.display?.displayId == Display.DEFAULT_DISPLAY) padOff() }
+        override fun onReceive(c: Context, i: Intent) { val lit = i.action == Intent.ACTION_SCREEN_ON; if (stage?.display?.displayId == Display.DEFAULT_DISPLAY) Stats.front(if (lit && !atHome && foreground != packageName) foreground else ""); extras.awake(lit || stage?.display?.displayId != Display.DEFAULT_DISPLAY); if (lit) { comeback.awake(); return }; if (Prefs.offWithScreen && active && Pad.connected && Motor.ready && stage?.display?.displayId == Display.DEFAULT_DISPLAY) padOff() }
     }
 
     // ---- Giro dentro del juego
@@ -816,6 +826,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
     private fun begin(b: PadButton, a: Bind) { started[b] = a; run(a, true) }
     private fun press(b: PadButton) {
         val s = stage ?: return; val wheel = s.wheel
+        s.copyBar?.let { c -> if (b == PadButton.B) { s.closeCopy(); buzz(Feel.MOVE); return }; if (b == PadButton.A && c.sel >= 0) { c.press(); return } }
         when {
             s.help.open -> s.help.hide()
             s.tags.open -> when (b) {
@@ -1079,8 +1090,11 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             PadAction.PAGE_DOWN -> page(1)
             PadAction.KEYBOARD -> openKeyboard()
             // Si no hay nada marcado, se copia lo que esté bajo el cursor.
-            PadAction.COPY -> text.copy(false) { ok -> if (ok) toast("Copiado", R.drawable.ic_copy) else if (kb.open) toast("Selecciona primero el texto", R.drawable.ic_copy) else copyAny() }
+            PadAction.COPY -> text.copy(false) { ok -> if (ok) { toast("Copiado", R.drawable.ic_copy); offer(text.lastCopied) } else if (kb.open) toast("Selecciona primero el texto", R.drawable.ic_copy) else copyAny() }
             PadAction.COPY_ANY -> { copyAny(); return }
+            PadAction.DICTATE -> { dictate(); return }
+            PadAction.CONSOLE -> { com.lalocf.padcursor.ui.Console.open(this); return }
+            PadAction.FAR -> { startActivity(Intent(this, com.lalocf.padcursor.ui.FarPad::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return }
             PadAction.PASTE -> text.menu(android.R.id.paste)
             PadAction.CUT -> text.copy(true) { ok -> toast(if (ok) "Cortado" else "Selecciona primero el texto", R.drawable.ic_cut) }
             PadAction.CLIPS -> if (!Prefs.clipsOn) toast("El historial de copiado está apagado", R.drawable.ic_clips) else { scroller.stop(); nav.clear(); s.openClips() }
@@ -1157,10 +1171,19 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             said = l; saidN = 0; saidX = x; saidY = y; if (l.isEmpty()) { saidAt = 0L; toast("Aquí no hay texto que se pueda leer", R.drawable.ic_copy_any); return@textAt }; copied(s)
         }
     }
+    /** Ya hay permiso para el micrófono: sigue lo que se había pedido. */
+    fun dictate() { if (!kb.open) openKeyboard(); if (kb.open) kb.dictate() }
+    fun dictated(t: String) { if (!kb.open) openKeyboard(); if (kb.open) kb.write(t) }
+    /** Traducir, buscar, abrir o compartir lo que se copió. */
+    private fun offer(t: String?) {
+        val s = stage ?: return; if (!Prefs.copyMenu || t.isNullOrBlank() || kb.open || inGame || typingInGame) return
+        s.offer(t) { u -> if (u == null) return@offer; buzz(); val o = ActivityOptions.makeBasic().setLaunchDisplayId(s.display.displayId).toBundle()
+            for (i in u.go) { if (runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), o) }.isSuccess) { Report.note("Lo copiado: ${u.title}"); return@offer } }; toast("Ninguna app de este equipo puede hacer eso", R.drawable.ic_info) }
+    }
     private fun copied(s: Stage) {
         val t = said[saidN]; saidAt = SystemClock.uptimeMillis(); Clips.add(t.text)
         runCatching { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("PadCursor", t.text)) }.onFailure { Report.note("Copiar: $it") }
-        s.focusOn(t.at); h.postDelayed({ if (SystemClock.uptimeMillis() - saidAt >= 1300) s.focus.hide() }, 1350)
+        offer(t.text); s.focusOn(t.at); h.postDelayed({ if (SystemClock.uptimeMillis() - saidAt >= 1300) s.focus.hide() }, 1350)
         val short = t.text.replace('\n', ' ').let { if (it.length > 34) it.take(33).trimEnd() + "…" else it }; toast(if (said.size > saidN + 1) "Copiado: $short. Repite para más" else if (saidN > 0) "Copiado todo, ${t.text.length} letras" else "Copiado: $short", R.drawable.ic_copy_any); buzz()
     }
 
@@ -1334,6 +1357,7 @@ class PadService : AccessibilityService(), Choreographer.FrameCallback {
             nav.update(x, y, now, f); if (nav.active) moving = true
         }
 
+        if (s.copyBar != null && Pad.hatX != 0) { dpad.update(Pad.hatX, 0, now) { x, _ -> s.copyBar?.step(x); buzz(Feel.MOVE) }; Pad.hatX = 0; moving = true }
         if (s.help.open) { dpad.update(Pad.hatX, Pad.hatY, now) { _, _ -> s.help.hide() } }
         else if (s.switcher.open) {
             steps(true) { x, y -> if (x != 0) moveSwitch(x) else if (y > 0) cancelSwitch() else if (y < 0) commitSwitch() }

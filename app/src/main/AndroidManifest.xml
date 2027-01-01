@@ -4,6 +4,11 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Solo para leer la batería de los equipos Bluetooth, si el usuario lo permite -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Solo para manejar otro equipo como ratón y teclado: que el otro lo encuentre al vincularlo -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <!-- Solo para dictar, y se pide la primera vez que el usuario presiona el micrófono -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -18,6 +23,13 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
         </intent>
     </queries>
 
@@ -49,7 +61,34 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/atajos" />
         </activity>
+
+        <activity
+            android:name=".ui.AskMic"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".ui.FarPad"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:label="Manejar otro equipo"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:taskAffinity=".lejos"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.Console"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="false"
+            android:label="Modo consola"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:taskAffinity=".consola" />
 
         <service
             android:name=".service.PadService"

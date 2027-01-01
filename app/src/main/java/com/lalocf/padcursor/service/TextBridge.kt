@@ -98,6 +98,8 @@ class TextBridge(private val service: AccessibilityService) {
         n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply { putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, if (meta and KeyEvent.META_SHIFT_ON != 0) a else b); putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, b) })
     }
 
+    /** Lo último que se copió, o null si era una contraseña. */
+    var lastCopied: String? = null; private set
     fun menu(id: Int) { ic?.performContextMenuAction(id) }
     /** Copia o corta lo seleccionado y lo guarda en el historial, menos si es una contraseña. */
     fun copy(cut: Boolean, result: (Boolean) -> Unit) {
@@ -107,7 +109,7 @@ class TextBridge(private val service: AccessibilityService) {
             if (c != null) runCatching { c.getSurroundingText(4000, 4000, 0)?.let { s -> val a = minOf(s.selectionStart, s.selectionEnd); val b = maxOf(s.selectionStart, s.selectionEnd); if (a >= 0 && b > a) t = s.text.substring(a, b.coerceAtMost(s.text.length)) } }
             if (t != null) main.post { menu(if (cut) android.R.id.cut else android.R.id.copy) }
             else if (!cut) runCatching { t = pageSelection() }
-            val s = t; main.post { if (s != null && !secret) com.lalocf.padcursor.core.Clips.add(s); result(s != null) }
+            val s = t; main.post { lastCopied = s?.takeIf { !secret }; if (s != null && !secret) com.lalocf.padcursor.core.Clips.add(s); result(s != null) }
         }
     }
     /** Texto marcado en una página o mensaje, donde no se puede escribir. */

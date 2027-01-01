@@ -175,6 +175,11 @@ object Prefs {
     // ---- Lo copiado, el dictado y otro equipo
     var copyMenu by B(true)
     var talkLang by T("")
+    /** Botón de micrófono en el teclado. Solo escucha cuando se presiona. */
+    var kbMic by B(true)
+    var farKind by E(com.lalocf.padcursor.ui.FarKind.values(), com.lalocf.padcursor.ui.FarKind.APPLE)
+    /** Idioma del teclado que tiene puesto el otro equipo. */
+    var farSpanish by B(true)
     var farSpeed by F(1f)
     var farScroll by F(1f)
 
