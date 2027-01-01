@@ -899,7 +899,7 @@ def vibras():
     prefs(''); start(0, 0, 'herramienta --ei at 30'); time.sleep(1.5); shot('vibras'); k = len(pad.lights()); toca('Explosión'); time.sleep(1.8); l = motores(k); f = [max(m) for m in l]; say('explosión', l); check('la vibración dibujada sube y baja', len(set(f)) >= 6 and max(f) > 150 and f[-1] == 0)
     start(0, 0, 'vibracion --ei at 4'); time.sleep(1.5); sh('input', 'swipe', '200', '800', '900', '560', '500'); time.sleep(1.5); shot('vibras_editor'); toca('Grabar con los gatillos'); time.sleep(1); k = len(pad.lights())
     for i in range(0, 256, 32): pad.r[8] = i; pad.r[9] = 255 - i; time.sleep(.09)
-    pad.r[8] = pad.r[9] = 0; time.sleep(2); l = motores(k); say('grabar', l[:20]); check('se siente mientras se graba', any(max(m) > 120 for m in l)); shot('vibras_grabada'); toca('Guardar'); time.sleep(1); check('queda guardada', 'bprueba' in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'))
+    pad.r[8] = pad.r[9] = 0; time.sleep(2); l = motores(k); say('grabar', l[:20]); check('se siente mientras se graba', any(max(m) > 120 for m in l)); shot('vibras_grabada'); sh('input', 'swipe', '540', '2000', '540', '700', '300'); time.sleep(1); toca('Guardar'); time.sleep(1); check('queda guardada', 'bprueba' in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml'))
     start(0, 0, 'motores'); time.sleep(4); shot('motores'); pad.tap('A'); time.sleep(4); pad.tap('A'); time.sleep(1.5); shot('motores_listos'); c = [x for x in root(f'cat /data/data/{PKG}/shared_prefs/padcursor.xml').splitlines() if 'motorCal' in x]; say(c); check('guarda la medida', c)
 def ensenar():
     """Aprende un sonido de una página y luego vibra solo con ese."""

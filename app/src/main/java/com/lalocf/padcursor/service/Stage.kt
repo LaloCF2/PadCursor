@@ -172,7 +172,7 @@ class Stage(private val service: PadService, val display: Display) {
     /** El control llegando, arriba y al centro. */
     fun arrive(name: String): Boolean {
         endArrival(); val u = unit * if (kind == ScreenKind.PHONE) 1.5f else 1f; val a = area(); val v = com.lalocf.padcursor.ui.Arrival(ctx, u, name) { endArrival() }; val ww = (com.lalocf.padcursor.ui.Arrival.WIDE * u).toInt()
-        val lp = layerParams("PadCursor llegada", false).apply { width = ww; height = (com.lalocf.padcursor.ui.Arrival.HIGH * u).toInt(); x = a.left - origin[0] + (a.width() - ww) / 2; y = a.top - origin[1] + (if (h > w) a.height() * 0.06f else 0f).toInt() }
+        val lp = layerParams("PadCursor llegada", false).apply { width = ww; height = (com.lalocf.padcursor.ui.Arrival.HIGH * u).toInt(); x = a.left - origin[0] + (a.width() - ww) / 2; y = a.top - origin[1] + (if (h > w) a.height() * 0.06f - 90f * u else -70f * u).toInt() }
         arrival = v; return runCatching { wm.addView(v, lp) }.onFailure { arrival = null; Report.note("Llegada: $it") }.isSuccess
     }
     fun endArrival() { drop(arrival); arrival = null }
