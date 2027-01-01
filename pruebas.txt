@@ -1,0 +1,119 @@
+arranque 1
+shizuku Performing Streamed Install
+Success
+
+Performing Streamed Install
+Success
+
+
+shizuku arranca 0 info: starter begin
+info: killing old process...
+info: apk path is /data/app/~~c02-ShzW1QQ4GkTmBbDHEg==/moe.shizuku.privileged.api-06ctYTBJa3pN3S1ZH1TVSg==/base.apk
+info: starting server...
+info: shizuku_server pid is 6715
+info: shizuku_starter exit with 0
+ 
+shell         6715 shizuku_server
+u0_a192       6808 moe.shizuku.privileged.api
+--- xbox
+captura capturas/01_sin_activar.png
+BIEN  el servicio queda conectado
+BIEN  reconoce el mando de Xbox
+captura capturas/02_inicio_xbox.png
+captura capturas/03_control_0.png
+captura capturas/04_control_1.png
+captura capturas/05_control_2.png
+captura capturas/06_control_3.png
+captura capturas/07_control_4.png
+captura capturas/08_control_5.png
+captura capturas/09_control_6.png
+captura capturas/10_control_7.png
+captura capturas/11_control_8.png
+captura capturas/12_control_9.png
+captura capturas/13_control_10.png
+captura capturas/14_pagina_2.png
+captura capturas/15_pagina_3.png
+captura capturas/16_pagina_4.png
+captura capturas/17_pagina_5.png
+captura capturas/18_inicio_abajo.png
+--- capas
+nodo /dev/input/event16
+BIEN  el juego recibe el control con capas
+A [['EV_MSC', 'MSC_SCAN', '00090001'], ['EV_KEY', 'BTN_GAMEPAD', 'DOWN'], ['EV_MSC', 'MSC_SCAN', '00090001'], ['EV_KEY', 'BTN_GAMEPAD', 'UP']]
+BIEN  A sola sigue siendo A
+LB+A [['EV_MSC', 'MSC_SCAN', '00090005'], ['EV_KEY', 'BTN_WEST', 'DOWN'], ['EV_MSC', 'MSC_SCAN', '00090005'], ['EV_KEY', 'BTN_WEST', 'UP']]
+BIEN  con LB, A es otro botón
+LB [['EV_MSC', 'MSC_SCAN', '00090007'], ['EV_KEY', 'BTN_TL', 'DOWN'], ['EV_MSC', 'MSC_SCAN', '00090007'], ['EV_KEY', 'BTN_TL', 'UP']]
+BIEN  LB sola sigue sirviendo
+medio [['EV_ABS', 'ABS_GAS', '000003ff'], ['EV_MSC', 'MSC_SCAN', '0009000a'], ['EV_KEY', 'BTN_TR2', 'DOWN'], ['EV_ABS', 'ABS_GAS', '00000000'], ['EV_MSC', 'MSC_SCAN', '0009000a'], ['EV_KEY', 'BTN_TR2', 'UP']]
+BIEN  a medio jalar no da el segundo
+fondo [['EV_ABS', 'ABS_GAS', '000003ff'], ['EV_MSC', 'MSC_SCAN', '00090008'], ['EV_KEY', 'BTN_TR', 'DOWN'], ['EV_MSC', 'MSC_SCAN', '0009000a'], ['EV_KEY', 'BTN_TR2', 'DOWN'], ['EV_ABS', 'ABS_GAS', '00000000'], ['EV_MSC', 'MSC_SCAN', '00090008'], ['EV_KEY', 'BTN_TR', 'UP'], ['EV_MSC', 'MSC_SCAN', '0009000a'], ['EV_KEY', 'BTN_TR2', 'UP']]
+BIEN  a fondo da el segundo
+captura capturas/19_capas_hoja.png
+captura capturas/20_capas_hoja2.png
+captura capturas/21_capas_hoja3.png
+BIEN  bajar la página no mueve las barras (0.85)
+captura capturas/22_capas_barra.png
+BIEN  de lado sí la mueve (0.63)
+página {'n': 'lista', 'w': 1081.5, 'h': 2055.375, 'y': 347}
+captura capturas/23_capas_toques.png
+[(0.2, 917)] [(0.5, 1397)]
+BIEN  A toca lo suyo
+BIEN  con LB toca en otro lado
+[(0.8, 917)] [(0.8, 917), (0.8, 1637)]
+BIEN  a medio jalar toca uno
+BIEN  a fondo toca el otro
+BIEN  sigue vivo al final
+BIEN  ningún cierre inesperado
+ACCESSIBILITY MANAGER (dumpsys accessibility)
+
+currentUserId=0
+hasWindowMagnificationConnection=false
+Magnifier on display#0
+    MagnificationConfig[mode: 1, activated: false, scale: 1.0, centerX: 540.0, centerY: 1200.0] 
+    Magnification region=SkRegion((5,5,1075,2395))
+    IdOfLastServiceToMagnify=-1
+    SupportWindowMagnification=true
+    WindowMagnificationConnectionState=DISCONNECTED
+User state[
+     attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     shortcut key:{}
+     button:{}
+     button target:{null}
+     Bound services:{Service[label=PadCursor, feedbackType[FEEDBACK_GENERIC], capabilities=169, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_NOTIFICATION_STATE_CHANGED, TYPE_WINDOWS_CHANGED], notificationTimeout=80, requestA11yBtn=false]}
+     Enabled services:{{com.lalocf.padcursor/com.lalocf.padcursor.service.PadService}}
+     Binding services:{}
+     Crashed services:{}
+     Client list info:{
+          Client list callbacks: 13
+          Client list killed: false
+          Client list broadcasts count: -1
+          Registered clients:{
+[com.google.android.apps.nexuslauncher][com.google.android.inputmethod.latin][com.google.android.apps.youtube.music][com.android.systemui][com.lalocf.padcursor][com.google.android.as][com.google.android.googlequicksearchbox][com.google.android.youtube][com.google.android.apps.nexuslauncher][com.google.android.googlequicksearchbox][com.android.chrome][com.google.android.apps.nexuslauncher][com.google.android.apps.wellbeing]}]
+Global Info [ Top focused display Id = 0
+     Active Window Id = 114
+     Top Focused Window Id = 114
+     Accessibility Focused Window Id = -1 ]
+
+Display[0] : 
+A11yWindow[AccessibilityWindowInfo[title=null, displayId=0, id=121, taskId=-1, type=TYPE_SYSTEM, layer=1, region=SkRegion((0,0,1080,136)), bounds=Rect(0, 0 - 1080, 136), focused=false, active=false, pictureInPicture=false, transitionTime=295969, hasParent=false, isAnchored=false, hasChildren=false]]
+WindowInfo[WindowInfo[title=null, displayId=0, taskId=-1, type=2000, layer=0, token=android.os.BinderProxy@90319d8, region=SkRegion((0,0,1080,136)), bounds=Rect(0, 0 - 1080, 136), parent=null, focused=false, children=null, accessibility anchor=9223372034707292159, pictureInPicture=false, watchOutsideTouch=false, mTransformMatrix=Matrix{[1.0, 0.0, 0.0][0.0, 1.0, 0.0][0.0, 0.0, 1.0]}, mMagnificationSpec=<scale:1.0,offsetX:0.0,offsetY:0.0>, locales=[en_US]]]
+,
+A11yWindow[AccessibilityWindowInfo[title=Chrome, displayId=0, id=114, taskId=12, type=TYPE_APPLICATION, layer=0, region=SkRegion((0,0,1080,2400)), 
+RESUMEN
+  BIEN  el servicio queda conectado
+  BIEN  reconoce el mando de Xbox
+  BIEN  el juego recibe el control con capas
+  BIEN  A sola sigue siendo A
+  BIEN  con LB, A es otro botón
+  BIEN  LB sola sigue sirviendo
+  BIEN  a medio jalar no da el segundo
+  BIEN  a fondo da el segundo
+  BIEN  bajar la página no mueve las barras (0.85)
+  BIEN  de lado sí la mueve (0.63)
+  BIEN  A toca lo suyo
+  BIEN  con LB toca en otro lado
+  BIEN  a medio jalar toca uno
+  BIEN  a fondo toca el otro
+  BIEN  sigue vivo al final
+  BIEN  ningún cierre inesperado
