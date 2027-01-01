@@ -143,10 +143,11 @@ class HueBar(ctx: Context, private val pal: Pal, private var color: Int, private
             p.color = 0xFF10163A.toInt(); c.drawCircle(x, y, 13 * d, p); p.color = -1; c.drawCircle(x, y, 10.5f * d, p); p.color = Color.HSVToColor(floatArrayOf(hsv[0], if (i == 0) 1f else hsv[1], if (i == 2) hsv[2] else 1f)); c.drawCircle(x, y, 8 * d, p)
         }
     }
-    private var line = 0
+    private var line = 0; private val side = Sideways(this)
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) { line = (e.y / (55 * d)).toInt().coerceIn(0, if (tone) 2 else 1); parent.requestDisallowInterceptTouchEvent(true) }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { line = (e.y / (55 * d)).toInt().coerceIn(0, if (tone) 2 else 1); side.take(e); return true }
+        if (!side.take(e)) return true
         val f = ((e.x - 13 * d) / (width - 26 * d)).coerceIn(0f, 1f)
         if (line == 0) { hsv[0] = f * 359.9f; if (hsv[1] < 0.05f) hsv[1] = 1f } else if (line == 1) hsv[1] = f else hsv[2] = f
         if (!tone) hsv[2] = 1f else if (line < 2 && hsv[2] < 0.15f) hsv[2] = 0.8f; color = Color.HSVToColor(hsv); invalidate(); onPick(color, e.actionMasked == MotionEvent.ACTION_UP); return true

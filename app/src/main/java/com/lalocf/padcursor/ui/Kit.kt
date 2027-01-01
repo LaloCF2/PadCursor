@@ -176,6 +176,22 @@ class Switch(ctx: Context, private val pal: Pal, value: Boolean) : View(ctx) {
     }
 }
 
+/** Para lo que se ajusta de lado dentro de una página que se desliza: no toma el dedo hasta saber que va de lado, así bajar la página no mueve nada. */
+class Sideways(private val v: View) {
+    private var x = 0f; private var y = 0f; private val slop = android.view.ViewConfiguration.get(v.context).scaledTouchSlop
+    /** Ya es un ajuste y no un deslizar la página. */
+    var mine = false; private set
+    /** Regresa true si hay que tomar en cuenta este punto. */
+    fun take(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { x = e.x; y = e.y; mine = false }
+            MotionEvent.ACTION_MOVE -> if (!mine && Math.abs(e.x - x) > slop && Math.abs(e.x - x) > Math.abs(e.y - y)) { mine = true; v.parent?.requestDisallowInterceptTouchEvent(true) }
+            MotionEvent.ACTION_UP -> return mine || Math.abs(e.x - x) <= slop && Math.abs(e.y - y) <= slop
+            else -> return false
+        }
+        return mine
+    }
+}
 @SuppressLint("ViewConstructor")
 class Slider(ctx: Context, private val pal: Pal, private val min: Float, private val max: Float, value: Float, private val onChange: (Float) -> Unit) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private var v = value; private var grab = 0f
@@ -194,12 +210,14 @@ class Slider(ctx: Context, private val pal: Pal, private val min: Float, private
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { parent.requestDisallowInterceptTouchEvent(true); hold(1f); at(e.x) }
-            MotionEvent.ACTION_MOVE -> at(e.x)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> hold(0f)
+            MotionEvent.ACTION_DOWN -> { side.take(e); hold(1f) }
+            MotionEvent.ACTION_MOVE -> if (side.take(e)) at(e.x)
+            MotionEvent.ACTION_UP -> { if (side.take(e)) at(e.x); hold(0f) }
+            MotionEvent.ACTION_CANCEL -> hold(0f)
         }
         return true
     }
+    private val side = Sideways(this)
     private fun at(x: Float) = set(min + (max - min) * ((x - pad()) / (width - pad() * 2)))
     private fun hold(to: Float) = ValueAnimator.ofFloat(grab, to).apply { duration = 120; addUpdateListener { grab = it.animatedValue as Float; invalidate() }; start() }
     override fun onKeyDown(k: Int, e: KeyEvent): Boolean {
